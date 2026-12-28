@@ -1,118 +1,157 @@
-/* The paper chain, the confetti and the sound. */
+/* The split flaps, the frame of lamps, the confetti and the sound. */
 (function (root) {
   'use strict';
-  const COLORS = ['#ffb800', '#ff7352', '#ffffff', '#ff9ec4'];
-  /* the last link must not match the first one it closes onto */
-  const color = (i) => COLORS[i && i === chain.total - 1 && i % COLORS.length === 0 ? 2 : i % COLORS.length];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const canvas = document.getElementById('paper'), g = canvas.getContext('2d');
-  const chain = { total: 0, links: [], ring: 0, ringTo: 0 };
-  let W = 0, H = 0, bits = [], frame = 0, before = 0, snow = false, due = 0;
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+
+  /* ---- a split flap. Whole names turn, never single letters, so Thai vowels stay with their consonants. ---- */
+  const pen = document.createElement('canvas').getContext('2d'), widths = new Map();
+  function measure(text, weight) {
+    const k = weight + text;
+    if (!widths.has(k)) { pen.font = `${weight} 100px "Chakra Petch", "Noto Sans Thai", Tahoma, sans-serif`; widths.set(k, pen.measureText(text).width / 100); }
+    return widths.get(k);
+  }
+  const fit = (text, weight, size, width) => Math.min(size, (width / measure(text, weight)) * 0.98);
+
+  class Flap {
+    constructor(el) {
+      this.el = el;
+      el.classList.add('flap');
+      this.sheets = ['top', 'low', 'top', 'low'].map((c) => {
+        const s = document.createElement('div');
+        s.className = 'sheet ' + c;
+        s.append(document.createElement('b'), document.createElement('i'));
+        el.append(s);
+        return { el: s, base: 'sheet ' + c, card: null };
+      });
+      this.card = null;
+    }
+    paint(sheet, card) {
+      if (sheet.card === card) return;
+      sheet.card = card;
+      const [b, i] = sheet.el.children;
+      b.textContent = card ? card.text : '';
+      i.textContent = (card && card.note) || '';
+      i.hidden = !(card && card.note);
+      b.style.fontSize = card && card.size ? card.size + 'px' : '';
+      i.style.fontSize = card && card.noteSize ? card.noteSize + 'px' : '';
+      sheet.el.className = sheet.base + (card && card.tone ? ' ' + card.tone : '');
+    }
+    /* t: 0 shows prev, 1 shows next */
+    turn(prev, next, t) {
+      const [top, low, foldTop, foldLow] = this.sheets, moving = t > 0 && t < 1;
+      this.paint(top, t > 0 ? next : prev);
+      this.paint(low, t < 1 ? prev : next);
+      foldTop.el.style.visibility = moving && t < 0.5 ? 'visible' : 'hidden';
+      foldLow.el.style.visibility = moving && t >= 0.5 ? 'visible' : 'hidden';
+      if (moving && t < 0.5) { this.paint(foldTop, prev); foldTop.el.style.transform = `rotateX(${-t * 180}deg)`; foldTop.el.style.setProperty('--shade', t * 0.9); }
+      if (moving && t >= 0.5) { this.paint(foldLow, next); foldLow.el.style.transform = `rotateX(${(1 - t) * 180}deg)`; foldLow.el.style.setProperty('--shade', (1 - t) * 0.9); }
+      this.el.classList.toggle('moving', moving);
+      this.card = t < 1 ? prev : next;
+    }
+    show(card) { this.turn(card, card, 1); }
+    async flipTo(card, ms) {
+      const prev = this.card, id = (this.id = (this.id || 0) + 1);
+      if (calm.matches) return this.show(card);
+      const t0 = performance.now();
+      await new Promise((done) => {
+        const step = (now) => { if (id !== this.id) return done(); const t = clamp((now - t0) / ms); this.turn(prev, card, t * t * (3 - 2 * t)); t < 1 ? requestAnimationFrame(step) : done(); };
+        requestAnimationFrame(step);
+      });
+    }
+  }
+
+  /* A line of single flaps, for numbers and for the closing words. */
+  class Line {
+    constructor(el) { this.el = el; this.text = ''; this.flaps = []; }
+    set(text, ms, gap) {
+      if (text === this.text) return;
+      this.text = text;
+      this.el.setAttribute('aria-label', text);
+      if (this.flaps.length !== text.length) {
+        this.el.replaceChildren();
+        this.flaps = Array.from(text, () => { const d = document.createElement('div'); this.el.append(d); const f = new Flap(d); f.show({ text: '' }); return f; });
+      }
+      Array.from(text).forEach((c, i) => {
+        const f = this.flaps[i];
+        f.el.classList.toggle('gap', c === ' ' && text.trim() !== '');
+        if (f.goal === c) return;   // the goal, not the face: an older turn may still be waiting
+        f.goal = c;
+        const card = { text: c };
+        clearTimeout(f.later);
+        if (!ms) { f.id = (f.id || 0) + 1; f.show(card); } else f.later = setTimeout(() => f.flipTo(card, ms), i * (gap || 0));
+      });
+    }
+  }
+
+  /* ---- lamps: one for every guest, lit once their gift is settled ---- */
+  const canvas = document.getElementById('lights'), g = canvas.getContext('2d');
+  const PAPER = ['#ffc53d', '#ffffff', '#ff6b4a', '#a98be0'];
+  const lamps = { total: 0, lit: 0, from: 0, to: 0, chase: false, party: false };
+  let W = 0, H = 0, spots = [], bits = [], frame = 0, before = 0, rain = false, due = 0;
 
   function resize() {
     const r = Math.min(devicePixelRatio || 1, 2);
     W = innerWidth; H = innerHeight;
     canvas.width = W * r; canvas.height = H * r;
     g.setTransform(r, 0, 0, r, 0, 0);
+    layout();
+  }
+  function layout() {
+    const m = Math.max(12, Math.min(W / 1920, H / 1080) * 26), w = W - 2 * m, h = H - 2 * m, whole = 2 * (w + h);
+    spots = Array.from({ length: lamps.total }, (_, i) => {
+      let d = ((i + 0.5) / lamps.total) * whole;
+      if (d < w) return [m + d, m];
+      d -= w; if (d < h) return [W - m, m + d];
+      d -= h; if (d < w) return [W - m - d, H - m];
+      return [m, H - m - (d - w)];
+    });
     wake();
   }
-
-  /* Where link i hangs (three swags along the top), and where it sits once the circle is closed. */
-  function place(i) {
-    const n = Math.max(chain.total, 1), small = W <= 900;
-    const pitch = Math.min((W * 0.94) / n, Math.max(26, W * 0.038)), span = pitch * n;
-    const u = (i + 0.5) / n, top = small ? 26 : H * 0.045, sag = (small ? 56 : H * 0.095) * Math.min(1, span / (W * 0.5));
-    const v = (u * 3) % 1;
-    const hang = { x: (W - span) / 2 + u * span, y: top + sag * 4 * v * (1 - v), a: Math.atan((sag * 4 * (1 - 2 * v) * 3) / span), s: Math.max(pitch * 1.6, 13) };
-    if (!chain.ring) return hang;
-    const R = Math.min(W * 0.44, H * 0.38), a = u * Math.PI * 2 - Math.PI / 2, t = chain.ring < 0.5 ? 4 * chain.ring ** 3 : 1 - (-2 * chain.ring + 2) ** 3 / 2;
-    const mix = (p, q) => p + (q - p) * t;
-    return { x: mix(hang.x, W / 2 + R * Math.cos(a)), y: mix(hang.y, H * (small ? 0.4 : 0.43) + R * Math.sin(a)), a: mix(hang.a, a + Math.PI / 2), s: mix(hang.s, Math.min(((Math.PI * 2 * R) / n) * 1.6, R * 0.5)) };
-  }
-
-  function arc(i, p, lower) {
-    const flat = i % 2;
-    g.save();
-    g.translate(p.x, p.y); g.rotate(p.a);
-    g.strokeStyle = color(i); g.lineWidth = p.s * (flat ? 0.2 : 0.24);
-    g.beginPath();
-    g.ellipse(0, 0, p.s * 0.44, p.s * (flat ? 0.17 : 0.4), 0, lower ? -0.06 : Math.PI - 0.06, lower ? Math.PI + 0.06 : Math.PI * 2 + 0.06);
-    g.stroke();
-    g.restore();
-  }
-
   function draw(now) {
     frame = 0;
-    const dt = Math.min((now - before) / 1000 || 0, 0.05);
+    const dt = Math.min((now - before) / 1000 || 0, 0.05), s = Math.max(5, Math.min(W / 1920, H / 1080) * 9.5);
     before = now;
     g.clearRect(0, 0, W, H);
-    let busy = false;
-    if (chain.ring !== chain.ringTo) {
-      chain.ring = calm.matches ? chain.ringTo : Math.min(chain.ringTo, chain.ring + dt / 1.9);
-      busy = true;
-    }
-    if (chain.total) {
-      if (chain.links.length < chain.total) {
-        g.beginPath(); g.strokeStyle = 'rgb(213 220 255 / .6)'; g.lineWidth = Math.max(2, W / 900);
-        for (let i = 0; i < chain.total; i += 0.25) { const p = place(Math.min(i, chain.total - 1)); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
-        g.stroke();
+    const set = lamps.to - lamps.from;
+    spots.forEach(([x, y], i) => {
+      let on = i < lamps.lit ? 1 : 0;
+      if (lamps.party && !calm.matches) on = (i + Math.floor(now / 260)) % 3 ? 1 : 0.25;
+      else if (!on && lamps.chase && i >= lamps.from && i < lamps.to) { const p = ((now / 110) - (i - lamps.from)) % set; on = Math.max(0.12, 1 - ((p + set) % set) * 0.28); }
+      g.beginPath(); g.arc(x, y, s, 0, 7); g.fillStyle = '#4a3578'; g.fill();
+      if (on) {
+        g.globalAlpha = on * 0.22; g.fillStyle = '#ffc53d'; g.beginPath(); g.arc(x, y, s * 1.9, 0, 7); g.fill();
+        g.globalAlpha = on; g.fillStyle = '#ffd36b'; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); g.globalAlpha = 1;
       }
-      const at = chain.links.map((l, i) => {
-        const p = place(i);
-        if (!l.from) return p;
-        const t = Math.min((now - l.start) / 750, 1);
-        if (t >= 1) { l.from = null; return p; }
-        busy = true;
-        const k = t < 0 ? 0 : 1 - (1 - t) ** 3;
-        return { x: l.from.x + (p.x - l.from.x) * k, y: l.from.y + (p.y - l.from.y) * k - Math.sin(Math.PI * k) * H * 0.05, a: p.a + (1 - k) * 5, s: l.from.s + (p.s - l.from.s) * k };
-      });
-      at.forEach((p, i) => arc(i, p, false));
-      at.forEach((p, i) => arc(i, p, true));
-    }
-    if (snow && !calm.matches && (due -= dt) <= 0) {
-      due = 0.09;
-      const u = Math.max(W / 1920, 0.5);
-      bits.push({ x: Math.random() * W, y: -20, vx: (Math.random() - 0.5) * 90, vy: 60, drift: 170 + Math.random() * 90, r: Math.random() * 6, vr: (Math.random() - 0.5) * 3, f: Math.random() * 6, vf: 2 + Math.random() * 4, w: (12 + Math.random() * 12) * u, h: (8 + Math.random() * 8) * u, c: color(Math.floor(Math.random() * 4)), life: 14 });
+    });
+    const u = Math.max(Math.min(W / 1920, H / 1080), 0.5);
+    if (rain && !calm.matches && (due -= dt) <= 0) {
+      due = 0.07;
+      bits.push({ x: Math.random() * W, y: -20, vx: (Math.random() - 0.5) * 90, vy: 80, pull: 170 + Math.random() * 90, r: Math.random() * 6, vr: (Math.random() - 0.5) * 3, f: Math.random() * 6, vf: 2 + Math.random() * 4, w: (12 + Math.random() * 12) * u, h: (8 + Math.random() * 8) * u, c: PAPER[Math.floor(Math.random() * 4)], life: 16 });
     }
     bits = bits.filter((b) => b.y < H + 40 && (b.life -= dt) > 0);
     for (const b of bits) {
-      b.vy += (b.drift || 900) * dt; b.vx *= 1 - 1.4 * dt; b.vy *= 1 - 1.4 * dt;
+      b.vy += (b.pull || 900) * dt; b.vx *= 1 - 1.4 * dt; b.vy *= 1 - 1.4 * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt; b.f += b.vf * dt;
-      g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.scale(1, Math.cos(b.f));
-      g.fillStyle = b.c; g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); g.restore();
+      g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.scale(1, Math.cos(b.f)); g.fillStyle = b.c; g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); g.restore();
     }
-    if (busy || bits.length || (snow && !calm.matches)) wake();
+    if (bits.length || (!calm.matches && (rain || lamps.party || lamps.chase))) wake();
   }
   function wake() { if (!frame) frame = requestAnimationFrame(draw); }
-
-  function setChain(total, done, closed) {
-    chain.total = total;
-    chain.links = Array.from({ length: done }, () => ({ from: null }));
-    chain.ring = chain.ringTo = closed ? 1 : 0;
-    wake();
-  }
-  function addLink(box) {
-    chain.links.push(box && !calm.matches ? { from: { x: box.right - box.height / 2, y: box.top + box.height / 2, s: Math.min(box.height * 0.9, 200) }, start: performance.now() + 250 } : { from: null });
-    wake();
-  }
-  function closeRing() { chain.ringTo = 1; before = performance.now(); wake(); }
-
-  /* Paper falling slowly while the room waits, and after the circle closes. */
-  function snowfall(v) { snow = v; if (v) { before = performance.now(); wake(); } }
-  function sweep() { bits = []; snow = false; wake(); }
-
-  function confetti(x, y, count, power, spread) {
+  function setLamps(v) { const n = lamps.total; Object.assign(lamps, v); if (lamps.total !== n) layout(); else wake(); }
+  function burst(x, y, count, power, spread) {
     if (calm.matches) return;
-    const u = Math.max(W / 1920, 0.5);
+    const u = Math.max(Math.min(W / 1920, H / 1080), 0.5);
     for (let i = 0; i < count && bits.length < 900; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * spread, v = power * u * (0.35 + Math.random() * 0.9);
-      bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - 0.5) * 12, f: Math.random() * 6, vf: 4 + Math.random() * 10, w: (10 + Math.random() * 12) * u, h: (7 + Math.random() * 8) * u, c: color(i), life: 4.5 });
+      bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - 0.5) * 12, f: Math.random() * 6, vf: 4 + Math.random() * 10, w: (10 + Math.random() * 13) * u, h: (7 + Math.random() * 9) * u, c: PAPER[i % 4], life: 4.5 });
     }
-    before = performance.now();
-    wake();
+    before = performance.now(); wake();
   }
+  function paperRain(v) { rain = v; wake(); }
+  function sweep() { bits = []; rain = false; wake(); }
 
-  /* Sound is made here, so there are no audio files to load. */
+  /* ---- sound is made here, so there are no audio files ---- */
   let ac, out, noise, on = true;
   function wakeSound() {
     if (!on) return;
@@ -135,20 +174,24 @@
   }
   function hiss(at, len, vol, freq) {
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(), t = ac.currentTime + at;
-    s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
+    s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.9;
     v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.0001, t + len);
     s.connect(f).connect(v).connect(out); s.start(t, Math.random() * 0.5, len);
   }
+  const bell = (at, vol) => [523.25, 1046.5, 1318.5, 2093].forEach((f, k) => tone(f, at, 2.2 / (k + 1), vol / (k + 1), 'sine'));
   const sound = {
     wake: wakeSound,
     set(v) { on = v; if (!v && ac) ac.suspend(); },
-    tick(p) { if (ready()) { hiss(0, 0.05, 0.35 + p * 0.3, 1400 + p * 1200); tone(300 + p * 420, 0, 0.06, 0.12, 'square'); } },
-    beat(n) { if (ready()) { tone(130, 0, 0.5, 0.6, 'sine'); hiss(0, 0.18, 0.5, 400); tone(440 + (3 - n) * 110, 0, 0.3, 0.2); } },
-    land(i) { if (ready()) { hiss(0, 0.35, 0.8, 2600); const b = 392 * 2 ** ([0, 2, 4, 7, 9][i % 5] / 12); [1, 1.25, 1.5, 2].forEach((m, k) => tone(b * m, k * 0.05, 0.7, 0.22)); } },
-    finale() { if (ready()) { [0, 0.18, 0.36, 0.54, 0.9].forEach((t, k) => { [1, 1.25, 1.5].forEach((m) => tone([392, 392, 392, 523.25, 783.99][k] * m, t, k === 4 ? 2 : 0.3, 0.2, 'sawtooth')); hiss(t, k === 4 ? 0.9 : 0.12, 0.6, 3000); }); } },
+    clack(vol) { if (ready()) hiss(0, 0.035, vol, 1800 + Math.random() * 1400); },
+    call() { if (ready()) { hiss(0, 0.05, 0.4, 1500); tone(220, 0, 0.08, 0.12, 'square'); } },
+    lock(i) { if (ready()) { const b = 392 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][i % 10] / 12); hiss(0, 0.12, 0.7, 900); tone(b, 0, 0.5, 0.28); tone(b * 1.5, 0.04, 0.5, 0.16); } },
+    heart() { if (ready()) { tone(62, 0, 0.22, 0.9, 'sine'); tone(55, 0.2, 0.24, 0.6, 'sine'); } },
+    slam() { if (ready()) { hiss(0, 0.5, 1, 700); tone(98, 0, 0.6, 0.6, 'sine'); [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(f, 0.05 + k * 0.05, 1, 0.2)); } },
+    bell() { if (ready()) bell(0, 0.45); },
+    fanfare() { if (ready()) { bell(1, 0.4); [0, 0.2, 0.4, 0.6, 1].forEach((t, k) => [1, 1.25, 1.5].forEach((m) => tone([392, 392, 392, 523.25, 783.99][k] * m, t, k === 4 ? 2.4 : 0.3, 0.14, 'sawtooth'))); hiss(0, 1.4, 0.7, 3200); } },
   };
 
   addEventListener('resize', resize);
   resize();
-  root.Stage = { setChain, addLink, closeRing, confetti, snowfall, sweep, color, calm, sound };
+  root.Stage = { Flap, Line, fit, measure, setLamps, burst, paperRain, sweep, calm, sound };
 })(globalThis);

@@ -4,28 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>New Year Gift Circle</title>
+<title>New Year Gift Board</title>
 <meta name="description" content="Draw who gives a gift to whom at your New Year party.">
-<meta name="theme-color" content="#1433b8">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231433b8'/%3E%3Cg fill='none' stroke-width='5'%3E%3Ccircle cx='12' cy='16' r='7' stroke='%23ffb800'/%3E%3Ccircle cx='21' cy='16' r='7' stroke='%23ff9ec4'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#1c1230">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23462279'/%3E%3Cpath d='M6 7h20v8H6zM6 17h20v8H6z' fill='%23ffc53d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body data-view="setup">
-<canvas id="paper" aria-hidden="true"></canvas>
+<canvas id="lights" aria-hidden="true"></canvas>
 <p class="visually-hidden" id="live" aria-live="polite"></p>
 <p class="notice" id="notice" role="alert" hidden></p>
 <input type="file" id="file" accept=".xlsx" hidden>
 
 <main id="setup" class="view" hidden>
   <div class="pitch">
-    <h1>Who gets your gift?</h1>
-    <p>Load your guest list and draw one big circle: everyone gives one gift and gets one back.</p>
+    <h1><span>Who gets</span><span>your gift?</span></h1>
+    <p>Load the guest list to start.</p>
     <div class="actions">
       <button class="btn main" id="pick" type="button">Choose Excel file</button>
       <button class="btn" id="sample" type="button">Try 100 sample names</button>
     </div>
   </div>
-  <figure class="sheet">
+  <figure class="sheetcard">
     <table>
       <thead><tr><td></td><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th></tr></thead>
       <tbody>
@@ -34,7 +34,7 @@
         <tr><th scope="row">3</th><td>3</td><td>นาย. กฤต แสงทอง</td><td>IT</td></tr>
       </tbody>
     </table>
-    <figcaption>Example of the .xlsx: number, full name, department. Start at row 1 with no headings. The list stays in this browser.</figcaption>
+    <figcaption>Number, full name, department. No heading row. The list stays in this browser.</figcaption>
   </figure>
 </main>
 
@@ -43,13 +43,9 @@
     <h1 id="headcount"></h1>
     <p id="same"></p>
     <ul id="depts" aria-label="People in each department"></ul>
-    <fieldset class="pace">
-      <legend>Names drawn per round</legend>
-      <div id="sizes"></div>
-      <p id="estimate"></p>
-    </fieldset>
+    <p id="plan"></p>
     <div class="actions">
-      <button class="btn main" id="toStage" type="button">Go to the stage</button>
+      <button class="btn main" id="toStage" type="button">Go to the board</button>
       <button class="btn" id="other" type="button">Choose another file</button>
     </div>
   </section>
@@ -65,39 +61,50 @@
 </main>
 
 <main id="stage" class="view" hidden>
-  <h1 class="visually-hidden">Gift draw</h1>
-  <div id="ready"><p class="big" id="readyCount"></p><p id="readyText"></p></div>
-  <div id="rows"></div>
-  <div id="finale"><p class="big">Everyone has a gift</p><p id="finaleText"></p></div>
-  <p id="count" aria-hidden="true"></p>
-  <div class="bar">
-    <p id="progress"></p>
+  <div class="head">
+    <h1 id="setName"></h1>
     <div class="tools">
-      <button class="btn small" id="reset" type="button">Start over</button>
-      <button class="btn small" id="sound" type="button" aria-pressed="true">Sound on</button>
-      <button class="btn small" id="full" type="button">Full screen</button>
-      <button class="btn small" id="revealAll" type="button">Reveal all</button>
-      <button class="btn small" id="toResults" type="button">Results</button>
-      <button class="btn small" id="auto" type="button" aria-pressed="false">Auto-play</button>
-      <button class="btn main" id="draw" type="button">Draw</button>
+      <p id="status"></p>
+      <button class="btn main" id="draw" type="button"></button>
+      <button class="btn" id="auto" type="button" aria-pressed="false">Auto-play</button>
+      <button class="btn" id="toSwap" type="button">Swap list</button>
+      <details class="menu" id="menu"><summary class="btn">More</summary><div>
+        <button class="btn" id="sound" type="button" aria-pressed="true">Sound on</button>
+        <button class="btn" id="full" type="button">Full screen</button>
+        <button class="btn" id="revealAll" type="button">Reveal all</button>
+        <button class="btn" id="reset" type="button">Start over</button>
+      </div></details>
+    </div>
+    <div class="left"><div class="line" id="counter" role="img"></div><span>gifts left</span></div>
+  </div>
+  <div id="rows"></div>
+  <div id="big">
+    <div class="line" id="bigCount" role="img"></div>
+    <div id="words"><div class="line" id="word1" role="img"></div><div class="line" id="word2" role="img"></div></div>
+    <p id="bigTitle"></p>
+    <div class="actions" id="bigTools">
+      <button class="btn main" id="bigGo" type="button"></button>
+      <button class="btn" id="bigFull" type="button">Full screen</button>
+      <button class="btn" id="bigSound" type="button" aria-pressed="true">Sound on</button>
+      <button class="btn" id="bigReset" type="button">Start over</button>
     </div>
   </div>
 </main>
 
-<main id="results" class="view" hidden>
+<main id="swap" class="view" hidden>
   <header>
-    <div><h1>Gift list</h1><p id="resultsText"></p></div>
-    <label class="search">Find a name or department<input id="search" type="search" autocomplete="off" spellcheck="false"></label>
-  </header>
-  <ol id="grid"></ol>
-  <div class="bar">
-    <div class="pager"><button class="btn small" id="prev" type="button">Previous</button><p id="page" aria-live="polite"></p><button class="btn small" id="next" type="button">Next</button></div>
+    <h1 id="swapTitle"></h1>
     <div class="tools">
-      <button class="btn small" id="reset2" type="button">Start over</button>
-      <button class="btn small" id="back" type="button">Back to the stage</button>
-      <button class="btn main" id="save" type="button">Save as Excel</button>
+      <label class="find"><span class="visually-hidden">Find a name</span><input id="search" type="search" placeholder="Find a name" autocomplete="off" spellcheck="false"></label>
+      <button class="btn" id="back" type="button">Board</button>
+      <button class="btn" id="save" type="button">Save as Excel</button>
+      <button class="btn" id="prev" type="button">Previous</button>
+      <button class="btn main" id="next" type="button">Next set</button>
     </div>
-  </div>
+  </header>
+  <div class="cols" aria-hidden="true"><span>You</span><span>Give your gift to</span></div>
+  <ol id="list"></ol>
+  <p id="how" aria-live="polite"></p>
 </main>
 
 <dialog id="dialog" aria-labelledby="dTitle" aria-describedby="dBody">

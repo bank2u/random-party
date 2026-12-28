@@ -9,7 +9,9 @@
   const HEADER_NO = /^(no\.?|number|#|ลำดับ|ลำดับที่|ที่)$/i;
 
   function stripTitle(full) {
-    let s = full, stripped = false;
+    let s = full.replace(/^(\S+) \.\s*/, '$1. ').replace(/^ว่าที่\s*/, ''), stripped = false;
+    const rank = s.match(/^(ร้อย|พัน|นาวา|เรือ)(ตรี|โท|เอก|จ่าเอก)(หญิง)?\s+(?=\S+\s+\S)/);
+    if (rank) return s.slice(rank[0].length);
     for (;;) {
       const m = s.match(/^(?:[^\s.]+\.)+\s*/);
       if (!m) break;
@@ -20,10 +22,10 @@
       s = rest;
       stripped = true;
     }
-    if (stripped) return s;
-    const en = s.match(/^(mr|mrs|ms|miss|dr|khun)\s+(?=\S+\s+\S)/i);
+    if (stripped) return s.replace(/^หญิง\s+(?=\S+\s+\S)/, '');
+    const en = s.match(/^(mr|mrs|ms|miss|mx|dr|prof|khun)\s+(?=\S+\s+\S)/i);
     if (en) return s.slice(en[0].length);
-    const th = s.match(/^(นางสาว|นาย|นาง|คุณ)\s*/);
+    const th = s.match(/^(นางสาว|นาย|นาง|คุณ(?=\s))\s*/);
     if (th) {
       const rest = s.slice(th[0].length);
       if (rest && !THAI_DEPENDENT.test(rest)) return rest;
@@ -60,7 +62,7 @@
       return [...m.values()];
     };
     people.forEach((p) => { p.label = displayName(p, 1); });
-    const key = (p) => p.label.toLowerCase() + '|' + p.deptKey;
+    const key = (p) => p.label.toLowerCase() + '|' + p.deptKey.slice(0, 14);   // long names may be cut short on screen
     for (const group of groupBy(people, key)) {
       if (group.length < 2) continue;
       const max = Math.max(...group.map((p) => graphemes(p.last).length));
@@ -69,7 +71,8 @@
         if (new Set(group.map(key)).size === group.length) break;
       }
       for (const same of groupBy(group, key)) {
-        if (same.length > 1) same.forEach((p) => { p.label += ' (' + (p.no || 'row ' + p.row) + ')'; });
+        const numbered = new Set(same.map((p) => p.no)).size === same.length && same.every((p) => p.no);
+        if (same.length > 1) same.forEach((p) => { p.label += ' (' + (numbered ? p.no : 'row ' + p.row) + ')'; });
       }
     }
     return people;
@@ -102,7 +105,7 @@
     return [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }
 
-  /* In one circle, a department of m among n people must give to itself at least 2m - n times. */
+  /* A department of m among n people must give to itself at least 2m - n times. */
   function fewestSame(people) {
     const d = departments(people);
     return d.length ? Math.max(0, 2 * d[0].count - people.length) : 0;
@@ -120,52 +123,48 @@
     return a;
   }
 
-  function countSame(order, people) {
+  /* Sets of up to 10. At most one set has an odd size, which keeps the minimum as low as one big circle. */
+  function setSizes(n) {
+    const count = Math.ceil(n / 10), pairs = Math.floor(n / 2);
+    const sizes = Array.from({ length: count }, (_, i) => 2 * (Math.floor(pairs / count) + (i < pairs % count ? 1 : 0)));
+    if (n % 2) sizes[count - 1]++;
+    return sizes;
+  }
+
+  /* sets: each one is its own circle. Person i gives to person i + 1, and the last gives to the first. */
+  function countSame(sets, people) {
     let c = 0;
-    for (let i = 0; i < order.length; i++) {
-      if (people[order[i]].deptKey === people[order[(i + 1) % order.length]].deptKey) c++;
-    }
+    for (const s of sets) for (let i = 0; i < s.length; i++) if (people[s[i]].deptKey === people[s[(i + 1) % s.length]].deptKey) c++;
     return c;
   }
 
-  /* Always reaches the minimum: largest department first into every other seat, then the seats between. */
-  function dealtOrder(people, rnd) {
-    const n = people.length, groups = new Map();
-    shuffle(people.map((_, i) => i), rnd).forEach((i) => {
-      const k = people[i].deptKey; groups.has(k) ? groups.get(k).push(i) : groups.set(k, [i]);
-    });
-    const queue = [...groups.values()].sort((a, b) => b.length - a.length).flat();
-    const order = new Array(n);
-    let q = 0;
-    for (let s = 0; s < n; s += 2) order[s] = queue[q++];
-    for (let s = 1; s < n; s += 2) order[s] = queue[q++];
-    return order;
-  }
-
-  /* A circle: order[i] gives to order[i + 1], and the last gives to the first. */
   function makeDraw(people, rnd) {
     rnd = rnd || randomInt;
-    const n = people.length, target = fewestSame(people), key = (i) => people[i].deptKey;
+    const n = people.length, target = fewestSame(people);
     if (n < 3) throw new Error('A draw needs at least 3 people.');
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const o = shuffle(people.map((_, i) => i), rnd);
-      let same = countSame(o, people);
-      for (let step = 0; step < 6000 && same > target; step++) {
-        const clashes = [];
-        for (let i = 0; i < n; i++) if (key(o[i]) === key(o[(i + 1) % n])) clashes.push(i);
-        const a = clashes[rnd(clashes.length)], b = rnd(n);
+    /* next[i] is the seat that seat i gives to; seats run through the sets one after another */
+    const sizes = shuffle(setSizes(n), rnd), next = [];
+    sizes.forEach((size) => { const at = next.length; for (let i = 0; i < size; i++) next.push(at + ((i + 1) % size)); });
+    const before = []; next.forEach((b, a) => { before[b] = a; });
+    let best = null, fewest = Infinity;
+    for (let attempt = 0; attempt < 30 && fewest > target; attempt++) {
+      const o = shuffle(people.map((_, i) => i), rnd), key = (s) => people[o[s]].deptKey;
+      const clash = (s) => (key(s) === key(next[s]) ? 1 : 0);
+      const around = (a, b) => [...new Set([a, before[a], b, before[b]])].reduce((c, s) => c + clash(s), 0);
+      let same = next.reduce((c, _, s) => c + clash(s), 0);
+      for (let step = 0; step < 12000 && same > target; step++) {
+        const clashes = next.map((_, s) => s).filter(clash);
+        const a = clashes[rnd(clashes.length)], b = rnd(n), was = around(a, b);
         [o[a], o[b]] = [o[b], o[a]];
-        const next = countSame(o, people);
-        if (next <= same) same = next; else [o[a], o[b]] = [o[b], o[a]];
+        const now = around(a, b);
+        if (now <= was) same += now - was; else [o[a], o[b]] = [o[b], o[a]];
       }
-      if (same === target) return o;
+      if (same < fewest) { fewest = same; best = o; }
     }
-    return dealtOrder(people, rnd);
+    let at = 0;
+    return sizes.map((size) => best.slice(at, at += size));
   }
 
-  /* About 20 rounds whatever the crowd, and never more rows than a projector shows large. */
-  const suggestRound = (n) => Math.min(5, Math.max(1, Math.ceil(n / 20)));
-
-  const api = { clean, splitName, displayName, readPeople, departments, fewestSame, countSame, makeDraw, dealtOrder, suggestRound, randomInt, shuffle };
+  const api = { clean, splitName, displayName, readPeople, departments, setSizes, fewestSame, countSame, makeDraw, randomInt, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Draw = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
