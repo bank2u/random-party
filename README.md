@@ -6,9 +6,9 @@ A projector-first app that draws who gives a gift to whom at a party. A split-fl
 
 Open `index.html` in a current version of Chrome, Edge, Safari or Firefox. It needs no server, install or internet connection.
 
-1. Choose an `.xlsx` file. The first sheet is read from row 1, with no headings:
+1. Choose an `.xlsx` file. The first sheet is read from row 1, with no headings. Columns B and C are ignored:
 
-   | A: number | B: `title. firstname lastname` | C: department |
+   | A: number | D: `title. firstname lastname` | E: department |
    |---|---|---|
    | 1 | Mr. Somchai Jaidee | Finance |
 

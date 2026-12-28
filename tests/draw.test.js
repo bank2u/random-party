@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const D = require('../js/draw.js');
 
-const label = (name) => D.readPeople([{ row: 1, cells: ['1', name, 'X'] }]).people[0].label;
+const label = (name) => D.readPeople([{ row: 1, cells: ['1', '', '', name, 'X'] }]).people[0].label;
 const crowd = (...counts) => counts.flatMap((c, d) => Array.from({ length: c }, () => ({ deptKey: 'd' + d, dept: 'd' + d })));
 
 test('shows first name and one surname letter', () => {
@@ -20,19 +20,19 @@ test('shows first name and one surname letter', () => {
 
 test('tells apart people who would look the same', () => {
   const rows = [['1', 'Mr. Som Jaidee', 'HR'], ['2', 'Mr. Som Jaiyen', 'HR'], ['3', 'Mr. Som Jaidee', 'hr '], ['4', 'Mr. Som Jan', 'IT']];
-  const { people, notes } = D.readPeople(rows.map((cells, i) => ({ row: i + 1, cells })));
+  const { people, notes } = D.readPeople(rows.map(([no, name, dept], i) => ({ row: i + 1, cells: [no, 'b', 'c', name, dept] })));
   assert.equal(new Set(people.map((p) => p.label + p.deptKey)).size, 4);
   assert.equal(people[3].label, 'Som J.');
   assert.equal(people[2].dept, 'HR');
   assert.equal(notes.length, 1);
-  const label = (...cells) => D.readPeople(cells.map((c, i) => ({ row: i + 1, cells: c }))).people.map((p) => p.label);
+  const label = (...cells) => D.readPeople(cells.map(([no, name, dept], i) => ({ row: i + 1, cells: [no, '', '', name, dept] }))).people.map((p) => p.label);
   assert.equal(new Set(label(['5', 'Mr. Kay Dee', 'IT'], ['5', 'Mr. Kay Dee', 'IT'])).size, 2);
   assert.equal(new Set(label(['1', 'Mr. Som Jaidee', 'International Business Bangkok'], ['2', 'Mr. Som Jantra', 'International Business Phuket'])).size, 2);
 });
 
 test('keeps row 1 as a person, and reports incomplete rows', () => {
   const { people, notes } = D.readPeople([
-    { row: 1, cells: ['1', 'Mr. A Bee', 'HR'] }, { row: 2, cells: ['2', '', 'HR'] }, { row: 3, cells: [] }, { row: 4, cells: ['3', 'Ms. C Dee'] },
+    { row: 1, cells: ['1', 'x', 'y', 'Mr. A Bee', 'HR'] }, { row: 2, cells: ['2', 'x', 'y', '', 'HR'] }, { row: 3, cells: [] }, { row: 4, cells: ['3', '', '', 'Ms. C Dee'] },
   ]);
   assert.equal(people.length, 2);
   assert.equal(notes.length, 2);

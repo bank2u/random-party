@@ -78,14 +78,14 @@
     return people;
   }
 
-  /* rows: [{ row, cells: [A, B, C] }] */
+  /* rows: [{ row, cells: [A, B, C, D, E] }]. A is the number, D the name, E the department. */
   function readPeople(rows) {
     const people = [], notes = [], names = new Map(), depts = new Map();
     rows.forEach(({ row, cells }, i) => {
-      const [no, name, dept] = [0, 1, 2].map((c) => clean(cells[c]));
+      const [no, name, dept] = [0, 3, 4].map((c) => clean(cells[c]));
       if (!no && !name && !dept) return;
       if (i === 0 && HEADER_NO.test(no)) { notes.push('Row ' + row + ' looks like a heading, so it was left out.'); return; }
-      if (!name) { notes.push('Row ' + row + ' has no name in column B, so it was left out.'); return; }
+      if (!name) { notes.push('Row ' + row + ' has no name in column D, so it was left out.'); return; }
       const { first, last } = splitName(name);
       if (!last) notes.push('Row ' + row + ' has no last name: ' + name + '.');
       if (!dept) notes.push('Row ' + row + ' has no department: ' + name + '.');

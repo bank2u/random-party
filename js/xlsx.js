@@ -62,7 +62,7 @@
       all(r, 'c').forEach((c) => {
         const ref = c.getAttribute('r'), at = ref ? column(ref) : next, type = c.getAttribute('t');
         next = at + 1;
-        if (at > 2) return;
+        if (at > 4) return;
         const val = all(c, 'v')[0];
         cells[at] = type === 'inlineStr' ? textOf(c) : !val || type === 'e' ? '' : type === 's' ? shared[Number(val.textContent)] || '' : val.textContent;
       });
