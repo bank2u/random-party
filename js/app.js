@@ -72,7 +72,7 @@
   /* ---- load a list ---- */
   async function useRows(rows, fileName) {
     const { people, notes } = D.readPeople(rows);
-    if (people.length < 3) throw new Error(people.length ? `Only ${plural(people.length, 'person was', 'people were')} found. The draw needs at least 3, with full names in column B.` : 'No names were found. Put full names in column B of the first sheet.');
+    if (people.length < 3) throw new Error(people.length ? `Only ${plural(people.length, 'person was', 'people were')} found. The draw needs at least 3, with full names in column D.` : 'No names were found. Put full names in column D of the first sheet.');
     clearTimeout(timer); auto = false;
     if (state.sets && !(await askToErase('Replace the list?', 'Replace the list'))) { if (view === 'stage') controls(); return; }
     stop();
@@ -84,7 +84,7 @@
     if (busy) { notice('Wait for this set to finish, then load the file.'); return; }
     notice('');
     try {
-      if (file.size > 20e6) throw new Error('This file is over 20 MB. Copy the three columns into a new workbook and try again.');
+      if (file.size > 20e6) throw new Error('This file is over 20 MB. Remove pictures and extra sheets, save it and try again.');
       await useRows(await Xlsx.read(await file.arrayBuffer()), file.name);
     } catch (e) {
       notice(e instanceof RangeError || e instanceof TypeError ? 'This file could not be read. Save it again in Excel as .xlsx and try once more.' : e.message);
@@ -94,7 +94,7 @@
     const first = 'Anan Boon Chai Dao Ek Fah Gop Hansa Ice Jom Kanya Lek Mali Nok Oat Pim Rin Som Ton Wan'.split(' ');
     const last = 'Arun Bunma Chaiyo Dechar Inta Kaewta Lertsri Manee Nakorn Phasuk'.split(' ');
     const depts = ['Sales', 'Sales', 'Sales', 'Marketing', 'Finance', 'IT', 'Operations', 'Operations', 'Human Resources', 'Legal'];
-    return Array.from({ length: 100 }, (_, i) => ({ row: i + 1, cells: [String(i + 1), 'Mx. ' + first[i % 20] + ' ' + last[(i * 3 + Math.floor(i / 20)) % 10], depts[(i * 7 + Math.floor(i / 10)) % 10]] }));
+    return Array.from({ length: 100 }, (_, i) => ({ row: i + 1, cells: [String(i + 1), '', '', 'Mx. ' + first[i % 20] + ' ' + last[(i * 3 + Math.floor(i / 20)) % 10], depts[(i * 7 + Math.floor(i / 10)) % 10]] }));
   }
 
   /* ---- pace: slow to teach, quick in the middle, slow again for the last set. Seconds. ---- */
