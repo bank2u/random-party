@@ -38,9 +38,10 @@
     const g = s.g;
     Object.assign(g, { picks: {}, auto: {}, res: null, endsAt: s.t + TIME.pick });
     if (s.rounds[s.r].game === 'minority') {
+      const opener = !s.asked.length;
       let left = Array.from({ length: questions }, (_, i) => i).filter((i) => !s.asked.includes(i));
       if (!left.length) { s.asked = []; left = Array.from({ length: questions }, (_, i) => i); }
-      g.q = left[Math.floor(rng() * left.length)];
+      g.q = opener ? 0 : left[Math.floor(rng() * left.length)];
       s.asked.push(g.q);
     }
     s.phase = 'pick';

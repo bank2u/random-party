@@ -63,6 +63,20 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
     }
     assert.deepEqual([...new Set(bad)], []);
   };
+  /* every question fits its box, on the big screen and on a phone, in both languages */
+  const questions = async (width, height) => {
+    const p = await open(width, height);
+    for (const lang of ['en', 'th']) {
+      const bad = await p.evaluate(() => {
+        const out = [], s = Engine.create(Sample.make()); s.rounds[0].game = 'minority'; Trial.state = s; Trial.act({ type: 'next' }); Trial.act({ type: 'next' }); if (s.g.q !== 0) out.push('the opener is not first');
+        const check = (q) => { for (const b of document.querySelectorAll('.side b,.scene h1,#phone .k,#phone h2')) { const g = document.createRange(); g.selectNodeContents(b); const t = g.getBoundingClientRect(), o = (b.closest('.side') || b.closest('.k') || b.closest('.screen') || b.closest('#phone')).getBoundingClientRect(); if (t.left < o.left - 1 || t.right > o.right + 1 || t.top < o.top - 1 || t.bottom > o.bottom + 1) out.push(q + ': ' + b.textContent); } };
+        for (let q = 0; q < Text.questions.length; q++) { const c = JSON.parse(JSON.stringify(s)); c.g.q = q; Trial.state = c; check(q); Trial.act({ type: 'pick', id: 1, choice: 1 }); Trial.act({ type: 'next' }); Trial.act({ type: 'next' }); check(q); }
+        return out;
+      });
+      assert.deepEqual(bad, [], lang); await p.evaluate(() => { const c = Engine.create(Sample.make()); Trial.state = c; }); await p.click('#lang');
+    }
+  };
+
   /* one game at a time, by hand */
   const trying = async (width, height, name) => {
     const p = await open(width, height), say = () => p.locator('#coach h2').textContent(), shot = (n) => shots && p.screenshot({ path: path.join(shots, `try-${name}-${n}.png`) });
@@ -82,7 +96,7 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
     await p.click('[data-c=leave]'); assert.equal(await phase(p), 'intro', 'the party is still there'); assert.ok(await p.evaluate(() => Trial.state.t) < whole + 5000);
   };
   const go2 = (p) => p.evaluate(() => Trial.act({ type: 'next' }));
-  await Promise.all([trying(1440, 900, 'laptop'), trying(390, 844, 'mobile'), playing(), layout(1440, 900, 'laptop'), layout(1920, 1080, 'desk', true), layout(390, 844, 'mobile', true), layout(844, 390, 'sideways')]);
+  await Promise.all([questions(1440, 900), questions(390, 844), trying(1440, 900, 'laptop'), trying(390, 844, 'mobile'), playing(), layout(1440, 900, 'laptop'), layout(1920, 1080, 'desk', true), layout(390, 844, 'mobile', true), layout(844, 390, 'sideways')]);
   assert.deepEqual(errors, []); assert.deepEqual(asked, []);
   await browser.close(); console.log('All good.');
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

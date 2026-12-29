@@ -86,17 +86,19 @@
     c_lost: ['Not this time', 'รอบนี้ยังไม่ได้'],
     c_extra: ['A place was left over, and the draw picked you.', 'มีที่เหลือ และระบบสุ่มได้คุณพอดี'],
   };
-  const QUESTIONS = [
-    [['The sea', 'ทะเล'], ['The mountains', 'ภูเขา']],
-    [['Fried chicken', 'ไก่ทอด'], ['Papaya salad', 'ส้มตำ']],
-    [['Cats', 'แมว'], ['Dogs', 'หมา']],
-    [['Monday 8 am meeting', 'ประชุมจันทร์แปดโมง'], ['Friday 5 pm meeting', 'ประชุมศุกร์ห้าโมงเย็น']],
-    [['Read, no reply', 'อ่านไม่ตอบ'], ['Reply without reading', 'ตอบไม่อ่าน']],
-    [['Coffee', 'กาแฟ'], ['Bubble tea', 'ชานมไข่มุก']],
-    [['Early to bed', 'นอนเร็ว'], ['One more episode', 'ขออีกตอน']],
-    [['Durian', 'ทุเรียน'], ['Anything but durian', 'อะไรก็ได้ที่ไม่ใช่ทุเรียน']],
-    [['Sing karaoke', 'ร้องคาราโอเกะ'], ['Dance on stage', 'เต้นบนเวที']],
-    [['Window seat', 'ริมหน้าต่าง'], ['Aisle seat', 'ริมทางเดิน']],
+  const QUESTIONS = [   // the first one always opens the night
+    [['Floor 7', 'ชั้น 7'], ['Floor 8', 'ชั้น 8']],
+    [['Sold too early', 'ขายหมู'], ['Stuck at the top', 'ติดดอย']],
+    [['Trust the chart', 'เชื่อกราฟ'], ['Trust the horoscope', 'เชื่อดวง']],
+    [['High risk, racing heart', 'เสี่ยงสูง ใจเต้นแรง'], ['Low risk, sound sleep', 'เสี่ยงต่ำ หลับสบาย']],
+    [['Check the port every hour', 'เปิดดูพอร์ตทุกชั่วโมง'], ['Forgot the port password', 'ลืมรหัสเข้าพอร์ต']],
+    [['Save for retirement', 'ออมไว้ใช้ตอนเกษียณ'], ['Save for shabu tonight', 'ออมไว้กินชาบูเย็นนี้']],
+    [['Bigger bonus', 'โบนัสเพิ่ม'], ['More days off', 'วันหยุดเพิ่ม']],
+    [['The market is green', 'ตลาดเขียวทั้งกระดาน'], ['The buffet is free', 'บุฟเฟต์ฟรีทั้งโต๊ะ']],
+    [['A meeting that could be an email', 'ประชุมที่ส่งเมลก็จบ'], ['An email that needs a meeting', 'เมลที่ต้องประชุมถึงจะเข้าใจ']],
+    [['report_final', 'report_final'], ['report_final_real_v3', 'report_final_จริงๆ_v3']],
+    [['Average down', 'ถัวไปก่อน'], ['Cut the loss', 'คัตแล้วนอน']],
+    [['Long-term investor', 'สายถือยาว'], ['Long-lunch investor', 'สายพักเที่ยงยาว']],
   ];
   const i = () => (T.lang === 'th' ? 1 : 0);
   const T = {
