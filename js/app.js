@@ -124,7 +124,15 @@
   }
 
   /* ---- check the list ---- */
+  /* Roomy when it fits, tighter when it does not, and a fade when there is still more to scroll to. */
+  function fitDepts() {
+    const list = $('depts'), over = () => list.scrollHeight > list.clientHeight + 2 || list.scrollWidth > list.clientWidth + 2;   // columns overflow sideways
+    list.className = '';
+    if (over()) list.classList.add('dense');
+    if (over()) list.classList.add('more');
+  }
   function renderCheck() {
+    requestAnimationFrame(fitDepts);
     const depts = D.departments(state.people), same = D.fewestSame(state.people), n = total(), sizes = D.setSizes(n);
     $('headcount').textContent = n + ' people';
     $('same').textContent = same === 0 ? 'Nobody will draw someone from their own department.'
@@ -443,6 +451,7 @@
     stop(); if ($('dialog').open) $('dialog').close(''); state = blank(); load(); home();
   });
 
+  addEventListener('resize', () => { if (view === 'check') fitDepts(); });
   let resizing = 0;
   addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { if (view === 'swap') $('search').value ? find(false) : renderSwap(); else if (view === 'stage') { if (busy) stale = true; else renderStage(); } }, 150); });
 
