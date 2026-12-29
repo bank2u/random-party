@@ -33,4 +33,6 @@ Open `index.html` in a current version of Chrome, Edge, Safari or Firefox. It ne
 node --test tests/draw.test.js
 ```
 
+To change the app, with or without an AI assistant, start with `AGENTS.md`. It has the browser tests, the rules that must hold and the design decisions.
+
 Font: Chakra Petch, SIL Open Font License (`fonts/OFL.txt`).
