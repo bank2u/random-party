@@ -7,9 +7,9 @@
 
   function shell() {
     sig = {};
-    el.innerHTML = `<div class="drive"><button id="go" class="btn main"></button><button id="pause" class="btn"></button><button id="more" class="btn">${t('more')}</button></div>
+    el.innerHTML = `<div class="drive"><button id="go" class="btn main"></button><button id="pause" class="btn"></button><button id="more" class="btn">${t('more')}</button><p class="cue" hidden></p></div>
       <ol class="rounds"></ol><dl class="stats"></dl>
-      <div class="desk"><div class="tabs" role="tablist">${['guests', 'prizes', 'history'].map((k) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t(k)}</button>`).join('')}<label class="switch"><input type="checkbox" id="risk"> ${t('riskOn')}</label></div>
+      <div class="desk"><div class="tabs" role="tablist">${['guests', 'prizes', 'history'].map((k) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t(k)}</button>`).join('')}<label class="switch"><input type="checkbox" id="phones"> ${t('noScreen')}</label><label class="switch"><input type="checkbox" id="risk"> ${t('riskOn')}</label></div>
       <div class="pane" data-pane="guests"><div class="chosen"></div><div class="search"><input id="find" type="search" placeholder="${t('find')}" aria-label="${t('find')}" value="${esc(find)}"><form id="add"><input id="newname" maxlength="40" placeholder="${t('newName')}" aria-label="${t('newName')}"><button class="btn">${t('addGuest')}</button></form></div><ul class="people"></ul></div>
       <div class="pane" data-pane="prizes"><form class="quiz"></form><ul class="gifts"></ul></div><div class="pane" data-pane="history"><ul class="log"></ul></div></div>`;
     show();
@@ -24,6 +24,13 @@
     if (todo === 'pick') return s.phase === 'reveal' ? t(game === 'bulls' ? 'do_againBulls' : 'do_again') : t({ doors: 'do_pickDoors', lift: 'do_pickLift' }[game] || 'do_pick');
     if (todo === 'close' && game === 'lift') return t('do_closeLift');
     return t('do_' + todo);
+  }
+  /* with no big screen the host is the voice of the show: what to say now, and what is happening on the phones */
+  function cue(v) {
+    const p = v.phase, k = p === 'pick' || p === 'locked' ? `q_${v.game}_${p}` : p === 'reveal' ? (v.stay == null ? 'q_same' : 'q_reveal') : p === 'winners' && v.slow ? 'q_slow' : 'q_' + p;
+    if (!T.words[k]) return [t('q_draft')];
+    const a = { pick: () => [T.side(v, 0), T.side(v, 1)], guess: () => [T.two(v.ask)], reveal: () => (v.stay == null ? [] : [T.side(v, v.stay), v.alive.length, v.n]), intro: () => [t(v.game + 'How')], rushed: () => [T.team(v.first)], answer: () => [T.num(v.count), T.two(v.unit)] }[p];
+    return [t(k, ...(a ? a() : [])), T.words[k + '_'] ? t(k + '_') : ''];
   }
   /* where each guest stands, in one word */
   function status(p, v) {
@@ -47,7 +54,7 @@
     const v = s.view, g = s.g, todo = s.todo, here = s.guests.filter((p) => p.here), total = s.rounds.reduce((n, r) => n + r.prizes.length, 0), prev = s.guests.filter((p) => p.won).length;
     const go = $('#go'), label = doing(); if (go.textContent !== label) go.textContent = label; go.disabled = !todo || s.paused;
     const pa = $('#pause'), pl = t(s.paused ? 'resume' : 'pause'); if (pa.textContent !== pl) pa.textContent = pl; pa.disabled = s.phase === 'lobby' || s.phase === 'end';
-    $('#more').disabled = !(g && g.endsAt); $('#risk').checked = s.risk;
+    $('#more').disabled = !(g && g.endsAt); $('#risk').checked = s.risk; $('#phones').checked = s.phones; $('.cue').hidden = !s.phones; if (s.phones) once('cue', cue(v), () => { const [say, look] = cue(v); $('.cue').innerHTML = `<b>${esc(say)}</b>${look ? `<span>${esc(look)}</span>` : ''}`; });
     once('rounds', [s.r, s.phase === 'end', s.rounds], () => { $('.rounds').innerHTML = s.rounds.map((r, i) => `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${(opts.drafts ? E.GAMES : E.LIVE).concat(opts.drafts || E.LIVE.includes(r.game) ? [] : r.game).map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>` : `<span>${t(r.game)}</span>`}<small>${t('prizesN', r.prizes.length)}</small></li>`).join(''); });
     const alive = v.alive || [], acted = !g ? 0 : s.phase === 'pick' ? alive.filter((id) => g.picks[id] != null).length : s.phase === 'trade' ? v.sales.length : s.phase === 'guess' ? v.done.length : s.phase === 'ready' ? v.holding.length : s.phase === 'blow' ? v.released.length : null;
     const st = [['s_here', `${here.length}/${s.guests.length}`], ['s_phone', `${here.filter((p) => p.phone === 'on').length}/${here.length}`], ['s_acted', acted == null || !g ? '–' : `${acted}/${alive.length}`], ['s_in', !g || s.phase === 'end' ? '–' : s.phase === 'blow' ? v.holding.length : alive.length], ['s_prizes', total - prev]];
@@ -87,7 +94,7 @@
       else if (b.dataset.do) { const d = b.dataset.do; if (d === 'sell') act({ type: 'sell', id: me }); if (d === 'qr') opts.qr(me); if (d === 'here') { const on = !E.guest(s, me).here; act({ type: 'here', id: me, on }); if (on && opts.qr) opts.qr(me); } if (d === 'pick') act({ type: 'pick', id: me, choice: +b.dataset.c }); if (d === 'keep' || d === 'risk') act({ type: 'answer', id: me, risk: d === 'risk' }); if (d === 'redraw') act({ type: 'redraw', id: me }); }
     });
     el.addEventListener('input', (e) => { if (e.target.id === 'find') { find = e.target.value; render(s, me); } });
-    el.addEventListener('change', (e) => { const x = e.target; if (x.closest('.quiz')) { const f = $('.quiz'); own = true; const ok = act({ type: 'quiz', ask: f.ask.value, unit: f.unit.value, answer: f.answer.value.replace(/[,\s]/g, '') }); own = false; if (ok === false) { sig.quiz = ''; render(s, me); } return; } if (x.id === 'risk') act({ type: 'risk', on: x.checked }); if (x.dataset.round) act({ type: 'game', round: +x.dataset.round, game: x.value }); if (x.dataset.got) act({ type: 'got', id: +x.dataset.got, on: x.checked }); });
+    el.addEventListener('change', (e) => { const x = e.target; if (x.closest('.quiz')) { const f = $('.quiz'); own = true; const ok = act({ type: 'quiz', ask: f.ask.value, unit: f.unit.value, answer: f.answer.value.replace(/[,\s]/g, '') }); own = false; if (ok === false) { sig.quiz = ''; render(s, me); } return; } if (x.id === 'phones') act({ type: 'mode', phones: x.checked }); if (x.id === 'risk') act({ type: 'risk', on: x.checked }); if (x.dataset.round) act({ type: 'game', round: +x.dataset.round, game: x.value }); if (x.dataset.got) act({ type: 'got', id: +x.dataset.got, on: x.checked }); });
     el.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'for') { act({ type: 'guess', id: me, n: e.target.n.value.replace(/[,\s]/g, '') }); return; } if (e.target.id !== 'add') return; const i = $('#newname'); if (act({ type: 'add', name: i.value })) i.value = ''; });
   }
   root.Host = { attach, render, relang: shell };

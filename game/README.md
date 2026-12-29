@@ -13,6 +13,21 @@ A party lucky draw that guests play on their phones. There are two ways to run i
 
 Four games are open to a real party: Odd ones in, Sell at the top, Push the chart and Closest guess. The list is `LIVE` in `js/engine.js`. The other four are drafts. They stay in the code and can be tried by opening `index.html#drafts`.
 
+## With or without a big screen
+
+The host chooses under Set up, and can switch at any moment at the desk. If the projector fails in the middle of a round, tick No big screen and the party goes on.
+
+- **Big screen.** Everyone watches the projector. Phones are only the buttons.
+- **Phones only.** Every phone is the button and the stage. This is how it is designed:
+  - The top is the stage: the same moment for everyone, one idea at a time. The bottom is "you": your character, how you stand and your button, always in the same place under the thumb.
+  - The colour of the whole phone is the show. Gold means still in, dark means your light went out, and in Push the chart it is the traffic light or your team. Phones held up in the air take the place of the big screen.
+  - Results come with a drum roll on every phone at once. Both sides count up at one speed, and the smaller one stops first.
+  - Only a guest's own moments make a sound or shake the phone, so the phones that ring are the winners'.
+  - The host is the voice of the show. The desk says what to read aloud at each step, and works on a phone too.
+  - A guest with no phone sees nothing in this mode. Seat them with someone who has one; the board plays for them as before.
+  - Every phone is sent the names of the guests, as the big screen would show them. It is still sent nothing that is settled but not shown.
+  - The drafts have no scenes for phones only.
+
 ## Put the real party online
 
 1. Make a free account at Cloudflare. Under Workers, make a new application by importing this repository.
@@ -48,11 +63,12 @@ Musical chairs is agreed as a reserve and is not built. Games are chosen round b
 
 | File | Holds |
 |---|---|
-| `js/engine.js` | The rules. Plain JSON state, no DOM, no clock. The server runs this very file. `view` is for the big screen, `mine` for one phone, `desk` for the host |
+| `js/engine.js` | The rules. Plain JSON state, no DOM, no clock. The server runs this very file. `view` is for the big screen, `show` for the stage on every phone, `mine` for one phone, `desk` for the host |
 | `js/text.js` | All words in English and Thai, and the questions |
 | `js/cast.js` | The characters and who gets which. Read `CAST.md` before drawing |
 | `js/sample.js` | Made-up guests and prizes, and how the made-up guests play |
 | `js/screen.js`, `js/phone.js`, `js/host.js` | The three views |
+| `js/solo.js` | A phone when there is no big screen: the stage and the button in one |
 | `js/fx.js` | Paper bits and sound |
 | `js/coach.js` | Trying one game: says what to do now and why you won or lost |
 | `js/main.js` | The trial: holds the state, runs the clock, saves to localStorage under `lucky-draw-trial-v1` |
@@ -70,7 +86,7 @@ Musical chairs is agreed as a reserve and is not built. Games are chosen round b
 - The host cannot see a result early or choose a winner, except that whoever writes the closest guess question knows its answer and must not play that round. Drawing again for an absent winner is written in the history.
 - A guest wins at most once. Whoever has no phone, or lost the signal, is played by the board. So is a late pick or guess in the other games; a missing guess is copied from near someone else's. In the balloon a late guest gives up the round, and is drawn only if prizes would be left over.
 
-- A phone can act only for its own guest, and is sent nothing about others. The desk is not sent anything that is settled but not yet shown. `tests/online.js` checks both.
+- A phone can act only for its own guest. With a big screen it is sent nothing about others. The desk is not sent anything that is settled but not yet shown. `tests/online.js` checks both.
 - A slow signal costs nobody a slip: a tap says which light the phone was showing, and is judged by that. A phone that drops has 5 seconds to come back before the board plays for it, and joins again whenever it returns.
 - Raise `VERSION` in `js/engine.js` when the saved state changes shape. A running party then starts its draw over, with guests, codes and check-ins kept, so never merge such a change on the day.
 
@@ -84,7 +100,7 @@ node --test game/tests/engine.test.js
 node game/tests/browser.js
 ```
 
-The browser test takes a folder for pictures, or `-`, and then `1` or `2` to run only one half.
+The browser test takes a folder for pictures, or `-`, and then `1`, `2` or `3` to run only one part. Part 3 is the party with no big screen.
 
 The real party needs its server running first. The password is only for this computer, in a file git ignores:
 
@@ -98,6 +114,8 @@ Then 70 simulated phones, the desk and the big screen play a whole party, which 
 node game/tests/online.js http://127.0.0.1:8799 test-key
 ```
 
+Add `- minority,sell,rush,guess phones` to play it with no big screen.
+
 ## Not tested yet
 
-Real phones on the venue's network, a real projector and its sound, a clicker, Safari and Firefox. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.
+Real phones on the venue's network, sound and shaking on many phones at once (an iPhone does not shake for a web page), a real projector and its sound, a clicker, Safari and Firefox. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.

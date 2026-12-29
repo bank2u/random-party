@@ -268,3 +268,25 @@ test('push the chart: whoever never taps is not rewarded, and a lost phone does 
   assert.ok(Math.abs(g.crew[0] - (g.crew[1] - 3)) <= 1.01);
   const team = g.line.filter((id) => g.team[id] === 0); assert.deepEqual(team.slice(-2).sort((a, b) => a - b), idle.slice().sort((a, b) => a - b));
 });
+
+test('with no big screen, the stage on the phones hints at nothing either', () => {
+  for (const game of E.LIVE) {
+    const s = E.create({ guests: Array.from({ length: 20 }, (_, i) => ({ name: 'G' + i })), rounds: [{ game, prizes: ['a', 'b'] }], quiz: { ask: 'How many?', unit: '', answer: 987654 }, phones: true }), rng = Math.random;
+    const allowed = new Set(Object.keys(E.show(E.view(s))));
+    for (let i = 0; i < 3000 && s.phase !== 'settled'; i++) {
+      if (s.phase === 'pick') for (const id of s.g.alive) E.act(s, { type: 'pick', id, choice: rng() < 0.5 ? 0 : 1 }, rng, 10);
+      const v = E.view(s), o = E.show(v), text = JSON.stringify(o); Object.keys(o).forEach((k) => allowed.add(k));
+      for (const k of ['line', 'order', 'path', 'goal', 'lights', 'res', 'autoAt', 'first'].filter((k) => k !== 'first' || s.phase !== 'rushed')) assert.ok(!(k in o), `${game} ${s.phase} ${k}`);
+      if (!['answer', 'winners', 'offer', 'settled'].includes(s.phase)) assert.ok(!text.includes('987654'), 'the answer');
+      if (s.phase === 'locked' || s.phase === 'pick') assert.ok(!('picks' in o) && !('stay' in o));
+      if (o.winners) o.winners.forEach((w, k) => { if (k >= s.g.shown) assert.equal(w.prize, null); });
+      E.tick(s, 400, rng); if (!['pick', 'guess'].includes(s.phase)) E.act(s, { type: 'next' }, rng, 10);
+    }
+    assert.equal(s.phase, 'settled'); assert.equal(E.mine(s, 1).phones, true);
+  }
+});
+test('the big screen can be left out or brought back at any time', () => {
+  const s = E.create({ guests: [{ name: 'A' }, { name: 'B' }], rounds: [{ game: 'sell', prizes: ['a'] }] });
+  assert.equal(E.mine(s, 1).phones, false); E.act(s, { type: 'next' }, Math.random, 10);
+  assert.ok(E.act(s, { type: 'mode', phones: true })); assert.equal(E.desk(s).phones, true); assert.ok(E.act(s, { type: 'mode', phones: false })); assert.equal(E.mine(s, 1).phones, false);
+});

@@ -20,9 +20,9 @@
 
   const plain = (n) => { const x = Math.round(Number(n)); return Number.isFinite(x) && x >= 0 && x <= 999999999 ? x : null; };
 
-  function create({ guests, rounds, risk, quiz }) {
+  function create({ guests, rounds, risk, quiz, phones }) {
     return {
-      v: VERSION, t: 0, paused: false, phase: 'lobby', r: -1, risk: risk !== false, asked: [], seen: 0, log: [], g: null, quiz: quiz || { ask: '', unit: '', answer: 0 },
+      v: VERSION, t: 0, paused: false, phase: 'lobby', r: -1, risk: risk !== false, phones: !!phones, asked: [], seen: 0, log: [], g: null, quiz: quiz || { ask: '', unit: '', answer: 0 },
       rounds: rounds.map((r) => ({ game: r.game, prizes: r.prizes.slice(), slow: !!r.slow })),
       guests: guests.map((p, i) => ({ id: i + 1, name: p.name, here: p.here !== false, phone: p.phone || 'on', won: null, got: false })),
     };
@@ -297,6 +297,7 @@
       case 'pause': if (s.phase === 'lobby' || s.phase === 'end') return false; s.paused = !s.paused; return true;
       case 'more': if (!g || !g.endsAt) return false; g.endsAt += TIME.more; return true;
       case 'risk': s.risk = !!a.on; return true;
+      case 'mode': s.phones = !!a.phones; return true;            // no big screen: every phone shows the game. It may change at any time
       case 'game': if (a.round <= s.r || !GAMES.includes(a.game)) return false; s.rounds[a.round].game = a.game; return true;
       case 'add': { const name = String(a.name || '').trim().slice(0, 40); if (!name) return false; s.guests.push({ id: Math.max(0, ...s.guests.map((x) => x.id)) + 1, name, here: true, phone: 'none', won: null, got: false }); note(s, 'added', name); return true; }
       case 'here': if (!p || p.won) return false; p.here = !!a.on; note(s, a.on ? 'arrived' : 'left', p.name); return true;
@@ -438,6 +439,19 @@
     return v;
   }
 
+  /* The stage on every phone when there is no big screen: the public view, cut down to what a phone draws, because it goes to everyone many times a second. */
+  const SHOW = ['phase', 'paused', 'r', 'rounds', 'here', 'game', 'n', 'last', 'slow', 'q', 'ask', 'unit', 'stay', 'tie', 'cutDone', 'final', 'out', 'light', 'lamp', 'twice', 'score', 'slip', 'first', 'teams', 'beats', 'chart', 'board', 'count', 'winners', 'swaps'];
+  function show(v) {
+    const o = {}, p = v.phase, also = { lobby: ['pool'], intro: ['prizes'], reveal: ['pool', 'picks', 'alive'], huddle: ['pool', 'team'], rushed: ['trail'], end: ['taken'] }[p] || [];
+    for (const k of SHOW.concat(also)) if (v[k] !== undefined) o[k] = v[k];
+    if (v.alive) o.in = v.alive.length;
+    if (v.done) o.acted = v.done.length;
+    if (v.slipped) o.slipped = v.slipped.length;
+    if (v.sales) { o.sold = v.sales.length; o.dots = v.sales.map((x) => [spotOf(v, x.at), x.n]); }
+    return o;
+  }
+  const spotOf = (v, at) => Math.max(0, Math.min(v.beats, Math.round((at - v.opened) / BEAT.trade)));
+
   /* All that one phone needs. Lists hold that guest or nobody, so a phone never learns about the others. */
   function mine(s, id, v = view(s)) {
     const p = guest(s, id), g = s.g; if (!p) return null;
@@ -448,16 +462,18 @@
     if (v.team) own.team = { [id]: v.team[id] };
     if (v.phase === 'trade') { own.price = v.chart[v.chart.length - 1]; own.beat = v.chart.length - 1; }
     if (v.blown != null) own.risky = v.blown >= TIME.popMin;
-    return { id, p: { name: p.name, here: p.here, phone: p.phone }, v: own, end: g ? g.endsAt || null : null, won: won ? won.prize : null, w: win ? { prize: win.prize, risk: win.risk } : null, pool: !!g && g.pool.includes(id), pick: has('picks'), auto: !!has('auto'), hold: !!has('hold'),
-      rel: me(v.released).length > 0, lead: me(v.lead).length > 0, risked: !!v.swaps && v.swaps.some((x) => x.from === id), sale: has('sold'), guess: has('guess'), top: !!v.board && v.board.some((x) => x.id === id), hits: v.phase === 'rush' ? [has('taps') || 0, has('slips') || 0] : null };
+    if (s.phones) Object.assign(own, { rank: v.sales ? v.sales.findIndex((x) => x.id === id) + 1 : 0 });
+    const sale = has('sold');
+    return { id, phones: !!s.phones, p: { name: p.name, here: p.here, phone: p.phone }, v: own, end: g ? g.endsAt || null : null, won: won ? won.prize : null, w: win ? { prize: win.prize, risk: win.risk } : null, pool: !!g && g.pool.includes(id), pick: has('picks'), auto: !!has('auto'), hold: !!has('hold'),
+      rel: me(v.released).length > 0, lead: me(v.lead).length > 0, risked: !!v.swaps && v.swaps.some((x) => x.from === id), sale: sale && s.phones && v.opened != null ? { ...sale, i: spotOf(v, sale.at) } : sale, rank: own.rank || 0, guess: has('guess'), top: !!v.board && v.board.some((x) => x.id === id), hits: v.phase === 'rush' ? [has('taps') || 0, has('slips') || 0] : null };
   }
 
   /* All that the host's desk needs, without anything that is settled but not shown yet. */
   function desk(s) {
     const v = view(s), g = s.g && Object.fromEntries(['pool', 'picks', 'answers', 'hold', 'sold', 'guess', 'endsAt'].filter((k) => s.g[k] !== undefined).map((k) => [k, s.g[k]]));
     delete v.chart; delete v.trail;
-    return { r: s.r, t: s.t, phase: s.phase, paused: s.paused, risk: s.risk, quiz: s.quiz, rounds: s.rounds, guests: s.guests, log: s.log, g, view: v, todo: step(s) };
+    return { r: s.r, t: s.t, phase: s.phase, paused: s.paused, risk: s.risk, phones: !!s.phones, quiz: s.quiz, rounds: s.rounds, guests: s.guests, log: s.log, g, view: v, todo: step(s) };
   }
 
-  root.Engine = { VERSION, LIVE, mine, desk, create, act, tick, view, step, waiting, guest, choices, shuffle, DOORS, TIME, GAMES };
+  root.Engine = { VERSION, LIVE, show, mine, desk, create, act, tick, view, step, waiting, guest, choices, shuffle, DOORS, TIME, GAMES };
 })(globalThis);

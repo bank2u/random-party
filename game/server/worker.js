@@ -2,7 +2,7 @@
    Phones and screens say what they want over a WebSocket; this decides, and sends each of them only what it may know. */
 import { DurableObject } from 'cloudflare:workers';
 import '../js/engine.js';
-const E = globalThis.Engine, QUESTIONS = 12, PHONE = ['pick', 'sell', 'guess', 'tap', 'hold', 'release', 'answer'], HOST = ['next', 'pause', 'more', 'risk', 'game', 'add', 'here', 'got', 'pick', 'sell', 'guess', 'quiz', 'answer', 'redraw'];
+const E = globalThis.Engine, QUESTIONS = 12, PHONE = ['pick', 'sell', 'guess', 'tap', 'hold', 'release', 'answer'], HOST = ['next', 'pause', 'more', 'risk', 'mode', 'game', 'add', 'here', 'got', 'pick', 'sell', 'guess', 'quiz', 'answer', 'redraw'];
 const TIMED = ['pick', 'ready', 'offer', 'cut', 'blow', 'run', 'bell', 'trade', 'guess', 'roll', 'huddle', 'rush'], AWAY = 5000;
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';                 // no 0/O, 1/I/L or U
@@ -29,7 +29,7 @@ export default {
 export class Party extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.d = null; this.sent = new Map(); this.clock = null; this.last = Date.now(); this.beats = 0; this.saved = 0;
+    this.d = null; this.sent = new Map(); this.named = new Map(); this.clock = null; this.last = Date.now(); this.beats = 0; this.saved = 0;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
       this.d = (await ctx.storage.get('party')) || null;
@@ -43,7 +43,7 @@ export class Party extends DurableObject {
   /* d: { setup: { guests, rounds, quiz }, codes: { id: code }, s, turn } */
   fresh(old) {
     const d = this.d;
-    d.s = E.create({ guests: d.setup.guests.map((name) => ({ name, here: false, phone: 'none' })), rounds: d.setup.rounds, quiz: d.setup.quiz });
+    d.s = E.create({ guests: d.setup.guests.map((name) => ({ name, here: false, phone: 'none' })), rounds: d.setup.rounds, quiz: d.setup.quiz, phones: d.setup.phones });
     const codes = {}, pool = (old || []).slice();
     for (const p of d.s.guests) {                                  // same name, same code, still checked in
       const i = pool.findIndex((x) => x.name === p.name); if (i < 0) continue;
@@ -115,7 +115,7 @@ export class Party extends DurableObject {
   webSocketClose(ws, code) { this.gone(ws); try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch (e) { /* closed already */ } }
   webSocketError(ws) { this.gone(ws); }
   gone(ws) {
-    this.sent.delete(ws);
+    this.sent.delete(ws); this.named.delete(ws);
     const { role, code } = this.who(ws);
     if (role === 'phone') setTimeout(() => { const id = this.idOf(code); if (id && !this.online(id)) { this.away(id); this.save(); this.push(true); } }, AWAY);   // a short drop is forgiven
   }
@@ -137,6 +137,7 @@ export class Party extends DurableObject {
     if (a.type === 'game' && !E.LIVE.includes(a.game)) return;
     if (!E.act(d.s, a, rng, QUESTIONS)) return this.push(true);
     if (a.type === 'next') d.turn++;
+    if (a.type === 'mode') d.setup.phones = d.s.phones;
     if (a.type === 'quiz') d.setup.quiz = d.s.quiz;
     if (a.type === 'game') d.setup.rounds[a.round].game = a.game;
     if (a.type === 'add') { this.fillCodes(); d.setup.guests.push(d.s.guests[d.s.guests.length - 1].name); }
@@ -149,27 +150,28 @@ export class Party extends DurableObject {
       const rounds = (Array.isArray(a.rounds) ? a.rounds : []).slice(0, 12).map((r) => ({ game: E.LIVE.includes(r.game) ? r.game : 'minority', slow: !!r.slow, prizes: (Array.isArray(r.prizes) ? r.prizes : []).map((x) => line(x, 60)).filter(Boolean).slice(0, 10) })).filter((r) => r.prizes.length);
       const q = a.quiz || {};
       if (!guests.length || !rounds.length || (rounds.some((r) => r.game === 'guess') && !line(q.ask, 120))) return;
-      const old = this.d; this.d = { codes: old ? old.codes : {}, turn: old ? old.turn : 0, setup: { guests, rounds, quiz: { ask: line(q.ask, 120), unit: line(q.unit, 24), answer: Number.isInteger(q.answer) && q.answer >= 0 && q.answer <= 999999999 ? q.answer : 0 } } };
+      const old = this.d; this.d = { codes: old ? old.codes : {}, turn: old ? old.turn : 0, setup: { guests, rounds, phones: !!a.phones, quiz: { ask: line(q.ask, 120), unit: line(q.unit, 24), answer: Number.isInteger(q.answer) && q.answer >= 0 && q.answer <= 999999999 ? q.answer : 0 } } };
       this.fresh(old && old.s.guests);
     } else {
       if (a.word !== 'RESET' || !this.d) return;
       if (a.type === 'again') this.fresh(this.d.s.guests);
       else { this.d = null; }
     }
-    this.sent.clear(); this.save(); this.push(true);
+    this.sent.clear(); this.named.clear(); this.save(); this.push(true);
     if (!this.d) for (const w of this.ctx.getWebSockets()) if (this.who(w).role === 'phone') w.close(4001, 'code');
   }
 
   /* ---- each one gets its own view, and only when it changed ---- */
   push(all) {
-    const d = this.d, v = d && E.view(d.s); let desk;
+    const d = this.d, v = d && E.view(d.s), stage = d && d.s.phones ? JSON.stringify(E.show(v)) : null, names = stage && JSON.stringify(v.names); let desk;
     for (const ws of this.ctx.getWebSockets()) {
       const { role, code } = this.who(ws); let out, same;
       if (!role || ws.readyState !== 1) continue;
       if (role === 'phone') {
         const id = this.idOf(code); if (!id) continue;
-        const m = E.mine(d.s, id, v); same = JSON.stringify({ ...m, v: { ...m.v, left: 0 } }); if (this.sent.get(ws) === same) continue;   // the phone counts down by itself
-        out = JSON.stringify({ m });
+        const m = E.mine(d.s, id, v); same = JSON.stringify({ ...m, v: { ...m.v, left: 0 } }) + stage + names; if (this.sent.get(ws) === same) continue;   // the phone counts down by itself
+        out = `{"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${stage && this.named.get(ws) !== names ? `,"names":${names}` : ''}}`;   // no big screen: the stage goes along, and the names only when they change
+        if (stage) this.named.set(ws, names);
       } else if (role === 'screen') out = same = JSON.stringify(d ? { v, turn: d.turn } : { empty: true });
       else if (all) out = same = desk = desk || JSON.stringify(d ? { d: E.desk(d.s), codes: d.codes, turn: d.turn } : { empty: true });
       else continue;

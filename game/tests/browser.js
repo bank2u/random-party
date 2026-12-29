@@ -1,4 +1,4 @@
-/* Plays the trial in a real browser: phone, host, reload, and layout at four sizes. node game/tests/browser.js [folder for pictures, or -] [1 or 2 for one half] */
+/* Plays the trial in a real browser: phone, host, reload, and layout at four sizes. node game/tests/browser.js [folder for pictures, or -] [1, 2 or 3 for one part] */
 const { chromium } = require('playwright'), assert = require('node:assert'), path = require('node:path');
 const shots = process.argv[2] === '-' ? '' : process.argv[2], part = process.argv[3], url = 'file://' + path.join(__dirname, '..', 'index.html') + '#drafts';
 (async () => {
@@ -145,8 +145,32 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2], part = process.arg
     await p.click('[data-c=leave]'); assert.equal(await phase(p), 'intro', 'the party is still there'); assert.ok(await p.evaluate(() => Trial.state.t) < whole + 5000);
   };
   const go2 = (p) => p.evaluate(() => Trial.act({ type: 'next' }));
-  if (part !== '2') await Promise.all([leftovers(), rushing(1440, 900, 'laptop'), rushing(390, 844, 'mobile'), ...[[1440, 900, 'laptop', false], [390, 844, 'mobile', true], [844, 390, 'sideways', false]].map((a) => layout(...a, RUSH)), desk(), newer(1440, 900, 'laptop'), newer(390, 844, 'mobile')]);   // in two lots: too many pages at once slow each other's clocks
-  if (part !== '1') await Promise.all([questions(1440, 900), questions(390, 844), trying(1440, 900, 'laptop'), trying(390, 844, 'mobile'), playing(), layout(1440, 900, 'laptop', false, OLD), layout(1440, 900, 'laptop', false, NEW), layout(1920, 1080, 'desk', true, OLD), layout(1920, 1080, 'desk', true, NEW), layout(390, 844, 'mobile', true, OLD), layout(390, 844, 'mobile', true, NEW), layout(844, 390, 'sideways', false, OLD), layout(844, 390, 'sideways', false, NEW)]);
+  /* no big screen: every scene of the four real games fits every phone, with the buttons in reach */
+  const alone = async (width, height, name, game) => {
+    const p = await open(width, height), state = (f, a) => p.evaluate(f, a); await p.click('[data-mode=phones]'); if (name === 'small') await p.click('#lang');
+    await state((g) => { const s = Trial.state; s.guests[4].name = 'A Guest With A Rather Long Name'; s.rounds = [{ game: g, prizes: Array(7).fill('Wireless headphones|หูฟังไร้สายตัดเสียงรบกวน'), slow: g === 'guess' }, { game: 'sell', prizes: ['Trip'] }]; Trial.state = s; }, game);
+    const seen = new Set(['lobby']), check = async (k) => {
+      const bad = await state(() => [...document.querySelectorAll('#trio .solo')].filter((e) => e.offsetParent).flatMap((e) => { const st = e.querySelector('.stage'), d = e.querySelector('.dock'), box = e.getBoundingClientRect(), b = d.getBoundingClientRect(), out = [...d.querySelectorAll('button')].filter((x) => x.getBoundingClientRect().bottom > box.bottom + 1).length; return [st.scrollWidth - st.clientWidth > 1 && 'wide', !e.querySelector('.luck,.spot') && st.scrollHeight - st.clientHeight > 2 && 'tall ' + (st.scrollHeight - st.clientHeight), (b.bottom > box.bottom + 1 || out) && 'dock', !st.textContent.trim() && 'empty'].filter(Boolean); }));
+      assert.deepEqual(bad, [], `${name} ${game} ${k}`); if (shots) await p.screenshot({ path: path.join(shots, `alone-${name}-${game}-${k}.png`) });
+    };
+    await check('lobby');
+    for (let i = 0; i < 400 && (await phase(p)) !== 'settled'; i++) {
+      const at = await phase(p), first = !seen.has(at); seen.add(at);
+      if (first) {
+        if (at === 'pick') { await p.click('.one [data-c="1"]'); assert.equal(await state(() => Trial.state.g.picks[1]), 1); }
+        if (at === 'guess') { await p.fill('.one input', '1,234'); await p.press('.one input', 'Enter'); assert.equal(await state(() => Trial.state.g.guess[1].n), 1234); }
+        await skip(p, { pick: 9000, guess: 12000, trade: 9000, rush: 15000, cut: 2500, roll: 5000 }[at] || 0);
+        if (at === 'trade') { await p.click('.one [data-a=sell]'); assert.ok(await state(() => Trial.state.g.sold[1])); }
+        if (at === 'rush') { const y = () => state(() => Math.round(document.querySelector('.one .tap').getBoundingClientRect().top)), was = (await p.waitForSelector('.one .tap'), await y()); await state(() => { while (Engine.view(Trial.state).light !== 'go') Engine.tick(Trial.state, 100, Math.random); }); await p.waitForSelector('.one[data-tone=go]'); await p.locator('.one .tap').dispatchEvent('pointerdown'); assert.ok(await state(() => Trial.state.g.taps[1] >= 1)); assert.equal(await y(), was, 'the button stays under the thumb'); }
+        await p.waitForTimeout(at === 'reveal' ? 2100 : 260); if ((await phase(p)) === at) await check(at);
+      }
+      await skip(p, 1500); if ((await phase(p)) === at) await state(() => { Trial.act({ type: 'next' }); }); await p.waitForTimeout(30);
+    }
+    assert.equal(await phase(p), 'settled'); await check('settled'); for (const k of { minority: ['reveal'], sell: ['closed'], rush: ['huddle', 'rushed'], guess: ['locked', 'answer'] }[game]) assert.ok(seen.has(k), 'never saw ' + k); await p.click('[data-mode=screen]'); assert.ok(await p.isVisible('#screen')); assert.ok(await p.isHidden('#trio')); await p.context().close();
+  };
+  if (part !== '2' && part !== '3') await Promise.all([leftovers(), rushing(1440, 900, 'laptop'), rushing(390, 844, 'mobile'), ...[[1440, 900, 'laptop', false], [390, 844, 'mobile', true], [844, 390, 'sideways', false]].map((a) => layout(...a, RUSH)), desk(), newer(1440, 900, 'laptop'), newer(390, 844, 'mobile')]);   // in two lots: too many pages at once slow each other's clocks
+  if (!part || part === '3') await Promise.all(['minority', 'sell', 'rush', 'guess'].flatMap((g) => [alone(1440, 900, 'laptop', g), alone(390, 844, 'mobile', g), alone(360, 640, 'small', g)]));
+  if (part !== '1' && part !== '3') await Promise.all([questions(1440, 900), questions(390, 844), trying(1440, 900, 'laptop'), trying(390, 844, 'mobile'), playing(), layout(1440, 900, 'laptop', false, OLD), layout(1440, 900, 'laptop', false, NEW), layout(1920, 1080, 'desk', true, OLD), layout(1920, 1080, 'desk', true, NEW), layout(390, 844, 'mobile', true, OLD), layout(390, 844, 'mobile', true, NEW), layout(844, 390, 'sideways', false, OLD), layout(844, 390, 'sideways', false, NEW)]);
   assert.deepEqual(errors, []); assert.deepEqual(asked, []);
   await browser.close(); console.log('All good.');
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

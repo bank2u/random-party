@@ -9,10 +9,25 @@
   const save = () => { saved = performance.now(); try { localStorage.setItem(KEY, JSON.stringify({ s, me, kept, lang: T.lang })); } catch (e) { /* a private window still plays */ } };
   const act = (a) => { const ok = E.act(s, a, rng, T.questions.length); if (ok) { if (a.type !== 'tap') save(); draw(); } return ok; };
   const look = (id) => { if (id !== me && s.g && s.g.hold && s.g.hold[me]) E.act(s, { type: 'release', id: me }, rng, T.questions.length); me = id; save(); draw(); };
-  function draw() { Screen.render(E.view(s)); Phone.render(E.mine(s, me)); if (kept) Coach.render(s, me); else Host.render(E.desk(s), me); }
+  /* No big screen: three phones side by side, so that both sides of every moment can be seen. The other two follow someone still in and someone out. */
+  let trio, others = [0, 0];
+  function solo(v) {
+    const inn = (v.alive || v.pool || []).filter((id) => id !== me), here = s.guests.filter((p) => p.here && p.id !== me).map((p) => p.id), gone = v.phase === 'lobby' || v.phase === 'end' ? [] : ((s.g && s.g.pool) || []).filter((id) => id !== me && !(v.alive || []).includes(id));
+    if (v.phase === 'end') { const won = v.taken.map((x) => x.id); inn.splice(0, inn.length, ...won.filter((id) => id !== me)); gone.push(...here.filter((id) => !won.includes(id))); }
+    if (!inn.includes(others[0])) others[0] = inn[0] || here[0];
+    if (!gone.includes(others[1])) others[1] = gone[0] || here.find((id) => id !== others[0] && id !== others[1]) || here[0];
+    const shown = { ...E.show(v), names: v.names };
+    [me, ...others].forEach((id, i) => trio[i].render(E.mine(s, id, v), shown));
+  }
+  const alone = () => !!s.phones && (!s.g || E.LIVE.includes(s.rounds[s.r].game));   // the drafts have no scene for phones only
+  function draw() {
+    const v = E.view(s), no = alone(); document.body.classList.toggle('noscreen', no); $('screen').hidden = no; $('trio').hidden = !no;
+    document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.mode === 'phones') === !!s.phones));
+    if (no) solo(v); else { Screen.render(v); Phone.render(E.mine(s, me, v)); }
+    if (kept) Coach.render(s, me); else Host.render(E.desk(s), me); }
   function mode() { document.body.classList.toggle('trying', !!kept); $('coach').hidden = !kept; Screen.mark(kept ? me : 0); Coach.reset(); }
-  function tryOne(game) { if (!kept) kept = { s, me }; s = Coach.make(game); me = 1; Screen.reset(); mode(); save(); draw(); scrollTo(0, 0); }
-  function leave() { if (!kept) return; ({ s, me } = kept); kept = null; Screen.reset(); mode(); save(); draw(); }
+  function tryOne(game) { if (!kept) kept = { s, me }; const phones = s.phones; s = Coach.make(game); s.phones = phones; me = 1; Screen.reset(); mode(); save(); draw(); scrollTo(0, 0); }
+  function leave() { if (!kept) return; const { phones } = s; ({ s, me } = kept); s.phones = phones; kept = null; Screen.reset(); mode(); save(); draw(); }
 
   function words() {
     document.documentElement.lang = T.lang; document.title = T.t('title');
@@ -22,17 +37,19 @@
   }
   $('cast').innerHTML = root.Cast.sheet();
   load(); if (!s) s = E.create(Sample.make());
+  trio = [...document.querySelectorAll('#trio .one,#trio .two,#trio .three')].map((n, i) => root.Solo.make(n, act, i === 0));
+  for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => { act({ type: 'mode', phones: b.dataset.mode === 'phones' }); scrollTo(0, 0); };
   words(); Screen.attach($('screen')); Phone.attach($('phone'), act); Host.attach($('host'), act, look, { drafts });
   Coach.attach($('coach'), (what) => { if (what === 'next') act({ type: 'next' }); else if (what === 'leave') leave(); else { const g = s.rounds[0].game; tryOne(what === 'again' ? g : Coach.after(g)); } });
   $('try').onchange = (e) => { const g = e.target.value; e.target.value = ''; e.target.blur(); if (g) tryOne(g); };
   mode();
 
-  $('lang').onclick = () => { T.lang = T.lang === 'th' ? 'en' : 'th'; words(); Screen.relang(); Phone.relang(); Host.relang(); save(); draw(); };
+  $('lang').onclick = () => { T.lang = T.lang === 'th' ? 'en' : 'th'; words(); Screen.relang(); Phone.relang(); trio.forEach((x) => x.relang()); Host.relang(); save(); draw(); };
   $('sound').onclick = () => { loud = !loud; $('sound').setAttribute('aria-pressed', loud); Fx.sound.set(loud); };
   $('full').onclick = () => { const f = $('screen'); if (document.fullscreenElement) document.exitFullscreen(); else if (f.requestFullscreen) f.requestFullscreen().catch(() => {}); };
   $('over').onclick = () => {
     if (!sure) { $('over').textContent = T.t('sure'); sure = setTimeout(() => { sure = 0; $('over').textContent = T.t('over'); }, 4000); return; }
-    clearTimeout(sure); sure = 0; $('over').textContent = T.t('over'); s = E.create(Sample.make()); me = 1; Screen.reset(); save(); draw();
+    clearTimeout(sure); sure = 0; $('over').textContent = T.t('over'); { const { phones } = s; s = E.create(Sample.make()); s.phones = phones; } me = 1; Screen.reset(); save(); draw();
   };
   for (const b of document.querySelectorAll('[data-show]')) b.onclick = () => { document.body.dataset.tab = b.dataset.show; document.querySelectorAll('[data-show]').forEach((x) => x.setAttribute('aria-pressed', x === b)); };
   addEventListener('keydown', (e) => {

@@ -1,8 +1,8 @@
 /* A whole party on the real server code: 70 phones, the host and the big screen, in real time. All four games take about three minutes;
    name some to split the work between two servers.
-   Start the server first (see README), then: node game/tests/online.js http://127.0.0.1:8799 test-key [folder for pictures, or -] [games, such as minority,rush] */
+   Start the server first (see README), then: node game/tests/online.js http://127.0.0.1:8799 test-key [folder for pictures, or -] [games, such as minority,rush] [phones, for a party with no big screen] */
 const { chromium } = require('playwright'), assert = require('node:assert'), path = require('node:path');
-const [url, key, folder, some] = process.argv.slice(2), shots = folder && folder !== '-' ? folder : '', games = some ? some.split(',') : ['minority', 'sell', 'rush', 'guess'], COUNT = { minority: 7, sell: 7, rush: 6, guess: 4 }, total = games.reduce((n, g) => n + COUNT[g], 0), N = 70, wsUrl = url.replace(/^http/, 'ws') + '/ws', nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const [url, key, folder, some, mode] = process.argv.slice(2), alone = mode === 'phones', hand = alone ? '#solo' : '#phone', shots = folder && folder !== '-' ? folder : '', games = some ? some.split(',') : ['minority', 'sell', 'rush', 'guess'], COUNT = { minority: 7, sell: 7, rush: 6, guess: 4 }, total = games.reduce((n, g) => n + COUNT[g], 0), N = 70, wsUrl = url.replace(/^http/, 'ws') + '/ws', nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const join = (hello, on, origin = url) => { const w = new WebSocket(wsUrl, { headers: { Origin: origin } }); w.onopen = () => w.send(JSON.stringify(hello)); w.onmessage = (e) => on(JSON.parse(e.data), w); w.onerror = () => {}; return w; };
 const until = async (f, what, ms = 20000) => { const end = Date.now() + ms; while (!(await f())) { if (Date.now() > end) throw new Error('Waited too long: ' + what); await nap(60); } };
 const SECRET = ['"line"', '"path"', '"order"', '"autoAt"', '"goal"', '"res"', '"lights"', '"popAt"', '"sum"'];
@@ -39,6 +39,7 @@ function bot(code, seen) {
   if (await host.isVisible('#host')) await host.click('#setupOpen');
   if (await host.locator('[data-wipe=erase]').count()) { await host.fill('[data-wipe=erase] input', 'RESET'); await host.click('[data-wipe=erase] button'); await until(async () => !(await host.locator('[data-wipe=erase]').count()), 'an empty server'); }
   await host.click('#setup .main'); assert.notEqual(await host.textContent('.said'), '');
+  if (alone) await host.check('[value=phones]');
   await host.fill('#names', Array.from({ length: N + 3 }, (_, i) => 'แขก ' + (i + 1)).join('\n'));
   while ((await host.locator('.round').count()) > games.length) await host.locator('.round [data-drop]').last().click();
   for (const [i, g] of games.entries()) { await host.locator('.round select').nth(i).selectOption(g); await host.locator('.round textarea').nth(i).fill(Array.from({ length: COUNT[g] }, (_, k) => `ของ ${i + 1}.${k + 1}`).join('\n')); }
@@ -50,12 +51,12 @@ function bot(code, seen) {
   await until(() => desk, 'the desk data'); assert.equal(new Set(Object.values(desk.codes)).size, N + 3);
   await host.locator('.people button').nth(0).click(); await host.click('[data-do=here]'); await until(() => host.isVisible('#qr'), 'the QR'); await nap(300); await shot(host, 'qr');
   const code = (await host.textContent('.code')).replace(/\s/g, ''); assert.equal(code, desk.codes[1]);
-  const phone = await page(390, 844, { isMobile: true, hasTouch: true }); await phone.goto(url + '/play#' + code); await until(() => phone.isVisible('#phone'), 'the phone'); assert.equal(await phone.evaluate(() => location.hash), '');
+  const phone = await page(390, 844, { isMobile: true, hasTouch: true }); await phone.goto(url + '/play#' + code); await until(() => phone.isVisible(hand), 'the phone'); assert.equal(await phone.evaluate(() => location.hash), '');
   await until(async () => !(await host.isVisible('#qr')), 'the QR to close once the guest is in'); await shot(phone, 'phone-lobby');
   const boss = join({ hello: 'host', key }, () => {}); await nap(300); const order = (a) => boss.send(JSON.stringify({ a }));
   for (let id = 2; id <= N; id++) order({ type: 'here', id, on: true });
   let leaks = 0; const names = desk.d.guests.map((p) => p.name);
-  const bots = Array.from({ length: N - 1 }, (_, i) => bot(desk.codes[i + 2], (b, m, text) => { if (names.some((n) => n !== m.p.name && text.includes('"' + n + '"')) || SECRET.some((k) => text.includes(k)) || text.includes('"count"')) leaks++; }));
+  const bots = Array.from({ length: N - 1 }, (_, i) => bot(desk.codes[i + 2], (b, m, text) => { if (SECRET.some((k) => text.includes(k)) || (!alone && (names.some((n) => n !== m.p.name && text.includes('"' + n + '"')) || text.includes('"count"')))) leaks++; }));
   await until(() => desk.d.guests.filter((p) => p.phone === 'on').length === N, 'all phones', 30000); log(N + ' phones on');
   const screen = await page(1920, 1080); await screen.goto(url + '/screen'); await screen.fill('#cred', key); await screen.press('#cred', 'Enter'); await until(() => screen.isVisible('#screen'), 'the big screen'); await screen.click('#begin'); await nap(1200); await shot(screen, 'screen-lobby');
 
@@ -68,14 +69,18 @@ function bot(code, seen) {
     assert.ok(Date.now() < end, 'the party never ended at ' + desk.d.phase);
     const d = desk.d, k = `${d.r}-${d.phase}`; assert.ok(!seen[k] || Date.now() - seen[k] < 65000, 'stuck at ' + k);
     if (!seen[k]) { seen[k] = Date.now(); log(k); await nap(700); await shot(screen, 'screen-' + k); await shot(phone, 'phone-' + k); if (['trade', 'rush'].includes(d.phase)) await shot(host, 'host-' + k); }
-    if (d.phase === 'pick') { if (await phone.locator('.k.s0').count()) await phone.tap('.k.s0').catch(() => {}); await nap(3300); if (desk.d.phase === 'pick') next(); await nap(300); continue; }
-    if (d.phase === 'guess') { await phone.fill('#phone input', '500'); await phone.tap('#phone form button'); await nap(3500); assert.ok(await phone.evaluate(() => document.querySelector('.talk p').textContent.includes('500'))); assert.equal(desk.d.g.guess[1].n, 500); next(); await nap(300); continue; }
-    if (d.phase === 'trade' && !seen.sold) { seen.sold = 1; await nap(5000); const saw = parseFloat(await phone.textContent('.now')); if (await phone.locator('[data-a=sell]').count()) { await phone.tap('[data-a=sell]'); await until(() => desk.d.g.sold[1], 'the sale to reach the desk', 3000); assert.ok(Math.abs(desk.d.g.sold[1].p - saw) < 4, 'sold near the price shown'); } }
+    if (d.phase === 'pick') { { const b = phone.locator(`${hand} [data-a=pick][data-c="0"]:enabled`); if (await b.count()) await b.tap({ timeout: 1500 }).catch(() => {}); } await nap(3300); if (desk.d.phase === 'pick') next(); await nap(300); continue; }
+    if (d.phase === 'guess' && d.guests[0].won) { await nap(3500); next(); await nap(300); continue; }   // that guest has a prize and only watches
+    if (d.phase === 'guess') { await phone.fill(hand + ' input', '500'); await phone.tap(hand + ' form button'); await nap(3500); assert.ok(await phone.evaluate(() => [...document.querySelectorAll('.talk p,.dock h2')].map((x) => x.textContent).join().includes('500'))); assert.equal(desk.d.g.guess[1].n, 500); next(); await nap(300); continue; }
+    if (d.phase === 'trade' && !seen.sold && !d.guests[0].won) { seen.sold = 1; await nap(5000); const saw = parseFloat(await phone.textContent(alone ? '.price' : '.now')); if (await phone.locator(hand + ' [data-a=sell]').count()) { await phone.tap(hand + ' [data-a=sell]'); await until(() => desk.d.g.sold[1], 'the sale to reach the desk', 3000); assert.ok(Math.abs(desk.d.g.sold[1].p - saw) < 4, 'sold near the price shown'); } }
     if (d.phase === 'rush' && !stopped) {
-      stopped = true; for (let i = 0; i < 6; i++) await phone.tap('.tap'); await nap(600); const hits = await phone.textContent('.hits'); assert.ok(/[1-6]/.test(hits), hits);
+      stopped = true; if (!d.guests[0].won) { for (let i = 0; i < 6; i++) await phone.tap(hand + ' .tap'); await nap(600); const hits = await phone.textContent(hand + ' .hits'); assert.ok(/[1-6]/.test(hits), hits); }
       const lost = bots.slice(0, 5); lost.forEach((b) => b.ws.close()); await nap(1500); lost.slice(0, 2).forEach((b) => b.open()); await nap(5200);   // two come back in time, three do not
       assert.equal(desk.d.guests.filter((p) => p.phone === 'off').length, 3); lost.slice(2).forEach((b) => b.open()); await nap(800); assert.equal(desk.d.guests.filter((p) => p.phone === 'off').length, 0);
       order({ type: 'pause' }); await nap(500); const left = desk.d.view.left; await nap(1200); assert.equal(desk.d.view.left, left, 'a pause holds the clock'); order({ type: 'pause' });
+    }
+    if (alone && d.phase === 'settled' && !seen.flip) {              // the projector may come or go in the middle of a party
+      seen.flip = 1; order({ type: 'mode', phones: false }); await until(() => phone.isVisible('#phone'), 'the plain phone', 3000); order({ type: 'mode', phones: true }); await until(() => phone.isVisible('#solo'), 'the whole game on the phone', 3000);
     }
     if (d.phase === 'offer') { await nap(1800); next(); await nap(200); continue; }
     if (d.todo) { next(); await nap(250); } else await nap(150);

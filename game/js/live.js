@@ -55,23 +55,34 @@
   /* ---- the three pages ---- */
   let show, hide, relang;
   if (page === 'phone') {
+    let names = {}, loud = store('quiet') !== '1';
+    const foot = document.querySelector('.foot'), CALM = ['lobby', 'intro', 'settled', 'end'];
     let taps = 0, tapped = null, due = 0;
     const flush = () => { clearTimeout(due); due = 0; if (tapped) send({ ...tapped, n: taps }); tapped = null; taps = 0; };
-    root.Phone.attach($('phone'), (a) => {
+    const play = (a) => {
       if (a.type !== 'tap') return send(a);
       if (tapped && tapped.lamp !== a.lamp) flush();
       const first = !tapped; tapped = first ? a : tapped; taps++;
       if (last && last.m.v.light === 'stop') flush(); else if (!due) due = setTimeout(flush, 500);   // half a second of taps in one message: the free plan counts messages
       return true;
-    });
-    const draw = () => { const m = last.m, left = m.v.left; root.Phone.render(left == null || m.v.paused ? m : { ...m, v: { ...m.v, left: Math.max(0, left - (performance.now() - at)) } }); };
-    show = () => { $('phone').hidden = false; $('leave').hidden = false; draw(); };
-    hide = () => { $('phone').hidden = true; $('leave').hidden = true; };
-    relang = () => root.Phone.relang();
+    };
+    root.Phone.attach($('phone'), play);
+    const solo = root.Solo.make($('solo'), play);
+    const draw = () => {
+      const left = last.m.v.left, m = left == null || last.m.v.paused ? last.m : { ...last.m, v: { ...last.m.v, left: Math.max(0, left - (performance.now() - at)) } };
+      $('phone').hidden = m.phones; $('solo').hidden = !m.phones; $('mute').hidden = !m.phones;
+      foot.hidden = !CALM.includes(m.v.phase);                       // nothing to hit by mistake next to the game's button
+      if (m.phones) solo.render(m, { ...last.v, names }); else root.Phone.render(m);
+    };
+    show = () => { if (last.names) names = last.names; $('leave').hidden = false; draw(); };
+    hide = () => { $('phone').hidden = $('solo').hidden = $('leave').hidden = $('mute').hidden = true; foot.hidden = false; };
+    const hear = () => { $('mute').textContent = t(loud ? 'soundOn' : 'soundOff'); $('mute').setAttribute('aria-pressed', loud); };
+    relang = () => { root.Phone.relang(); solo.relang(); hear(); }; hear();
+    $('mute').onclick = () => { loud = !loud; store('quiet', loud ? null : '1'); Fx.sound.set(loud); hear(); };
     setInterval(() => { if (last) draw(); }, 100);
     $('leave').onclick = () => { const w = ws; ws = null; cred = null; store(CRED, null); last = null; if (w) w.close(); gate(); };
     let lock = null; const awake = () => { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then((x) => { lock = x; }).catch(() => {}); };
-    addEventListener('pointerdown', () => { if (!lock || lock.released) awake(); });
+    let woke = false; addEventListener('pointerup', () => { if (!lock || lock.released) awake(); if (!woke && loud && last && last.m.phones) { woke = true; Fx.sound.set(true); } });   // a phone may only sound after a touch
   }
   if (page === 'screen') {
     let started = false;
@@ -98,7 +109,7 @@
     root.Setup.attach($('setup'), send, () => { setting = false; show(); });
     show = () => {
       const none = !!last.empty; if (none) setting = true;
-      $('setup').hidden = !setting; $('host').hidden = setting; $('setupOpen').hidden = none; $('setupOpen').textContent = t(setting ? 'backDesk' : 'setup'); $('results').hidden = none || !last.d.guests.some((p) => p.won); $('big').hidden = none;
+      $('setup').hidden = !setting; $('host').hidden = setting; $('setupOpen').hidden = none; $('setupOpen').textContent = t(setting ? 'backDesk' : 'setup'); $('results').hidden = none || !last.d.guests.some((p) => p.won); $('big').hidden = none || last.d.phones;
       if (setting) return root.Setup.render(last);
       if (!last.d.guests.some((p) => p.id === me)) me = last.d.guests[0].id;
       root.Host.render(last.d, me);
