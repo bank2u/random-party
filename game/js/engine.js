@@ -90,14 +90,14 @@
     g.endsAt = null; g.blowAt = s.t;
     g.popAt = s.t + TIME.popMin + Math.floor(rng() * (TIME.popMax - TIME.popMin));
     // whoever has no phone, or is not holding, is played by the board
-    for (const id of g.alive) if (!g.hold[id]) { g.hold[id] = true; g.auto[id] = true; g.autoAt[id] = s.t + 3000 + Math.floor(rng() * (TIME.popMax - 6000)); }
+    for (const id of g.alive) if (!g.hold[id]) { g.hold[id] = true; g.auto[id] = true; g.autoAt[id] = s.t + TIME.popMin + Math.floor(rng() * (TIME.popMax - TIME.popMin)); }
     s.phase = 'blow';
     note(s, 'blow', Object.keys(g.auto).length);
   }
   function letGo(s, id, at) { const g = s.g; delete g.hold[id]; g.rel.push({ id, at }); }
   function endBalloon(s, rng, popped) {
     const g = s.g, still = g.alive.filter((id) => g.hold[id]);
-    g.popped = still; g.burst = popped;
+    g.popped = still; g.burst = popped; g.took = s.t - g.blowAt;
     g.line = [...g.rel.slice().sort((a, b) => b.at - a.at || g.rel.indexOf(b) - g.rel.indexOf(a)).map((x) => x.id), ...shuffle(still, rng)];
     s.phase = 'popped';
     note(s, 'popped', Math.round((s.t - g.blowAt) / 1000), still.length);
@@ -253,7 +253,7 @@
     if (['ready', 'blow', 'popped'].includes(s.phase)) {
       v.holding = g.alive.filter((id) => g.hold[id]);
       if (s.phase === 'blow') v.blown = s.t - g.blowAt;
-      if (s.phase === 'popped') Object.assign(v, { holding: [], popped: g.popped, burst: g.burst });
+      if (s.phase === 'popped') Object.assign(v, { holding: [], popped: g.popped, burst: g.burst, took: g.took });
       v.lead = g.rel.slice(-need(s)).map((x) => x.id);
       v.released = g.rel.map((x) => x.id);
     }

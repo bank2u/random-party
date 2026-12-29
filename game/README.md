@@ -5,7 +5,7 @@ A party lucky draw that guests play on their phones. This is a trial: the big sc
 ## The games
 
 - **Odd ones in.** Two choices. The smaller side stays in. Once no more than twice the number of prizes are left, the lights go out one by one until the winners remain. If everyone agrees, nobody is out. If the smaller side has fewer guests than prizes, all of it wins and the rest are drawn from the side that just went out.
-- **Hold on.** Hold the button while the balloon grows. The last to let go before it pops win.
+- **Hold on.** Hold the button while the balloon grows. The last to let go before it pops win. It never pops in the first 10 seconds, and the big screen says so. Its size and colour follow time alone, so they never hint at the moment.
 - **Pick a door.** Four doors, live counts, minds may change. Doors shut one at a time and each is equally likely to be the last. Then the lights go out until the winners remain.
 
 After a round winners may keep the prize or give it back for a bigger one. Not in the last round. A prize given back goes to the next guest in the saved order.

@@ -16,15 +16,16 @@
 
   /* [headline, explanation, label of the button that moves on, or nothing when it is your turn] */
   function say(s, me) {
-    const v = E.view(s), g = s.g, n = v.n, balloon = v.game === 'balloon', door = g.picks[me];
+    const v = E.view(s), g = s.g, n = v.n, balloon = v.game === 'balloon', door = g.picks[me], mine = g.rel && g.rel.find((x) => x.id === me);
     if (v.phase === 'intro') return balloon ? [t('c_bGoal'), t('c_bGoalMore', n), t('c_start')] : [t('c_dGoal'), t('c_dGoalMore', n), t('c_start')];
     if (v.phase === 'ready') return g.hold[me] ? [t('c_bKeep'), t('c_bKeepMore')] : [t('c_bPress'), t('c_bPressMore')];
     if (v.phase === 'blow') {
+      if (g.hold[me] && v.blown < E.TIME.popMin) return [t('c_bSafe', Math.ceil((E.TIME.popMin - v.blown) / 1000)), t('c_bSafeMore')];
       if (g.hold[me]) return v.lead.length < n ? [t('c_bWait'), t('c_bWaitEarly', n)] : [t('c_bWait'), t('c_bWaitMore', v.holding.length)];
       const at = v.lead.indexOf(me);
       return at < 0 ? [t('c_bPassed'), t('c_bPassedMore', n)] : [t('c_bLead'), t('c_bLeadMore', at + 1 + n - v.lead.length)];
     }
-    if (v.phase === 'popped') return [v.lead.includes(me) ? t('c_bWon') : v.popped.includes(me) ? t('c_bCaught') : t('c_bEarly'), v.lead.length < n ? t('c_bFew', v.lead.length, n) : t('c_bWhy', n), t('c_show')];
+    if (v.phase === 'popped') return [v.lead.includes(me) ? t('c_bWon') : v.popped.includes(me) ? t('c_bCaught') : t('c_bEarly'), (mine && v.burst ? t('c_bTimes', Math.round((mine.at - g.blowAt) / 1000), Math.round(v.took / 1000)) + ' ' : '') + (v.lead.length < n ? t('c_bFew', v.lead.length, n) : t('c_bWhy', n)), t('c_show')];
     if (v.phase === 'pick') return door == null ? [t('c_dPick'), t('c_dPickMore')] : [t('c_dAt', door + 1, v.pool.filter((id) => v.picks[id] === door).length), t('c_dAtMore'), t('c_dLock')];
     if (v.phase === 'locked') return [t('c_dLocked', door + 1), t('c_dLockedMore'), t('c_dFirst')];
     if (v.phase === 'closing') {

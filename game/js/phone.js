@@ -40,7 +40,8 @@
       if (v.phase === 'popped') return m.lead ? say('happy', t('youWin'), t('boxOpens'), 'gold') : m.rel ? say('out', t('passed'), t('backNext')) : say('out', t('popped'), t('backNext'), 'coral');
       if (m.rel) return m.lead ? say('happy', t('letGoAt'), t('inLead'), 'gold') : say('out', t('letGoAt'), t('passed'));
       if (v.phase === 'blow' && m.auto) return say('nervous', t('boardPlays'), t('lookUp'));
-      return { mood: m.hold ? 'nervous' : 'idle', html: `<h2>${m.hold ? t('dontLet') : t('getReady')}</h2><button data-a="hold" class="k hold ${m.hold ? 'down' : ''}">${m.hold ? t('holdingMe') : t('holdMe')}</button>` };
+      const risky = v.phase === 'blow' && v.blown >= root.Engine.TIME.popMin, big = risky ? t('danger') : v.phase === 'blow' ? t('notYet') : m.hold ? t('dontLet') : t('getReady');
+      return { mood: m.hold && v.phase === 'blow' ? 'nervous' : m.hold ? 'happy' : 'idle', tone: risky ? 'coral' : '', big, html: `<h2>${big}</h2><button data-a="hold" class="k hold ${m.hold ? 'down' : ''}">${m.hold ? t('holdingMe') : t('holdMe')}</button>` };
     }
     const gone = !m.alive || (v.phase === 'reveal' && v.stay != null && m.pick !== v.stay);
     if (gone) return say('out', t('outNow'), v.last ? '' : t('backNext'));
@@ -60,7 +61,7 @@
       key = now; el.dataset.tone = o.tone || '';
       const hold = pressed && el.querySelector('.hold');
       if (hold && o.html.includes('data-a="hold"')) {                 // keep the pressed button in place, or the finger loses it
-        el.querySelector('h2').textContent = t('dontLet'); hold.classList.add('down'); hold.textContent = t('holdingMe'); el.querySelector('.me').innerHTML = root.Cast.svg(who, o.mood, true);
+        el.querySelector('h2').textContent = o.big; hold.classList.add('down'); hold.textContent = t('holdingMe'); el.querySelector('.me').innerHTML = root.Cast.svg(who, o.mood, true);
       } else {
         el.innerHTML = `<header><b>${esc(m.p.name)}</b><span class="bar"><i></i></span></header><div class="me ${o.mood}">${root.Cast.svg(who, o.mood, true)}</div><div class="talk">${o.html}</div>`;
         if (was) { const b = [...el.querySelectorAll('button')].find((x) => x.dataset.a + (x.dataset.c || '') === was); if (b) b.focus(); }

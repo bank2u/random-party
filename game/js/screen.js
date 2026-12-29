@@ -97,12 +97,23 @@
   const head = (v, title, sub) => `<header><p>${v.r >= 0 ? t('round', v.r + 1, v.rounds) : ''}</p><h1 style="font-size:${fit(title, 96, 1240)}px">${esc(title)}</h1>${sub ? `<h2>${esc(sub)}</h2>` : ''}<i class="clock" hidden></i></header>`;
   const how = (g) => t(g + 'How');
 
+  /* the balloon: a dot at first, most of the hall at the end. Only time drives it, never the saved moment of the pop. */
+  const SKIN = 'M2 108 Q-88 60 -86 -18 Q-80 -106 4 -108 Q86 -104 87 -14 Q84 62 2 108Z', PUFF = 1000;
+  const grown = (ms) => 0.2 + 1.55 * Math.min(1, ms / 35000) ** 0.75;
+  const tint = (ms) => { const x = Math.min(1, ms / 24000); return `hsl(${Math.round(43 - 43 * x)} ${Math.round(100 - 20 * x)}% ${Math.round(62 - 8 * x)}%)`; };
+  const orb = (x, y, r, k, w) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#1c1230" stroke-width="${w || 7}"/><circle cx="${x + 2}" cy="${y + 1}" r="${k}" fill="#1c1230"/>`;
+  const ink = (d) => `<path d="${d}" fill="none" stroke="#1c1230" stroke-width="7" stroke-linecap="round"/>`;
+  const MUG = [orb(-26, -16, 19, 9) + orb(24, -18, 15, 7) + ink('M-15 18 Q0 32 16 17'), orb(-26, -14, 20, 6) + orb(24, -16, 16, 5) + ink('M-14 24 q7 -9 14 0 t14 0'),
+    orb(-28, -18, 24, 4) + orb(27, -20, 20, 3) + ink('M-52 -50 L-24 -56 M20 -54 L46 -46') + '<path d="M-17 20 Q0 12 18 19 Q19 50 0 51 Q-17 50 -17 20Z" fill="#1c1230"/>'];
+  const small = (c, k, mug) => `<svg viewBox="-110 -125 220 260"><g transform="scale(${k})"><path d="M-11 118 L12 119 L4 104 L-5 104Z" fill="${c}" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/><path d="${SKIN}" fill="${c}" stroke="#1c1230" stroke-width="${8 / k}"/>${mug}</g></svg>`;
+  const RULES = () => `<ol class="rules"><li>${small(tint(0), 0.5, MUG[0])}<b>${t('ruleHold')}</b></li><li class="good">${small(tint(15000), 0.95, MUG[1])}<b>${t('ruleWin')}</b></li><li class="bad"><svg viewBox="-110 -125 220 260"><path d="M0 -112 L22 -52 L78 -86 L58 -24 L108 2 L54 26 L72 88 L16 58 L-6 116 L-28 56 L-84 80 L-58 22 L-108 -6 L-52 -28 L-74 -88 L-20 -54Z" fill="#ff6b4a" stroke="#1c1230" stroke-width="8" stroke-linejoin="round"/></svg><b>${t('ruleLose')}</b></li></ol>`;
+
   function build(v) {
     switch (v.phase) {
       case 'lobby': return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('here')}</p></div>`;
       case 'intro': {
         const name = t(v.game);
-        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(how(v.game))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
+        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1>${v.game === 'balloon' ? RULES() : `<h2>${esc(how(v.game))}</h2>`}</div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
       case 'pick': case 'locked': case 'closing':
         if (v.game === 'minority') return head(v, v.phase === 'pick' ? t('askMinority') : t('locked')) + `<div class="sides">${[0, 1].map((s) => `<div class="side s${s}"><b style="font-size:${fit(option(v.q, s), 120, 780)}px">${esc(option(v.q, s))}</b></div>`).join('')}</div><p class="tally"></p>`;
@@ -112,8 +123,8 @@
         return head(v, v.stay == null ? t('allSame') : v.tie ? t('tie') : option(v.q, v.stay) + ' ' + t('stays')) + `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(option(v.q, s), 84, 600)}px">${esc(option(v.q, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>`;
       }
       case 'cut': return head(v, t('lightsOut')) + '<div class="hall"></div>';
-      case 'ready': case 'blow': return head(v, v.phase === 'ready' ? t('getReady') : how('balloon')) + `<div class="air"><svg viewBox="-110 -140 220 330"><path d="M0 118 q-14 24 2 40 t-4 34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M-11 118 L12 119 L4 104 L-5 104Z" fill="#c93f28" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/><path class="skin" d="M2 108 Q-88 60 -86 -18 Q-80 -106 4 -108 Q86 -104 87 -14 Q84 62 2 108Z" fill="#ff6b4a" stroke="#1c1230" stroke-width="8"/><path d="M70 -52 Q84 -10 64 38 Q46 78 8 100 Q58 60 70 -52Z" fill="#1c1230" opacity=".18"/><path d="M-58 -44 q8 -30 34 -40" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".85"/><g class="mug">${'<circle cx="-26" cy="-14" r="19" fill="#fff" stroke="#1c1230" stroke-width="7"/><circle cx="24" cy="-16" r="15" fill="#fff" stroke="#1c1230" stroke-width="7"/><circle cx="-23" cy="-12" r="6" fill="#1c1230"/><circle cx="22" cy="-13" r="5" fill="#1c1230"/><path d="M-14 22 q7 -9 14 0 t14 0" fill="none" stroke="#1c1230" stroke-width="7" stroke-linecap="round"/>'}</g></svg></div><p class="held"><b></b><span>${t('holding')}</span></p><p class="leadline"></p>`;
-      case 'popped': return `<div class="popped"><h1 style="font-size:${v.burst ? 330 : fit(t('flew'), 120, 1000)}px">${v.burst ? t('pop') : t('flew')}</h1>${v.burst ? `<h2>${t('caught', v.popped.length)}</h2>` : ''}</div><p class="leadline">${t('theseWin', v.n)}</p>`;
+      case 'ready': case 'blow': return head(v, v.phase === 'ready' ? t('getReady') : t('danger')) + `<div class="air"><svg viewBox="-110 -140 220 330"><path class="knot" d="M-11 118 L12 119 L4 104 L-5 104Z" fill="#ffc53d" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/><path class="skin" d="${SKIN}" fill="#ffc53d" stroke="#1c1230" stroke-width="8"/><path d="M70 -52 Q84 -10 64 38 Q46 78 8 100 Q58 60 70 -52Z" fill="#1c1230" opacity=".18"/><path d="M-58 -44 q8 -30 34 -40" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".85"/><g class="mug"></g></svg></div><p class="held"><b></b><span>${t('holding')}</span></p><p class="leadline"></p>`;
+      case 'popped': return `<div class="popped"><h1 style="font-size:${v.burst ? 330 : fit(t('flew'), 120, 1000)}px">${v.burst ? t('pop') : t('flew')}</h1>${v.burst ? `<h2>${t('poppedAt', Math.round(v.took / 1000))}<br>${t('caught', v.popped.length)}</h2>` : ''}</div><p class="leadline">${t('theseWin', v.n)}</p>`;
       case 'winners': case 'offer': case 'settled': {
         const list = cards(v);
         return head(v, v.phase === 'offer' ? t('keepOrRisk') : t('winners')) + list.map((c) => {
@@ -146,10 +157,18 @@
     }
     if (airy) {
       text('.held b', v.holding.length);
-      const b = v.blown || 0, k = 0.72 + 0.95 * (1 - Math.exp(-b / 17000)), sh = v.phase === 'blow' ? Math.min(1, b / 26000) : 0;
-      const a = $('.air svg'); a.style.transform = `scale(${k})`; a.style.setProperty('--shake', (sh * 5).toFixed(2) + 'px');
+      const b = v.blown || 0, min = root.Engine.TIME.popMin, puff = Math.floor(b / PUFF), stage = b < min ? 0 : b < min * 2 ? 1 : 2, a = $('.air svg');
+      if (a.dataset.puff !== String(puff)) {                       // one breath a second, so everyone sees it swell
+        a.dataset.puff = puff; a.style.transform = `scale(${grown(puff * PUFF)})`; a.style.setProperty('--shake', (stage ? Math.min(5, 1.5 + (b - min) / 6000) : 0) + 'px');
+        for (const c of ['.skin', '.knot']) $(c).style.fill = tint(puff * PUFF);
+        if (puff) root.Fx.sound.puff();
+      }
+      if (a.dataset.stage !== String(stage)) { a.dataset.stage = stage; $('.mug').innerHTML = MUG[stage]; }
+      if (v.phase === 'blow') { const line = b < min ? t('safeFor', Math.ceil((min - b) / 1000)) : t('danger'); text('header h1', line); }
+      el.classList.toggle('danger', v.phase === 'blow' && b >= min);
       text('.leadline', v.phase === 'ready' ? '' : v.lead.length ? t('leadNow') : t('nobodyYet'));
     }
+    if (!airy) el.classList.remove('danger');
     folk(v);
     was = { phase: v.phase, r: v.r, paused: v.paused, sec: v.left == null ? null : secs(v.left), shut: (v.shut || []).length, out: (v.out || []).length, rel: (v.released || []).length, cutDone: v.cutDone, beat: was.beat || 0, open: v.winners ? v.winners.filter((w) => w.prize).length : 0 };
   }
