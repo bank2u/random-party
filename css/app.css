@@ -72,21 +72,23 @@ body.dropping::after{content:"Drop the Excel file here";position:fixed;inset:cal
 
 /* check the list */
 #check{display:grid;grid-template-columns:1fr 1.15fr;gap:calc(var(--u) * 80)}
-.summary{display:flex;flex-direction:column;justify-content:center;gap:1.3rem;min-height:0;overflow:auto;padding:5px}
+.summary{display:flex;flex-direction:column;justify-content:center;gap:.8rem;min-height:0;overflow:auto;padding:5px}
 .summary>*{flex:none}
-.summary h1{font-size:calc(var(--u) * 124)}
+.summary h1{font-size:calc(var(--u) * 68)}
 #same{font-size:1.35rem;max-width:30em}
 #plan{font-size:1.15rem;color:var(--soft)}
-#depts{display:flex;flex-wrap:wrap;gap:.3rem 1.6rem;font-size:1.15rem;color:var(--soft)}
+.summary>#depts{flex:0 1 auto;min-height:0;overflow:auto;columns:2 13rem;column-gap:2rem;font-size:1rem;line-height:1.35;color:var(--soft)}
+#depts li{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;break-inside:avoid;padding:.08rem 0;border-bottom:1px solid rgb(255 255 255/.12)}
 #depts b{color:var(--white);font-weight:700;margin-left:.4em}
 .guests{display:flex;flex-direction:column;min-height:0;background:var(--white);color:var(--ink);border-radius:.5rem;overflow:hidden}
-.guests details{flex:none;background:var(--pale);padding:.7rem 1.1rem;max-height:40%;overflow:auto}
+.guests details{flex:none;background:var(--pale);padding:.5rem 1.1rem;max-height:28%;overflow:auto}
 .guests summary{font-weight:700;cursor:pointer}
 .guests details li{margin-top:.3rem}
 .scroll{flex:1;min-height:0;overflow:auto}
 .scroll:focus-visible{outline-offset:-3px;outline-color:#6a4bab}
 .guests table{width:100%;border-collapse:collapse}
-.guests th,.guests td{padding:.45rem 1.1rem;text-align:left;vertical-align:top}
+.guests th,.guests td{padding:.16rem .9rem;text-align:left;vertical-align:top;line-height:1.35}
+.guests table{font-size:.95rem}.guests thead th{padding-block:.4rem}
 .guests thead th{position:sticky;top:0;background:#eee9f8;font-weight:600}
 .guests td{overflow-wrap:anywhere}.guests td:first-child,.guests th{overflow-wrap:normal;white-space:nowrap}
 .guests tbody tr:nth-child(even){background:#f8f6fc}
@@ -190,7 +192,7 @@ dialog :focus-visible,dialog .btn.main:focus-visible{outline-color:#6a4bab}
   #setup,#check{grid-template-columns:1fr;gap:2rem;align-items:start}
   #setup h1{width:100%}#setup h1 span{width:100%;font-size:calc(var(--u) * 116)}
   .pitch p{font-size:1.1rem}.sheetcard table{font-size:.9rem}.sheetcard th,.sheetcard td{padding:.4rem}
-  .summary{overflow:visible}.scroll{max-height:60vh}.guests table{font-size:.9rem}.guests th,.guests td{padding:.45rem .5rem}
+  .summary{overflow:visible}.summary>#depts{flex:none;overflow:visible}.scroll{max-height:60vh}.guests table{font-size:.9rem}.guests th,.guests td{padding:.45rem .5rem}
   #stage,#swap{height:100dvh;min-height:0}
   #stage{padding:2rem 1.5rem;grid-template-rows:auto 1fr}
   .head{height:auto;flex-wrap:wrap}.tools{order:3;flex-basis:100%;justify-content:flex-start}
