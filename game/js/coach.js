@@ -3,7 +3,7 @@
   'use strict';
   const T = root.Text, E = root.Engine, t = (...a) => T.t(...a), { esc } = root.Screen;
   const PRIZES = { balloon: ['Earbuds|หูฟังไร้สาย', 'Kettle|กาต้มน้ำ', 'Speaker|ลำโพง', 'Buffet for two|บุฟเฟต์สองที่', 'Keyboard|คีย์บอร์ด'], doors: ['Robot vacuum|หุ่นยนต์ดูดฝุ่น', 'Tablet|แท็บเล็ต', '55-inch TV|ทีวี 55 นิ้ว', 'Gold necklace|สร้อยคอทองคำ'] };
-  const LIST = E.GAMES, after = (g) => LIST[(LIST.indexOf(g) + 1) % LIST.length];
+  const after = (g) => { const list = E.LIVE.includes(g) ? E.LIVE : E.GAMES.filter((x) => !E.LIVE.includes(x)); return list[(list.indexOf(g) + 1) % list.length]; };
   let el, key = '';
 
   function make(game) { const d = root.Sample.make(); d.rounds = [{ game, prizes: PRIZES[game] || PRIZES[game === 'lift' ? 'doors' : 'balloon'] }]; const s = E.create(d); E.act(s, { type: 'next' }, Math.random, 1); return s; }

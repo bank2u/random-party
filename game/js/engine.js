@@ -7,6 +7,7 @@
   const TIME = { pick: 20000, ready: 10000, offer: 10000, cut: 650, more: 10000, popMin: 10000, popMax: 35000, run: 12000, bell: 5000, trade: 40000, guess: 30000, roll: 9000, huddle: 9000, rush: 45000, grace: 500, twice: 10000 };
   const BEAT = { run: 100, trade: 250, rush: 250 };   // one point on the chart every so many ms
   const GAMES = ['minority', 'bulls', 'balloon', 'sell', 'doors', 'lift', 'guess', 'rush'];
+  const LIVE = ['minority', 'sell', 'rush', 'guess'];   // open to a real party; the others are drafts
   const TEAMS = 4, FAST = 5, SLIP = 40;   // taps that count in a second, and what one slip costs the team, in taps
 
   const shuffle = (list, rng) => {
@@ -117,7 +118,8 @@
     s.phase = 'trade';
   }
   const beat = (s) => Math.min(s.g.path.length - 1, Math.floor((s.t - s.g.openAt) / BEAT.trade));
-  const sell = (s, id) => { s.g.sold[id] = { p: s.g.path[beat(s)], at: s.t }; };
+  /* a phone shows a price a moment late: it sells at the price it showed, up to three beats old */
+  const sell = (s, id, saw) => { const now = beat(s), k = Number.isInteger(saw) && saw <= now ? Math.max(saw, now - 3, 0) : now; s.g.sold[id] = { p: s.g.path[k], at: k === now ? s.t : s.g.openAt + k * BEAT.trade }; };
   const dearest = (s) => Object.entries(s.g.sold).map(([id, x]) => ({ id: +id, n: x.p, at: x.at })).sort((a, b) => b.n - a.n || a.at - b.at || a.id - b.id);
   function endTrade(s) {
     const g = s.g, held = g.alive.filter((id) => !g.sold[id]);
@@ -150,16 +152,19 @@
   const lamp = (s) => { const t = s.t - s.g.rushAt; let i = 0; while (i + 1 < s.g.lights.length && s.g.lights[i + 1].at <= t) i++; return { i, c: s.g.lights[i].c, since: t - s.g.lights[i].at }; };
   const twice = (s) => s.t - s.g.rushAt >= TIME.rush - TIME.twice;
   const each = (s, k) => s.g.sum[k] / Math.max(0.5, s.g.crew[k]);  // per person, so a smaller team is no worse off
-  function tap(s, id) {
-    const g = s.g, k = g.team[id], now = lamp(s), sec = Math.floor((s.t - g.rushAt) / 1000), b = g.beat[id] || (g.beat[id] = { sec: -1, n: 0, slip: -1 }), by = twice(s) ? 2 : 1;
+  /* `lamp` is the light the phone was showing and `late` how long it had shown it, so that nobody pays for a slow signal */
+  function tap(s, id, a) {
+    const g = s.g, k = g.team[id], real = lamp(s), old = Number.isInteger(a.lamp) && a.lamp === real.i - 1, now = Number.isInteger(a.lamp) && a.lamp <= real.i ? (old ? { i: a.lamp, c: g.lights[a.lamp].c, since: +a.late || 0 } : { i: real.i, c: real.c, since: a.lamp === real.i ? +a.late || 0 : 0 }) : real, times = Math.min(FAST, Math.max(1, Math.floor(a.n) || 1)), sec = Math.floor((s.t - g.rushAt) / 1000), b = g.beat[id] || (g.beat[id] = { sec: -1, n: 0, slip: -1 }), by = twice(s) ? 2 : 1;
     if (now.c === 'stop') {
       if (now.since < TIME.grace || b.slip === now.i) return;      // a slow signal is forgiven, and one red costs one slip
       b.slip = now.i; g.slips[id] = (g.slips[id] || 0) + 1; g.sum[k] = Math.max(0, g.sum[k] - SLIP * by);
       return;
     }
     if (b.sec !== sec) { b.sec = sec; b.n = 0; }
-    if (++b.n > FAST) return;
-    g.taps[id] = (g.taps[id] || 0) + 1; g.sum[k] += by;
+    if (old && real.c === 'stop' && real.since > 1500) return;     // far too late to have been tapped on green
+    const more = Math.min(times, FAST - b.n);
+    if (more <= 0) return;
+    b.n += more; g.taps[id] = (g.taps[id] || 0) + more; g.sum[k] += by * more;
   }
   function endRush(s, rng) {
     const g = s.g, on = g.alive.filter((id) => guest(s, id).phone === 'on'), pushed = (id) => g.taps[id] || 0;
@@ -300,10 +305,10 @@
       case 'pick':
         if (!live || s.phase !== 'pick' || !g.alive.includes(a.id) || !(Number.isInteger(a.choice) && a.choice >= 0 && a.choice < choices(s))) return false;
         g.picks[a.id] = a.choice; return true;
-      case 'tap': if (!live || s.phase !== 'rush' || !(a.id in g.team) || p.phone !== 'on') return false; tap(s, a.id); return true;
+      case 'tap': if (!live || s.phase !== 'rush' || !(a.id in g.team) || p.phone !== 'on') return false; tap(s, a.id, a); return true;
       case 'sell':
         if (!live || s.phase !== 'trade' || !g.alive.includes(a.id) || g.sold[a.id]) return false;
-        sell(s, a.id);
+        sell(s, a.id, a.beat);
         if (g.alive.every((id) => g.sold[id])) endTrade(s);
         return true;
       case 'guess': { const n = plain(a.n); if (!live || s.phase !== 'guess' || !g.alive.includes(a.id) || n == null || a.n === '') return false; g.guess[a.id] = { n, at: s.t }; return true; }
@@ -384,7 +389,7 @@
         const now = lamp(s), slip = Array(v.teams).fill(0);
         for (const [id, n] of Object.entries(g.slips)) slip[g.team[id]] += n;
         Object.assign(v, { trail: g.trail, beats: TIME.rush / BEAT.rush, slip, score: g.crew.map((_, k) => Math.round(each(s, k))) });
-        if (s.phase === 'rush') Object.assign(v, { light: now.c, twice: twice(s), left: Math.max(0, g.rushAt + TIME.rush - s.t), slipped: g.alive.filter((id) => now.c === 'stop' && g.beat[id] && g.beat[id].slip === now.i) });
+        if (s.phase === 'rush') Object.assign(v, { light: now.c, lamp: now.i, twice: twice(s), left: Math.max(0, g.rushAt + TIME.rush - s.t), slipped: g.alive.filter((id) => now.c === 'stop' && g.beat[id] && g.beat[id].slip === now.i) });
         else v.first = g.first;
       }
     }
@@ -433,5 +438,26 @@
     return v;
   }
 
-  root.Engine = { VERSION, create, act, tick, view, step, waiting, guest, choices, shuffle, DOORS, TIME, GAMES };
+  /* All that one phone needs. Lists hold that guest or nobody, so a phone never learns about the others. */
+  function mine(s, id, v = view(s)) {
+    const p = guest(s, id), g = s.g; if (!p) return null;
+    const me = (list) => (list && list.includes(id) ? [id] : []), win = v.winners && v.winners.find((x) => x.id === id), won = v.taken && v.taken.find((x) => x.id === id), has = (k) => (g && g[k] && g[k][id] != null ? g[k][id] : null);
+    const own = { alive: me(v.alive), skipped: me(v.skipped), slipped: me(v.slipped) };
+    for (const k of ['phase', 'paused', 'r', 'game', 'last', 'left', 'q', 'stock', 'ask', 'unit', 'stay', 'cutDone', 'light', 'lamp']) if (v[k] !== undefined) own[k] = v[k];
+    if (v.winners) own.winners = true;
+    if (v.team) own.team = { [id]: v.team[id] };
+    if (v.phase === 'trade') { own.price = v.chart[v.chart.length - 1]; own.beat = v.chart.length - 1; }
+    if (v.blown != null) own.risky = v.blown >= TIME.popMin;
+    return { id, p: { name: p.name, here: p.here, phone: p.phone }, v: own, end: g ? g.endsAt || null : null, won: won ? won.prize : null, w: win ? { prize: win.prize, risk: win.risk } : null, pool: !!g && g.pool.includes(id), pick: has('picks'), auto: !!has('auto'), hold: !!has('hold'),
+      rel: me(v.released).length > 0, lead: me(v.lead).length > 0, risked: !!v.swaps && v.swaps.some((x) => x.from === id), sale: has('sold'), guess: has('guess'), top: !!v.board && v.board.some((x) => x.id === id), hits: v.phase === 'rush' ? [has('taps') || 0, has('slips') || 0] : null };
+  }
+
+  /* All that the host's desk needs, without anything that is settled but not shown yet. */
+  function desk(s) {
+    const v = view(s), g = s.g && Object.fromEntries(['pool', 'picks', 'answers', 'hold', 'sold', 'guess', 'endsAt'].filter((k) => s.g[k] !== undefined).map((k) => [k, s.g[k]]));
+    delete v.chart; delete v.trail;
+    return { r: s.r, t: s.t, phase: s.phase, paused: s.paused, risk: s.risk, quiz: s.quiz, rounds: s.rounds, guests: s.guests, log: s.log, g, view: v, todo: step(s) };
+  }
+
+  root.Engine = { VERSION, LIVE, mine, desk, create, act, tick, view, step, waiting, guest, choices, shuffle, DOORS, TIME, GAMES };
 })(globalThis);

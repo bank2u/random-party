@@ -1,6 +1,6 @@
 /* Plays the trial in a real browser: phone, host, reload, and layout at four sizes. node game/tests/browser.js [folder for pictures, or -] [1 or 2 for one half] */
 const { chromium } = require('playwright'), assert = require('node:assert'), path = require('node:path');
-const shots = process.argv[2] === '-' ? '' : process.argv[2], part = process.argv[3], url = 'file://' + path.join(__dirname, '..', 'index.html');
+const shots = process.argv[2] === '-' ? '' : process.argv[2], part = process.argv[3], url = 'file://' + path.join(__dirname, '..', 'index.html') + '#drafts';
 (async () => {
   const browser = await chromium.launch(), errors = [], asked = [];
   const open = async (width, height, more) => {
@@ -85,7 +85,7 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2], part = process.arg
     await skip(p, 9000); await p.waitForTimeout(250); const taps = () => p.evaluate(() => [Trial.state.g.taps[1] || 0, Trial.state.g.slips[1] || 0]);
     const b = await p.locator('#phone .tap').boundingBox(), hit = () => p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
     for (let i = 0; i < 4; i++) await hit(); assert.deepEqual(await taps(), [4, 0]);
-    await light('stop'); await light('go'); await light('stop'); await skip(p, 1100); await p.waitForTimeout(300); await hit(); await hit(); await p.waitForTimeout(300); assert.equal((await taps())[1], 1); await shot('stop');
+    await light('stop'); await light('go'); await light('stop'); await p.waitForSelector('#phone[data-tone=stop]'); await p.waitForTimeout(800); await hit(); await hit(); await p.waitForTimeout(300); assert.equal((await taps())[1], 1); await shot('stop');
     await light('go'); await skip(p, 1500); await p.waitForTimeout(400); await shot('go'); await p.locator('#phone .tap').focus(); const was = (await taps())[0]; await p.keyboard.press('Enter'); assert.equal((await taps())[0], was + 1, 'keys work');
     await skip(p, 45000); await p.waitForTimeout(900); assert.equal(await phase(p), 'rushed'); await shot('end');
   };

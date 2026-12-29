@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const T = root.Text, E = root.Engine, t = (...a) => T.t(...a), { esc } = root.Screen;
-  let el, act, look, tab = 'guests', own = false, find = '', sig = {}, me = null, s = null;
+  let el, act, look, opts = {}, tab = 'guests', own = false, find = '', sig = {}, me = null, s = null;
   const $ = (q) => el.querySelector(q);
 
   function shell() {
@@ -18,7 +18,7 @@
   const once = (k, v, f) => { const j = JSON.stringify([T.lang, v]); if (sig[k] !== j) { sig[k] = j; f(); } };
 
   function doing() {
-    const todo = E.step(s), game = s.rounds[Math.max(0, s.r)].game;
+    const todo = s.todo, game = s.rounds[Math.max(0, s.r)].game;
     if (!todo) return s.phase === 'end' ? t('do_done') : t('do_wait');
     if (todo === 'round') return t('do_round', s.r + 2);
     if (todo === 'pick') return s.phase === 'reveal' ? t(game === 'bulls' ? 'do_againBulls' : 'do_again') : t({ doors: 'do_pickDoors', lift: 'do_pickLift' }[game] || 'do_pick');
@@ -44,11 +44,11 @@
 
   function render(state, who) {
     s = state; me = who;
-    const v = E.view(s), g = s.g, todo = E.step(s), here = s.guests.filter((p) => p.here), total = s.rounds.reduce((n, r) => n + r.prizes.length, 0), prev = s.guests.filter((p) => p.won).length;
+    const v = s.view, g = s.g, todo = s.todo, here = s.guests.filter((p) => p.here), total = s.rounds.reduce((n, r) => n + r.prizes.length, 0), prev = s.guests.filter((p) => p.won).length;
     const go = $('#go'), label = doing(); if (go.textContent !== label) go.textContent = label; go.disabled = !todo || s.paused;
     const pa = $('#pause'), pl = t(s.paused ? 'resume' : 'pause'); if (pa.textContent !== pl) pa.textContent = pl; pa.disabled = s.phase === 'lobby' || s.phase === 'end';
     $('#more').disabled = !(g && g.endsAt); $('#risk').checked = s.risk;
-    once('rounds', [s.r, s.phase === 'end', s.rounds], () => { $('.rounds').innerHTML = s.rounds.map((r, i) => `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${E.GAMES.map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>` : `<span>${t(r.game)}</span>`}<small>${t('prizesN', r.prizes.length)}</small></li>`).join(''); });
+    once('rounds', [s.r, s.phase === 'end', s.rounds], () => { $('.rounds').innerHTML = s.rounds.map((r, i) => `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${(opts.drafts ? E.GAMES : E.LIVE).concat(opts.drafts || E.LIVE.includes(r.game) ? [] : r.game).map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>` : `<span>${t(r.game)}</span>`}<small>${t('prizesN', r.prizes.length)}</small></li>`).join(''); });
     const alive = v.alive || [], acted = !g ? 0 : s.phase === 'pick' ? alive.filter((id) => g.picks[id] != null).length : s.phase === 'trade' ? v.sales.length : s.phase === 'guess' ? v.done.length : s.phase === 'ready' ? v.holding.length : s.phase === 'blow' ? v.released.length : null;
     const st = [['s_here', `${here.length}/${s.guests.length}`], ['s_phone', `${here.filter((p) => p.phone === 'on').length}/${here.length}`], ['s_acted', acted == null || !g ? '–' : `${acted}/${alive.length}`], ['s_in', !g || s.phase === 'end' ? '–' : s.phase === 'blow' ? v.holding.length : alive.length], ['s_prizes', total - prev]];
     once('stats', st, () => { $('.stats').innerHTML = st.map(([k, n]) => `<div><dt>${t(k)}</dt><dd>${n}</dd></div>`).join(''); });
@@ -62,7 +62,7 @@
     const p = E.guest(s, me), can = { sell: s.phase === 'trade' && !g.sold[me], guess: s.phase === 'guess' && alive.includes(me), pick: s.phase === 'pick' && alive.includes(me), ready: s.phase === 'ready', w: v.winners && v.winners.some((w) => w.id === me) && !(p.won && p.got) };
     if (p) once('chosen', [p, can, g && g.picks[me], g && g.guess && g.guess[me], g && g.answers[me], s.phase, s.paused], () => {
       const b = (a, label, x) => `<button class="btn" data-do="${a}" ${x || ''} ${s.paused && a !== 'here' ? 'disabled' : ''}>${label}</button>`;
-      $('.chosen').innerHTML = `<b>${esc(p.name)}</b><span>${t('p_' + p.phone)}</span>` + (!p.won ? b('here', p.here ? t('undoIn') : t('checkIn')) : '')
+      $('.chosen').innerHTML = `<b>${esc(p.name)}</b><span>${t('p_' + p.phone)}</span>` + (!p.won ? b('here', p.here ? t('undoIn') : t('checkIn')) : '') + (opts.qr && p.here ? b('qr', t('showQr')) : '')
         + (can.pick ? `<em>${t('playFor')}</em>` + Array.from({ length: E.choices(s) }, (_, d) => b('pick', E.choices(s) === 4 ? d + 1 : esc(T.side(v, d)), `data-c="${d}" aria-pressed="${g.picks[me] === d}"`)).join('') : '')
         + (can.sell ? `<em>${t('playFor')}</em>` + b('sell', t('sellNow')) : '') + (can.guess ? `<em>${t('playFor')}</em><form id="for"><input name="n" inputmode="numeric" aria-label="${t('yourGuess')}" value="${g.guess[me] ? g.guess[me].n : ''}"><button class="btn">${t('send')}</button></form>` : '')
         + (s.phase === 'offer' && can.w ? `<em>${t('playFor')}</em>` + b('keep', t('keeping'), `aria-pressed="${g.answers[me] === false}"`) + b('risk', t('risking'), `aria-pressed="${g.answers[me] === true}"`) : '') + (can.w ? b('redraw', t('redraw')) : '');
@@ -78,13 +78,13 @@
     once('log', s.log.length, () => { $('.log').innerHTML = s.log.slice().reverse().map((l) => `<li><time>${Math.floor(l.t / 60000)}:${String(Math.floor(l.t / 1000) % 60).padStart(2, '0')}</time> ${esc(t('l_' + l.key, ...l.args))}</li>`).join('') || `<li>${t('nobody')}</li>`; });
   }
 
-  function attach(node, send, choose) {
-    el = node; act = send; look = choose; shell();
+  function attach(node, send, choose, more) {
+    el = node; act = send; look = choose; opts = more || {}; shell();
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'go') act({ type: 'next' }); else if (b.id === 'pause') act({ type: 'pause' }); else if (b.id === 'more') act({ type: 'more' });
       else if (b.dataset.tab) { tab = b.dataset.tab; show(); } else if (b.dataset.id) look(+b.dataset.id);
-      else if (b.dataset.do) { const d = b.dataset.do; if (d === 'sell') act({ type: 'sell', id: me }); if (d === 'here') act({ type: 'here', id: me, on: !E.guest(s, me).here }); if (d === 'pick') act({ type: 'pick', id: me, choice: +b.dataset.c }); if (d === 'keep' || d === 'risk') act({ type: 'answer', id: me, risk: d === 'risk' }); if (d === 'redraw') act({ type: 'redraw', id: me }); }
+      else if (b.dataset.do) { const d = b.dataset.do; if (d === 'sell') act({ type: 'sell', id: me }); if (d === 'qr') opts.qr(me); if (d === 'here') { const on = !E.guest(s, me).here; act({ type: 'here', id: me, on }); if (on && opts.qr) opts.qr(me); } if (d === 'pick') act({ type: 'pick', id: me, choice: +b.dataset.c }); if (d === 'keep' || d === 'risk') act({ type: 'answer', id: me, risk: d === 'risk' }); if (d === 'redraw') act({ type: 'redraw', id: me }); }
     });
     el.addEventListener('input', (e) => { if (e.target.id === 'find') { find = e.target.value; render(s, me); } });
     el.addEventListener('change', (e) => { const x = e.target; if (x.closest('.quiz')) { const f = $('.quiz'); own = true; const ok = act({ type: 'quiz', ask: f.ask.value, unit: f.unit.value, answer: f.answer.value.replace(/[,\s]/g, '') }); own = false; if (ok === false) { sig.quiz = ''; render(s, me); } return; } if (x.id === 'risk') act({ type: 'risk', on: x.checked }); if (x.dataset.round) act({ type: 'game', round: +x.dataset.round, game: x.value }); if (x.dataset.got) act({ type: 'got', id: +x.dataset.got, on: x.checked }); });

@@ -8,9 +8,9 @@
     quiz: { ask: 'Add up the years everyone here has worked with us. How many?|อายุงานของทุกคนในห้องนี้ รวมกันได้กี่ปี?', unit: 'years|ปี', answer: 512 },   // made up
     rounds: [
       { game: 'minority', prizes: ['Coffee card|บัตรกาแฟ', 'Umbrella|ร่ม', 'Tumbler|แก้วเก็บเย็น', 'Snack box|กล่องขนม', 'Tote bag|ถุงผ้า', 'Desk lamp|โคมไฟ', 'Neck pillow|หมอนรองคอ'] },
-      { game: 'bulls', prizes: ['Movie tickets|ตั๋วหนัง', 'Power bank|พาวเวอร์แบงก์', 'Blanket|ผ้าห่ม', 'Backpack|กระเป๋าเป้', 'Lunch box|กล่องข้าว', 'Mini fan|พัดลมพกพา', 'Board game|บอร์ดเกม'] },
-      { game: 'balloon', prizes: ['Earbuds|หูฟังไร้สาย', 'Smart scale|เครื่องชั่ง', 'Kettle|กาต้มน้ำ', 'Speaker|ลำโพง', 'Buffet for two|บุฟเฟต์สองที่', 'Toaster|เครื่องปิ้งขนมปัง', 'Keyboard|คีย์บอร์ด'] },
-      { game: 'doors', slow: true, prizes: ['Rice cooker|หม้อหุงข้าว', 'Air fryer|หม้อทอดไร้น้ำมัน', 'Air purifier|เครื่องฟอกอากาศ', 'Coffee machine|เครื่องชงกาแฟ', 'Smart watch|สมาร์ทวอทช์'] },
+      { game: 'sell', prizes: ['Movie tickets|ตั๋วหนัง', 'Power bank|พาวเวอร์แบงก์', 'Blanket|ผ้าห่ม', 'Backpack|กระเป๋าเป้', 'Lunch box|กล่องข้าว', 'Mini fan|พัดลมพกพา', 'Board game|บอร์ดเกม'] },
+      { game: 'rush', prizes: ['Earbuds|หูฟังไร้สาย', 'Smart scale|เครื่องชั่ง', 'Kettle|กาต้มน้ำ', 'Speaker|ลำโพง', 'Buffet for two|บุฟเฟต์สองที่', 'Toaster|เครื่องปิ้งขนมปัง', 'Keyboard|คีย์บอร์ด'] },
+      { game: 'minority', slow: true, prizes: ['Rice cooker|หม้อหุงข้าว', 'Air fryer|หม้อทอดไร้น้ำมัน', 'Air purifier|เครื่องฟอกอากาศ', 'Coffee machine|เครื่องชงกาแฟ', 'Smart watch|สมาร์ทวอทช์'] },
       { game: 'guess', slow: true, prizes: ['Robot vacuum|หุ่นยนต์ดูดฝุ่น', 'Tablet|แท็บเล็ต', '55-inch TV|ทีวี 55 นิ้ว', 'Gold necklace|สร้อยคอทองคำ'] },
     ],
   });

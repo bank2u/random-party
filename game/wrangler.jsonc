@@ -1,0 +1,10 @@
+{
+  // The real party: https://developers.cloudflare.com/workers/wrangler/configuration/
+  "name": "lucky-draw",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/", "/ws"] },
+  "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "Party" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Party"] }],
+  "observability": { "enabled": true }
+}

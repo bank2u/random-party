@@ -1,7 +1,7 @@
 /* The trial: one page holds the big screen, one phone and the host. The state lives here; later a server will hold it. */
 (function (root) {
   'use strict';
-  const { Engine: E, Sample, Screen, Phone, Host, Coach, Text: T, Fx } = root, KEY = 'lucky-draw-trial-v1', $ = (i) => document.getElementById(i);
+  const { Engine: E, Sample, Screen, Phone, Host, Coach, Text: T, Fx } = root, KEY = 'lucky-draw-trial-v1', drafts = root.SHOW_DRAFTS || location.hash === '#drafts', $ = (i) => document.getElementById(i);
   const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
   let s, me = 1, saved = 0, last = performance.now(), sure = 0, loud = false, kept = null;   // kept: the whole party, set aside while one game is tried
 
@@ -9,7 +9,7 @@
   const save = () => { saved = performance.now(); try { localStorage.setItem(KEY, JSON.stringify({ s, me, kept, lang: T.lang })); } catch (e) { /* a private window still plays */ } };
   const act = (a) => { const ok = E.act(s, a, rng, T.questions.length); if (ok) { if (a.type !== 'tap') save(); draw(); } return ok; };
   const look = (id) => { if (id !== me && s.g && s.g.hold && s.g.hold[me]) E.act(s, { type: 'release', id: me }, rng, T.questions.length); me = id; save(); draw(); };
-  function draw() { Screen.render(E.view(s)); Phone.render(s, me); if (kept) Coach.render(s, me); else Host.render(s, me); }
+  function draw() { Screen.render(E.view(s)); Phone.render(E.mine(s, me)); if (kept) Coach.render(s, me); else Host.render(E.desk(s), me); }
   function mode() { document.body.classList.toggle('trying', !!kept); $('coach').hidden = !kept; Screen.mark(kept ? me : 0); Coach.reset(); }
   function tryOne(game) { if (!kept) kept = { s, me }; s = Coach.make(game); me = 1; Screen.reset(); mode(); save(); draw(); scrollTo(0, 0); }
   function leave() { if (!kept) return; ({ s, me } = kept); kept = null; Screen.reset(); mode(); save(); draw(); }
@@ -17,12 +17,12 @@
   function words() {
     document.documentElement.lang = T.lang; document.title = T.t('title');
     for (const e of document.querySelectorAll('[data-t]')) e.textContent = T.t(e.dataset.t);
-    $('try').innerHTML = `<option value="">${T.t('pickGame')}</option>` + E.GAMES.map((g) => `<option value="${g}">${T.t(g)}</option>`).join('');
+    $('try').innerHTML = `<option value="">${T.t('pickGame')}</option>` + E.LIVE.map((g) => `<option value="${g}">${T.t(g)}</option>`).join('') + (drafts ? `<optgroup label="${T.t('drafts')}">${E.GAMES.filter((g) => !E.LIVE.includes(g)).map((g) => `<option value="${g}">${T.t(g)}</option>`).join('')}</optgroup>` : '');
     $('lang').textContent = T.lang === 'th' ? 'English' : 'ไทย'; $('over').textContent = T.t('over');
   }
   $('cast').innerHTML = root.Cast.sheet();
   load(); if (!s) s = E.create(Sample.make());
-  words(); Screen.attach($('screen')); Phone.attach($('phone'), act); Host.attach($('host'), act, look);
+  words(); Screen.attach($('screen')); Phone.attach($('phone'), act); Host.attach($('host'), act, look, { drafts });
   Coach.attach($('coach'), (what) => { if (what === 'next') act({ type: 'next' }); else if (what === 'leave') leave(); else { const g = s.rounds[0].game; tryOne(what === 'again' ? g : Coach.after(g)); } });
   $('try').onchange = (e) => { const g = e.target.value; e.target.value = ''; e.target.blur(); if (g) tryOne(g); };
   mode();

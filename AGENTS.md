@@ -30,7 +30,7 @@ npm install --no-save --no-package-lock playwright && npx playwright install chr
 
 ## Two separate apps
 
-The gift board is the root of the repository. The lucky draw game is `game/`, with its own page, styles, scripts, fonts and tests, and its own guide in `game/README.md`. They share nothing. Everything below is about the gift board.
+The gift board is the root of the repository. The lucky draw game is `game/`, with its own page, styles, scripts, fonts and tests, and its own guide in `game/README.md`. They share nothing. On this site `game/` is only the trial with made-up guests. The real party runs on Cloudflare from the same folder, and a merge to `main` updates it too once it is connected. Everything below is about the gift board.
 
 ## Files
 

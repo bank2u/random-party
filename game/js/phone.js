@@ -2,19 +2,14 @@
 (function (root) {
   'use strict';
   const T = root.Text, t = (...a) => T.t(...a), { esc } = root.Screen;
-  let el, act, key = '', id = null, pressed = false;
+  let el, act, key = '', id = null, pressed = false, beat;
 
   /* the guest's own part of the state, as a server would send it to that phone only */
-  function mine(s, who) {
-    const p = root.Engine.guest(s, who), g = s.g, v = root.Engine.view(s);
-    const w = v.winners && v.winners.find((x) => x.id === who), won = v.taken && v.taken.find((x) => x.id === who);
-    return { p, v, w, won: won && T.two(won.prize), pool: !!g && g.pool.includes(who), alive: !!v.alive && v.alive.includes(who), pick: g && g.picks[who] != null ? g.picks[who] : null, auto: !!(g && g.auto[who]), hold: !!(g && g.hold && g.hold[who]), rel: !!v.released && v.released.includes(who), lead: !!v.lead && v.lead.includes(who), risked: v.swaps && v.swaps.some((x) => x.from === who), sale: g && g.sold && g.sold[who], guess: g && g.guess && g.guess[who], top: !!v.board && v.board.some((x) => x.id === who), pay: s.r };
-  }
   const say = (mood, big, small, tone) => ({ mood, tone, html: `<h2>${big}</h2>${small ? `<p>${small}</p>` : ''}` });
 
   function screen(m) {
     const { v, p } = m, picked = () => (['doors', 'lift'].includes(v.game) ? T.gate(v, m.pick) : esc(T.side(v, m.pick)));
-    if (m.won) return say('happy', `${t('youWon')}<br><strong>${esc(m.won)}</strong>`, t('collect'), 'gold');
+    if (m.won) return say('happy', `${t('youWon')}<br><strong>${esc(T.two(m.won))}</strong>`, t('collect'), 'gold');
     if (!p.here) return say('idle', t('notHere'));
     if (v.phase === 'lobby') return say('idle', t('waitStart'));
     if (v.phase === 'end') return say('idle', t('outEnd'));
@@ -59,7 +54,7 @@
       if (v.phase === 'popped') return m.lead ? say('happy', t('youWin'), t('boxOpens'), 'gold') : m.rel ? say('out', t('passed'), t('backNext')) : say('out', t('popped'), t('backNext'), 'coral');
       if (m.rel) return m.lead ? say('happy', t('letGoAt'), t('inLead'), 'gold') : say('out', t('letGoAt'), t('passed'));
       if (v.phase === 'blow' && m.auto) return say('nervous', t('boardPlays'), t('lookUp'));
-      const risky = v.phase === 'blow' && v.blown >= root.Engine.TIME.popMin, big = risky ? t('danger') : v.phase === 'blow' ? t('notYet') : m.hold ? t('dontLet') : t('getReady');
+      const risky = v.phase === 'blow' && v.risky, big = risky ? t('danger') : v.phase === 'blow' ? t('notYet') : m.hold ? t('dontLet') : t('getReady');
       return { mood: m.hold && v.phase === 'blow' ? 'nervous' : m.hold ? 'happy' : 'idle', tone: risky ? 'coral' : '', big, html: `<h2>${big}</h2><button data-a="hold" class="k hold ${m.hold ? 'down' : ''}">${m.hold ? t('holdingMe') : t('holdMe')}</button>${v.phase === 'ready' ? `<p>${m.hold ? t('allSet') : t('orOut')}</p>` : ''}` };
     }
     const gone = !m.alive || (v.phase === 'reveal' && v.stay != null && m.pick !== v.stay);
@@ -69,10 +64,14 @@
     return say(v.phase === 'reveal' ? 'happy' : 'nervous', t('stillThere'), t('lookUp'), 'gold');
   }
 
-  function render(s, who) {
+  let lamp = -1, lit = 0;
+  function render(m) {
+    if (!m) return;
+    const who = m.id;
     if (who !== id && pressed) pressed = false;
     id = who;
-    const m = mine(s, who); if (!m.p) return;
+    if (m.v.lamp !== lamp) { lamp = m.v.lamp; lit = performance.now(); }   // when this phone saw the light change
+    beat = m.v.beat;
     const o = screen(m), now = [T.lang, who, m.p.name, o.mood, o.tone, o.html].join('|');
     const left = m.v.left, bar = el.querySelector('.bar i'); 
     if (now !== key) {
@@ -87,8 +86,8 @@
         if (was) { const b = [...el.querySelectorAll('button')].find((x) => x.dataset.a + (x.dataset.c || '') === was); if (b) b.focus(); }
       }
     }
-    const hits = el.querySelector('.hits'); if (hits && s.g.taps) { const x = t('hits', s.g.taps[who] || 0, s.g.slips[who] || 0); if (hits.textContent !== x) hits.textContent = x; }
-    const px = el.querySelector('.now'); if (px && m.v.chart) { const x = t('priceNow', T.baht(m.v.chart[m.v.chart.length - 1])); if (px.textContent !== x) px.textContent = x; }
+    const hits = el.querySelector('.hits'); if (hits && m.hits) { const x = t('hits', ...m.hits); if (hits.textContent !== x) hits.textContent = x; }
+    const px = el.querySelector('.now'); if (px && m.v.price != null) { const x = t('priceNow', T.baht(m.v.price)); if (px.textContent !== x) px.textContent = x; }
     const n = el.querySelector('.secs'), sec = left == null || m.v.phase !== 'ready' ? '' : String(Math.ceil(left / 1000)); if (n && n.textContent !== sec) n.textContent = sec;
     const i = el.querySelector('.bar i') || bar; if (i) { i.parentNode.style.visibility = left == null ? 'hidden' : 'visible'; if (left != null) i.style.width = Math.min(100, left / ({ pick: 200, trade: 400, rush: 450, huddle: 90, guess: 300, bell: 50 }[m.v.phase] || 100)) + '%'; }
   }
@@ -96,8 +95,8 @@
     el = node; act = send;
     const letGo = () => { if (pressed) { pressed = false; act({ type: 'release', id }); } };
     const press = () => { if (!pressed) { pressed = true; if (act({ type: 'hold', id }) === false) pressed = false; } };
-    el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'sell') act({ type: 'sell', id }); if (b.dataset.a === 'pick') act({ type: 'pick', id, choice: +b.dataset.c }); if (b.dataset.a === 'keep' || b.dataset.a === 'risk') act({ type: 'answer', id, risk: b.dataset.a === 'risk' }); });
-    const hit = () => act({ type: 'tap', id });
+    el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'sell') act({ type: 'sell', id, beat }); if (b.dataset.a === 'pick') act({ type: 'pick', id, choice: +b.dataset.c }); if (b.dataset.a === 'keep' || b.dataset.a === 'risk') act({ type: 'answer', id, risk: b.dataset.a === 'risk' }); });
+    const hit = () => act({ type: 'tap', id, n: 1, lamp, late: Math.round(performance.now() - lit) });
     el.addEventListener('pointerdown', (e) => { if (e.target.closest('.tap')) { e.preventDefault(); hit(); return; } if (e.target.closest('.hold')) { e.preventDefault(); press(); } });
     addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo); addEventListener('blur', letGo);
     el.addEventListener('submit', (e) => { e.preventDefault(); act({ type: 'guess', id, n: e.target.n.value.replace(/[,\s]/g, '') }); });
