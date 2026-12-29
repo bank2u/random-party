@@ -27,7 +27,7 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
     const b = await p.locator('#phone .hold').boundingBox();
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down();
     await p.waitForTimeout(400); assert.ok(await p.evaluate(() => Trial.state.g.hold[1]), 'still held after a redraw');
-    await p.evaluate(() => Trial.act({ type: 'next' }));
+    await skip(p, 10000); assert.equal(await phase(p), 'blow');
     await p.waitForTimeout(300); await p.mouse.up(); await p.waitForTimeout(150);
     assert.ok(await p.evaluate(() => Trial.state.g.rel.some((x) => x.id === 1)), 'letting go counts');
     // check in a guest who was late
@@ -53,12 +53,12 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
             const box = [...ph.querySelectorAll('.me svg,.talk button,.talk h2,.talk p')].filter((e) => e.matches('svg') || e.textContent).map((e) => [e, e.getBoundingClientRect()]);
             box.forEach(([a, q], i) => box.slice(i + 1).forEach(([c, w]) => { if (Math.min(q.right, w.right) - Math.max(q.left, w.left) > 14 && Math.min(q.bottom, w.bottom) - Math.max(q.top, w.top) > 14) out.push(`overlap on the phone: ${a.textContent || 'character'} / ${c.textContent}`); })); }
           const k = document.querySelector('.screen').getBoundingClientRect(), s = k.width / 1920;
-          for (const e of document.querySelectorAll('.scene h1,.scene h2,.scene b,.scene p,.scene span,.scene small')) { if (!e.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(); if (q.left < k.left - 2 || q.right > k.left + 1920 * s + 2 || q.bottom > k.top + 1080 * s + 2) out.push('off the screen: ' + e.textContent); }
+          for (const e of document.querySelectorAll('.scene h1,.scene h2,.scene b,.scene p,.scene span,.scene small')) { if (!e.textContent.trim() || !e.getClientRects().length) continue; const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(); if (q.left < k.left - 2 || q.right > k.left + 1920 * s + 2 || q.bottom > k.top + 1080 * s + 2) out.push('off the screen: ' + e.textContent); }
           return out;
         });
         found.forEach((f) => bad.push(`${name} ${game} ${ph}: ${f}`));
         if (shots && ['pick', 'ready', 'offer', 'closing', 'cut'].includes(ph)) { await p.waitForTimeout(900); await p.screenshot({ path: path.join(shots, `${name}-${game}-${ph}.png`) }); }
-        if (ph === 'blow') await skip(p, 40000); else if (ph === 'cut') { await skip(p, 9000); await p.evaluate(() => Trial.act({ type: 'next' })); } else await p.evaluate(() => Trial.act({ type: 'next' }));
+        if (ph === 'ready') await skip(p, 10000); else if (ph === 'blow') await skip(p, 40000); else if (ph === 'cut') { await skip(p, 9000); await p.evaluate(() => Trial.act({ type: 'next' })); } else await p.evaluate(() => Trial.act({ type: 'next' }));
       }
     }
     assert.deepEqual([...new Set(bad)], []);
@@ -71,10 +71,11 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
     await p.click('[data-try=balloon]'); await fits(); await p.click('#coach .main'); assert.equal(await phase(p), 'ready');
     await p.waitForTimeout(500); await shot('hold'); await fits();
     const b = await p.locator('#phone .hold').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down();
-    await p.waitForFunction(() => Trial.state.phase === 'blow', null, { timeout: 6000 }); await skip(p, 6000); await p.waitForTimeout(900); await shot('blow'); const held = await say();
+    await p.waitForTimeout(300); await shot('holding'); await skip(p, 10000); assert.equal(await phase(p), 'blow'); await skip(p, 6000); await p.waitForTimeout(900); await shot('blow'); assert.equal(await p.locator('#phone .talk p').textContent().catch(() => ''), '', 'no old advice once it grows'); const held = await say();
     await p.mouse.up(); await p.waitForTimeout(200); assert.notEqual(await say(), held); await shot('letgo');
     await skip(p, 40000); await p.click('#coach .main'); await p.waitForTimeout(900); assert.equal(await phase(p), 'winners'); await shot('won'); await fits();
-    await p.click('[data-c=other]'); await p.click('#coach .main'); assert.equal(await p.locator('#coach .main').count(), 0, 'waits for a door'); await skip(p, 9000);
+    await p.click('[data-c=again]'); await p.click('#coach .main'); await skip(p, 10100); await p.waitForTimeout(900); assert.equal(await phase(p), 'blow', 'it starts without you');
+    assert.ok(await p.evaluate(() => Engine.view(Trial.state).skipped.includes(1))); await shot('late'); await fits(); await p.click('[data-c=other]'); await p.click('#coach .main'); assert.equal(await p.locator('#coach .main').count(), 0, 'waits for a door'); await skip(p, 9000);
     await p.click('#phone .gate:nth-child(2)'); await p.waitForTimeout(1200); await shot('door'); await fits();
     for (let i = 0; i < 9 && (await phase(p)) !== 'winners'; i++) { if ((await phase(p)) === 'cut') await skip(p, 30000); await p.waitForTimeout(150); await p.click('#coach .main'); if (i === 1) { await p.waitForTimeout(1200); await shot('shut'); } }
     assert.equal(await phase(p), 'winners');

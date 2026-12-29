@@ -22,7 +22,7 @@
     if (now !== key) {
       key = now; plan = new Map();
       if (s.phase === 'pick') { const lean = 0.35 + rand() * 0.3; for (const id of bots(v.alive)) plan.set(id, { at: s.t + 900 + rand() * 13000, lean, move: v.game === 'doors' && rand() < 0.4 ? s.t + 13000 + rand() * 6000 : 0 }); }
-      if (s.phase === 'ready') for (const id of bots(v.alive)) plan.set(id, { at: s.t + 400 + rand() * 4200 });
+      if (s.phase === 'ready') for (const id of bots(v.alive)) plan.set(id, { at: s.t + (rand() < 0.04 ? 1e9 : 600 + rand() * 7000) });
       if (s.phase === 'blow') for (const id of bots(v.alive)) plan.set(id, { at: s.t + 7000 + (rand() + rand()) * 14000 });
       if (s.phase === 'offer') for (const w of v.winners) if (bots([w.id]).length) plan.set(w.id, { at: s.t + 1500 + rand() * 7000 });
     }

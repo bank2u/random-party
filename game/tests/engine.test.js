@@ -140,3 +140,27 @@ test('every guest looks different', () => {
   assert.equal(seen(100, (c) => [c.id, c.m].join()), 100, 'one animal never repeats a main colour among 100 guests');
   for (let i = 0; i < 200; i += 10) assert.equal(new Set(pack.slice(i, i + 10).map((c) => c.id)).size, 10);
 });
+
+test('the balloon waits for nobody: a phone that is not holding gives up the round', () => {
+  const rng = seeded(6), s = setup(40, ['balloon'], [5]);
+  s.guests.forEach((p) => { p.phone = p.id === 40 ? 'none' : 'on'; });
+  E.act(s, { type: 'next' }, rng, 10); E.act(s, { type: 'next' }, rng, 10);
+  for (let id = 1; id <= 30; id++) E.act(s, { type: 'hold', id }, rng, 10);
+  assert.equal(E.act(s, { type: 'next' }, rng, 10), false, 'the host cannot cut the count short');
+  for (let t = 0; t < E.TIME.ready; t += 100) E.tick(s, 100, rng);
+  assert.equal(s.phase, 'blow');
+  assert.deepEqual(E.view(s).skipped, [31, 32, 33, 34, 35, 36, 37, 38, 39]);
+  assert.ok(s.g.alive.includes(40), 'no phone: the board plays');
+  assert.equal(E.act(s, { type: 'hold', id: 35 }, rng, 10), false);
+  while (s.phase === 'blow') E.tick(s, 100, rng);
+  E.act(s, { type: 'next' }, rng, 10);
+  assert.ok(s.g.winners.every((w) => w.id <= 30 || w.id === 40));
+});
+
+test('the balloon counts again when not one hand is on it', () => {
+  const rng = seeded(7), s = setup(20, ['balloon'], [5]);
+  s.guests.forEach((p) => { p.phone = 'on'; });
+  E.act(s, { type: 'next' }, rng, 10); E.act(s, { type: 'next' }, rng, 10);
+  for (let t = 0; t < E.TIME.ready + 1000; t += 100) E.tick(s, 100, rng);
+  assert.equal(s.phase, 'ready');
+});

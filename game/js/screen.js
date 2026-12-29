@@ -50,8 +50,9 @@
       const popped = v.phase === 'popped', hold = popped ? v.popped : v.alive.filter((id) => !has(v.released, id)), half = Math.ceil(hold.length / 2);
       put(grid(hold.slice(0, half), { x: 40, y: 190, w: 560, h: 590 }, 1, {})); put(grid(hold.slice(half), { x: 1320, y: 190, w: 560, h: 590 }, 1, {}));
       for (const id of hold) all[id].mood = popped ? 'out' : v.phase === 'ready' ? (has(v.holding, id) ? 'happy' : 'idle') : 'nervous';
+      if (v.phase === 'ready') for (const id of hold) if (!has(v.holding, id)) all[id].cls = 'gone';   // lit up once they hold
       put(grid(v.lead, { x: 500, y: 860, w: 920, h: 200 }, 1.1, { mood: 'happy', cls: 'lead' }));
-      const rest = v.released.filter((id) => !has(v.lead, id));
+      const rest = [...v.skipped, ...v.released.filter((id) => !has(v.lead, id))];
       put(grid(rest.slice(0, Math.ceil(rest.length / 2)), { x: 40, y: 850, w: 430, h: 210 }, 0.62, { mood: 'out', cls: 'gone' })); put(grid(rest.slice(Math.ceil(rest.length / 2)), { x: 1450, y: 850, w: 430, h: 210 }, 0.62, { mood: 'out', cls: 'gone' }));
     } else if (v.winners) {
       cards(v).forEach((c) => { const w = v.winners[c.i]; all[w.id] = { x: c.x + c.w / 2, y: c.y + c.h * (c.big > 2 ? 0.68 : 0.6), s: c.big, mood: w.risk ? 'nervous' : 'happy', cls: 'star' }; });
@@ -123,7 +124,7 @@
         return head(v, v.stay == null ? t('allSame') : v.tie ? t('tie') : option(v.q, v.stay) + ' ' + t('stays')) + `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(option(v.q, s), 84, 600)}px">${esc(option(v.q, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>`;
       }
       case 'cut': return head(v, t('lightsOut')) + '<div class="hall"></div>';
-      case 'ready': case 'blow': return head(v, v.phase === 'ready' ? t('getReady') : t('danger')) + `<div class="air"><svg viewBox="-110 -140 220 330"><path class="knot" d="M-11 118 L12 119 L4 104 L-5 104Z" fill="#ffc53d" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/><path class="skin" d="${SKIN}" fill="#ffc53d" stroke="#1c1230" stroke-width="8"/><path d="M70 -52 Q84 -10 64 38 Q46 78 8 100 Q58 60 70 -52Z" fill="#1c1230" opacity=".18"/><path d="M-58 -44 q8 -30 34 -40" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".85"/><g class="mug"></g></svg></div><p class="held"><b></b><span>${t('holding')}</span></p><p class="leadline"></p>`;
+      case 'ready': case 'blow': return head(v, v.phase === 'ready' ? t('getReady') : t('danger')) + `<div class="air"><svg viewBox="-110 -140 220 330"><path class="knot" d="M-11 118 L12 119 L4 104 L-5 104Z" fill="#ffc53d" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/><path class="skin" d="${SKIN}" fill="#ffc53d" stroke="#1c1230" stroke-width="8"/><path d="M70 -52 Q84 -10 64 38 Q46 78 8 100 Q58 60 70 -52Z" fill="#1c1230" opacity=".18"/><path d="M-58 -44 q8 -30 34 -40" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".85"/><g class="mug"></g></svg></div><p class="held"><b></b><span>${t('holding')}</span></p><p class="leadline"></p><div class="count"><strong></strong><span>${t('orOut')}</span></div>`;
       case 'popped': return `<div class="popped"><h1 style="font-size:${v.burst ? 330 : fit(t('flew'), 120, 1000)}px">${v.burst ? t('pop') : t('flew')}</h1>${v.burst ? `<h2>${t('poppedAt', Math.round(v.took / 1000))}<br>${t('caught', v.popped.length)}</h2>` : ''}</div><p class="leadline">${t('theseWin', v.n)}</p>`;
       case 'winners': case 'offer': case 'settled': {
         const list = cards(v);
@@ -138,7 +139,7 @@
   }
 
   const $ = (q) => scene.querySelector(q), text = (q, s) => { const e = $(q); if (e && e.textContent !== String(s)) e.textContent = s; };
-  function clock(v) { const c = $('.clock'); if (c) { c.hidden = v.left == null; if (v.left != null) { text('.clock', secs(v.left)); c.classList.toggle('hot', v.left < 5500); } } }
+  function clock(v) { const c = $('.clock'); if (c) { c.hidden = v.left == null || v.phase === 'ready'; if (v.left != null) { text('.clock', secs(v.left)); c.classList.toggle('hot', v.left < 5500); } } }
 
   function render(v) {
     const doorish = v.game === 'doors' && ['pick', 'locked', 'closing'].includes(v.phase), airy = ['ready', 'blow'].includes(v.phase);
@@ -166,7 +167,9 @@
       if (a.dataset.stage !== String(stage)) { a.dataset.stage = stage; $('.mug').innerHTML = MUG[stage]; }
       if (v.phase === 'blow') { const line = b < min ? t('safeFor', Math.ceil((min - b) / 1000)) : t('danger'); text('header h1', line); }
       el.classList.toggle('danger', v.phase === 'blow' && b >= min);
-      text('.leadline', v.phase === 'ready' ? '' : v.lead.length ? t('leadNow') : t('nobodyYet'));
+      text('.leadline', v.phase === 'ready' ? '' : v.lead.length ? t('leadNow') : v.skipped.length ? t('gaveUp', v.skipped.length) : t('nobodyYet'));
+      $('.count').hidden = v.phase !== 'ready'; $('.air').hidden = v.phase === 'ready';
+      if (v.phase === 'ready') { text('.count strong', secs(v.left)); $('.count').classList.toggle('hot', v.left <= 5000); }
     }
     if (!airy) el.classList.remove('danger');
     folk(v);

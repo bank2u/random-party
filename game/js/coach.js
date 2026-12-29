@@ -3,14 +3,13 @@
   'use strict';
   const T = root.Text, E = root.Engine, t = (...a) => T.t(...a), { esc } = root.Screen;
   const PRIZES = { balloon: ['Earbuds|หูฟังไร้สาย', 'Kettle|กาต้มน้ำ', 'Speaker|ลำโพง', 'Buffet for two|บุฟเฟต์สองที่', 'Keyboard|คีย์บอร์ด'], doors: ['Robot vacuum|หุ่นยนต์ดูดฝุ่น', 'Tablet|แท็บเล็ต', '55-inch TV|ทีวี 55 นิ้ว', 'Gold necklace|สร้อยคอทองคำ'] };
-  let el, key = '', held = false;
+  let el, key = '';
 
-  function make(game) { const d = root.Sample.make(); d.rounds = [{ game, prizes: PRIZES[game] }]; const s = E.create(d); E.act(s, { type: 'next' }, Math.random, 1); held = false; return s; }
+  function make(game) { const d = root.Sample.make(); d.rounds = [{ game, prizes: PRIZES[game] }]; const s = E.create(d); E.act(s, { type: 'next' }, Math.random, 1); return s; }
 
-  /* The practice waits for you: the clock before the balloon only runs while you hold. */
+  /* The doors wait until you have picked one. The balloon waits for nobody, as at the party. */
   function pace(s, me) {
     const g = s.g;
-    if (s.phase === 'ready') { const now = !!g.hold[me]; if (!now) g.endsAt = s.t + E.TIME.ready; else if (!held) g.endsAt = s.t + 3000; held = now; }
     if (s.phase === 'pick' && g.picks[me] == null) g.endsAt = s.t + E.TIME.pick;
   }
 
@@ -19,6 +18,7 @@
     const v = E.view(s), g = s.g, n = v.n, balloon = v.game === 'balloon', door = g.picks[me], mine = g.rel && g.rel.find((x) => x.id === me);
     if (v.phase === 'intro') return balloon ? [t('c_bGoal'), t('c_bGoalMore', n), t('c_start')] : [t('c_dGoal'), t('c_dGoalMore', n), t('c_start')];
     if (v.phase === 'ready') return g.hold[me] ? [t('c_bKeep'), t('c_bKeepMore')] : [t('c_bPress'), t('c_bPressMore')];
+    if (v.skipped && v.skipped.includes(me)) return [t('c_bSkip'), t('c_bSkipMore')];
     if (v.phase === 'blow') {
       if (g.hold[me] && v.blown < E.TIME.popMin) return [t('c_bSafe', Math.ceil((E.TIME.popMin - v.blown) / 1000)), t('c_bSafeMore')];
       if (g.hold[me]) return v.lead.length < n ? [t('c_bWait'), t('c_bWaitEarly', n)] : [t('c_bWait'), t('c_bWaitMore', v.holding.length)];
@@ -39,7 +39,7 @@
   }
 
   function render(s, me) {
-    const v = E.view(s), [head, more, go] = say(s, me), end = !!v.winners, now = JSON.stringify([T.lang, head, more, go, end]);
+    const v = E.view(s), [head, more, go] = say(s, me), end = !!v.winners || (!!v.skipped && v.skipped.includes(me)), now = JSON.stringify([T.lang, head, more, go, end]);
     if (now === key) return;
     key = now;
     const other = v.game === 'balloon' ? 'doors' : 'balloon', had = el.contains(document.activeElement) && document.activeElement.dataset.c;

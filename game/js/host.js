@@ -31,6 +31,7 @@
     if (!p.here) return ['absent', t('st_absent')];
     if (!g || s.phase === 'end' || s.phase === 'intro' || !g.pool.includes(p.id)) return ['wait', t('st_wait')];
     if (v.winners) return v.alive.includes(p.id) ? ['win', t('st_win')] : ['out', t('st_out')];
+    if (v.skipped && v.skipped.includes(p.id)) return ['out', t('st_skip')];
     if (v.game === 'balloon') return s.phase === 'ready' ? (g.hold[p.id] ? ['done', t('st_done')] : ['todo', t('st_todo')]) : v.released.includes(p.id) ? [v.lead.includes(p.id) ? 'done' : 'out', v.lead.includes(p.id) ? t('st_done') : t('st_out')] : s.phase === 'popped' ? ['out', t('st_out')] : ['in', t('st_in')];
     if (!v.alive.includes(p.id)) return ['out', t('st_out')];
     if (s.phase === 'pick') return g.picks[p.id] == null ? ['todo', t('st_todo')] : ['done', t('st_done')];

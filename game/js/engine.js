@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const DOORS = 4;
-  const TIME = { pick: 20000, ready: 6000, offer: 10000, cut: 650, more: 10000, popMin: 10000, popMax: 35000 };
+  const TIME = { pick: 20000, ready: 10000, offer: 10000, cut: 650, more: 10000, popMin: 10000, popMax: 35000 };
   const GAMES = ['minority', 'balloon', 'doors'];
 
   const shuffle = (list, rng) => {
@@ -84,21 +84,24 @@
   }
 
   /* ---- the balloon ---- */
-  function openBalloon(s) { Object.assign(s.g, { hold: {}, rel: [], autoAt: {}, endsAt: s.t + TIME.ready }); s.phase = 'ready'; }
+  function openBalloon(s) { Object.assign(s.g, { hold: {}, rel: [], skip: [], autoAt: {}, endsAt: s.t + TIME.ready }); s.phase = 'ready'; }
   function blow(s, rng) {
-    const g = s.g;
+    const g = s.g, off = (id) => guest(s, id).phone !== 'on';
+    if (!g.alive.some((id) => g.hold[id] || off(id))) { g.endsAt = s.t + TIME.ready; return; }   // not one hand on it: count again
+    g.skip = g.alive.filter((id) => !g.hold[id] && !off(id));       // had a phone and did not hold in time: gives up this round
+    g.alive = g.alive.filter((id) => !g.skip.includes(id));
     g.endsAt = null; g.blowAt = s.t;
     g.popAt = s.t + TIME.popMin + Math.floor(rng() * (TIME.popMax - TIME.popMin));
-    // whoever has no phone, or is not holding, is played by the board
+    // whoever has no phone, or lost the signal, is played by the board
     for (const id of g.alive) if (!g.hold[id]) { g.hold[id] = true; g.auto[id] = true; g.autoAt[id] = s.t + TIME.popMin + Math.floor(rng() * (TIME.popMax - TIME.popMin)); }
     s.phase = 'blow';
-    note(s, 'blow', Object.keys(g.auto).length);
+    note(s, 'blow', Object.keys(g.auto).length, g.skip.length);
   }
   function letGo(s, id, at) { const g = s.g; delete g.hold[id]; g.rel.push({ id, at }); }
   function endBalloon(s, rng, popped) {
     const g = s.g, still = g.alive.filter((id) => g.hold[id]);
     g.popped = still; g.burst = popped; g.took = s.t - g.blowAt;
-    g.line = [...g.rel.slice().sort((a, b) => b.at - a.at || g.rel.indexOf(b) - g.rel.indexOf(a)).map((x) => x.id), ...shuffle(still, rng)];
+    g.line = [...g.rel.slice().sort((a, b) => b.at - a.at || g.rel.indexOf(b) - g.rel.indexOf(a)).map((x) => x.id), ...shuffle(still, rng), ...shuffle(g.skip, rng)];   // those who gave up come last, only so that no prize is left over
     s.phase = 'popped';
     note(s, 'popped', Math.round((s.t - g.blowAt) / 1000), still.length);
   }
@@ -143,7 +146,7 @@
       case 'reveal': return !g.line ? 'pick' : cutTotal(s) ? 'cut' : 'winners';
       case 'closing': return g.closed < DOORS - 1 ? 'close' : cutTotal(s) ? 'cut' : 'winners';
       case 'cut': return g.cut < cutTotal(s) ? null : 'winners';
-      case 'ready': return 'blow';
+      case 'ready': return g.alive.every((id) => g.hold[id] || guest(s, id).phone !== 'on') ? 'blow' : null;   // never cut the count short on someone
       case 'popped': return 'winners';
       case 'winners': return g.shown < g.winners.length ? 'open' : s.risk && !lastRound(s) ? 'offer' : 'settle';
       case 'offer': return 'settle';
@@ -251,7 +254,7 @@
       Object.assign(v, { final: v.alive, out, alive: v.alive.filter((id) => !out.includes(id)), cutDone: g.cut >= cutTotal(s) });
     }
     if (['ready', 'blow', 'popped'].includes(s.phase)) {
-      v.holding = g.alive.filter((id) => g.hold[id]);
+      v.holding = g.alive.filter((id) => g.hold[id]); v.skipped = g.skip;
       if (s.phase === 'blow') v.blown = s.t - g.blowAt;
       if (s.phase === 'popped') Object.assign(v, { holding: [], popped: g.popped, burst: g.burst, took: g.took });
       v.lead = g.rel.slice(-need(s)).map((x) => x.id);
