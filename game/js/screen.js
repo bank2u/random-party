@@ -2,11 +2,13 @@
 (function (root) {
   'use strict';
   const { t, two, side: label, gate, stock, num, baht, team } = new Proxy({}, { get: (_, k) => (...a) => root.Text[k](...a) });
-  const TEAM = ['#ffc53d', '#79b8ff', '#ff9fd0', '#ffffff'];   // never red or green: those are the lights
-  const DOOR = ['#ff6b4a', '#ffc53d', '#58cfae', '#79b8ff'];
+  const TEAM = ['#ffd23f', '#8fc8f4', '#ffb3c7', '#ffffff'];   // never red or green: those are the lights
+  const DOOR = ['#ff6b4a', '#ffd23f', '#58cfae', '#8fc8f4'];
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const pen = document.createElement('canvas').getContext('2d');
-  const fit = (text, size, width, weight) => { pen.font = `${weight || 700} 100px "Chakra Petch", Tahoma, sans-serif`; return Math.floor(Math.min(size, (width / pen.measureText(text).width) * 98)); };
+  const fit = (text, size, width, weight) => { pen.font = `${weight || 700} 100px Mitr, Tahoma, sans-serif`; return Math.floor(Math.min(size, (width / pen.measureText(text).width) * 98)); };
+  /* the paper every page stands on, so a phone and the big screen are the same colour in the same moment */
+  const ground = (v) => (['lobby', 'end'].includes(v.phase) ? 'red' : v.winners ? 'win' : ['cut', 'rushed'].includes(v.phase) || (v.game === 'minority' && v.phase !== 'intro') ? 'ink' : { minority: 'red', sell: 'sky', rush: 'leaf', guess: 'pink' }[v.game] || 'ink');
   let el, art, scene, host, key = '', was = {}, tokens = new Map(), mine = 0, W = 116, H = 150;
 
   function attach(node) {
@@ -115,13 +117,13 @@
   const SKIN = 'M2 108 Q-88 60 -86 -18 Q-80 -106 4 -108 Q86 -104 87 -14 Q84 62 2 108Z', PUFF = 1000;
   const grown = (ms) => 0.2 + 1.55 * Math.min(1, ms / 35000) ** 0.75;
   const tint = (ms) => { const x = Math.min(1, ms / 24000); return `hsl(${Math.round(43 - 43 * x)} ${Math.round(100 - 20 * x)}% ${Math.round(62 - 8 * x)}%)`; };
-  const orb = (x, y, r, k, w) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#1c1230" stroke-width="${w || 7}"/><circle cx="${x + 2}" cy="${y + 1}" r="${k}" fill="#1c1230"/>`;
-  const ink = (d) => `<path d="${d}" fill="none" stroke="#1c1230" stroke-width="7" stroke-linecap="round"/>`;
+  const orb = (x, y, r, k, w) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#1b1a1e" stroke-width="${w || 7}"/><circle cx="${x + 2}" cy="${y + 1}" r="${k}" fill="#1b1a1e"/>`;
+  const ink = (d) => `<path d="${d}" fill="none" stroke="#1b1a1e" stroke-width="7" stroke-linecap="round"/>`;
   const MUG = [orb(-26, -16, 19, 9) + orb(24, -18, 15, 7) + ink('M-15 18 Q0 32 16 17'), orb(-26, -14, 20, 6) + orb(24, -16, 16, 5) + ink('M-14 24 q7 -9 14 0 t14 0'),
-    orb(-28, -18, 24, 4) + orb(27, -20, 20, 3) + ink('M-52 -50 L-24 -56 M20 -54 L46 -46') + '<path d="M-17 20 Q0 12 18 19 Q19 50 0 51 Q-17 50 -17 20Z" fill="#1c1230"/>'];
-  const small = (c, k, mug) => `<svg viewBox="-110 -125 220 260"><g transform="scale(${k})"><path d="M-11 118 L12 119 L4 104 L-5 104Z" fill="${c}" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/><path d="${SKIN}" fill="${c}" stroke="#1c1230" stroke-width="${8 / k}"/>${mug}</g></svg>`;
+    orb(-28, -18, 24, 4) + orb(27, -20, 20, 3) + ink('M-52 -50 L-24 -56 M20 -54 L46 -46') + '<path d="M-17 20 Q0 12 18 19 Q19 50 0 51 Q-17 50 -17 20Z" fill="#1b1a1e"/>'];
+  const small = (c, k, mug) => `<svg viewBox="-110 -125 220 260"><g transform="scale(${k})"><path d="M-11 118 L12 119 L4 104 L-5 104Z" fill="${c}" stroke="#1b1a1e" stroke-width="7" stroke-linejoin="round"/><path d="${SKIN}" fill="${c}" stroke="#1b1a1e" stroke-width="${8 / k}"/>${mug}</g></svg>`;
   const beast = (s) => (s ? root.Cast.beast('bear', '#ff8a70', '#fff1cc', 'nervous') : root.Cast.beast('cow', '#58cfae', '#fff1cc', 'happy'));
-  const RULES = () => `<ol class="rules"><li>${small(tint(0), 0.5, MUG[0])}<b>${t('ruleHold')}</b></li><li class="good">${small(tint(15000), 0.95, MUG[1])}<b>${t('ruleWin')}</b></li><li class="bad"><svg viewBox="-110 -125 220 260"><path d="M0 -112 L22 -52 L78 -86 L58 -24 L108 2 L54 26 L72 88 L16 58 L-6 116 L-28 56 L-84 80 L-58 22 L-108 -6 L-52 -28 L-74 -88 L-20 -54Z" fill="#ff6b4a" stroke="#1c1230" stroke-width="8" stroke-linejoin="round"/></svg><b>${t('ruleLose')}</b></li></ol>`;
+  const RULES = () => `<ol class="rules"><li>${small(tint(0), 0.5, MUG[0])}<b>${t('ruleHold')}</b></li><li class="good">${small(tint(15000), 0.95, MUG[1])}<b>${t('ruleWin')}</b></li><li class="bad"><svg viewBox="-110 -125 220 260"><path d="M0 -112 L22 -52 L78 -86 L58 -24 L108 2 L54 26 L72 88 L16 58 L-6 116 L-28 56 L-84 80 L-58 22 L-108 -6 L-52 -28 L-74 -88 L-20 -54Z" fill="#ff6b4a" stroke="#1b1a1e" stroke-width="8" stroke-linejoin="round"/></svg><b>${t('ruleLose')}</b></li></ol>`;
 
   /* ---- the chart: the picture has a fixed scale, so its size never hints at what is coming ---- */
   const ROW = 76, BOX = { run: [1800, 500, -4, 4], sell: [1240, 520, 0, 34] };
@@ -129,13 +131,13 @@
   const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
   const spot = (v, i, n) => { const [w, h, lo, hi] = BOX[v.game === 'bulls' ? 'run' : 'sell']; return [(i / v.beats) * (w - 90) + 70, h - ((Math.max(lo, Math.min(hi, n)) - lo) / (hi - lo)) * h]; };
   const chart = (v) => {
-    const run = v.game === 'bulls', [w, h] = BOX[run ? 'run' : 'sell'], rule = (n, text, dash) => { const y = spot(v, 0, n)[1]; return `<path d="M70 ${y} H${w}" stroke="#fff" stroke-opacity="${dash ? 0.9 : 0.22}" stroke-width="${dash ? 4 : 2}" ${dash ? 'stroke-dasharray="14 12"' : ''}/><text x="${dash ? w - 10 : 58}" y="${y + (dash ? -14 : 10)}" text-anchor="end">${text}</text>`; };
-    return `<svg class="chart" viewBox="0 0 ${w} ${h}" style="width:${w}px;height:${h}px">${run ? rule(0, t('openLine'), true) : [10, 20, 30].map((n) => rule(n, n)).join('')}<path class="ln"/><g class="dots"></g><circle class="tip" r="13"/></svg>`;
+    const run = v.game === 'bulls', [w, h] = BOX[run ? 'run' : 'sell'], rule = (n, text, dash) => { const y = spot(v, 0, n)[1]; return `<path d="M70 ${y} H${w}" stroke="currentColor" stroke-opacity="${dash ? 0.9 : 0.3}" stroke-width="${dash ? 4 : 2}" ${dash ? 'stroke-dasharray="14 12"' : ''}/><text x="${dash ? w - 10 : 58}" y="${y + (dash ? -14 : 10)}" text-anchor="end">${text}</text>`; };
+    return `<svg class="chart" viewBox="0 0 ${w} ${h}" style="width:${w}px;height:${h}px">${run ? rule(0, t('openLine'), true) : [10, 20, 30].map((n) => rule(n, n)).join('')}${run ? '' : '<path class="hill"/>'}<path class="ln"/><g class="dots"></g><circle class="tip" r="13"/></svg>`;
   };
   const board = (v) => `<div class="board"><h3>${v.game === 'sell' ? t('bestSales') : t('closest')}</h3><ol></ol></div>`;
   function draw(v) {
     const now = tip(v), up = v.game === 'bulls' ? now >= 0 : true, p = v.chart.map((n, i) => spot(v, i, n).map((x) => x.toFixed(1)).join(' ')), end = p[p.length - 1].split(' ');
-    $('.ln').setAttribute('d', 'M' + p.join(' L')); $('.chart').dataset.way = up ? 'up' : 'down';
+    $('.ln').setAttribute('d', 'M' + p.join(' L')); if ($('.hill')) $('.hill').setAttribute('d', `M${p.join(' L')} L${end[0]} ${BOX.sell[1]} L70 ${BOX.sell[1]}Z`); $('.chart').dataset.way = up ? 'up' : 'down';
     $('.tip').setAttribute('cx', end[0]); $('.tip').setAttribute('cy', end[1]);
     if (v.sales) { const step = root.Engine.TIME.trade / v.beats, g = $('.dots'); if (g.childElementCount !== v.sales.length) g.innerHTML = v.sales.map((x) => { const at = v.chart.length ? Math.max(0, Math.min(v.beats, Math.round((x.at - v.opened) / step))) : 0, [a, b] = spot(v, at, x.n); return `<circle cx="${a}" cy="${b}" r="9"/>`; }).join(''); }
   }
@@ -153,7 +155,7 @@
       }
       case 'pick': case 'locked': case 'closing':
         if (v.game === 'guess') return head(v, t('locked')) + `<div class="asked"><h2 style="font-size:${fit(two(v.ask), 92, 3000)}px">${esc(two(v.ask))}</h2></div>`;
-        if (v.game === 'minority' || v.game === 'bulls') return head(v, v.phase === 'pick' ? (v.game === 'bulls' ? t('askBulls', stock(v.stock)) : t('askMinority')) : t('locked')) + `<div class="sides">${[0, 1].map((s) => `<div class="side s${s} ${v.game}">${v.game === 'bulls' ? beast(s) : ''}<b style="font-size:${fit(label(v, s), 120, 780)}px">${esc(label(v, s))}</b></div>`).join('')}</div><p class="tally"></p>`;
+        if (v.game === 'minority' || v.game === 'bulls') return head(v, v.phase === 'pick' ? (v.game === 'bulls' ? t('askBulls', stock(v.stock)) : t('askMinority')) : t('locked')) + `<div class="sides">${[0, 1].map((s) => `<div class="side s${s} ${v.game}">${v.game === 'bulls' ? beast(s) : ''}<b style="font-size:${fit(label(v, s), v.game === 'bulls' ? 120 : 210, 740)}px">${esc(label(v, s))}</b></div>`).join('')}</div><p class="tally"></p>`;
         return head(v, '', ' ') + `<div class="doors ${v.game}">${DOOR.map((c, d) => `<div class="door" style="--c:${c}"><strong>${d + 1}</strong><em>${v.game === 'lift' ? '' : 0}</em><div class="room"></div><span></span></div>`).join('')}</div>`;
       case 'huddle': return head(v, t('teamsUp')) + `<div class="chips">${Array.from({ length: v.teams }, (_, k) => chip(v, k)).join('')}</div>`;
       case 'rush': case 'rushed': return head(v, v.phase === 'rushed' ? t('teamWon', team(v.first)) : ' ') + `<svg class="race" viewBox="0 0 1240 520"><path d="M10 510 H1200" stroke="#fff" stroke-opacity=".5" stroke-width="3"/><g></g></svg><div class="board crews"><h3>${t('teams')}</h3><ol></ol></div><p class="alarm"></p><div class="chips low">${Array.from({ length: v.teams }, (_, k) => chip(v, k)).join('')}</div>`;
@@ -166,7 +168,7 @@
         return head(v, v.game === 'bulls' ? (v.stay == null ? t('allBulls', t(tip(v) > 0 ? 'endsUp' : 'endsDown')) : `${stock(v.stock)} ${t(tip(v) > 0 ? 'endsUp' : 'endsDown')} ${signed(tip(v))}`) : v.stay == null ? t('allSame') : v.tie ? t('tie') : label(v, v.stay) + ' ' + t('stays')) + `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.game} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(label(v, s), 84, 600)}px">${esc(label(v, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>`;
       }
       case 'cut': return head(v, t('lightsOut')) + '<div class="hall"></div>';
-      case 'ready': case 'blow': return head(v, v.phase === 'ready' ? t('getReady') : t('danger')) + `<div class="air"><svg viewBox="-110 -140 220 330"><path class="knot" d="M-11 118 L12 119 L4 104 L-5 104Z" fill="#ffc53d" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/><path class="skin" d="${SKIN}" fill="#ffc53d" stroke="#1c1230" stroke-width="8"/><path d="M70 -52 Q84 -10 64 38 Q46 78 8 100 Q58 60 70 -52Z" fill="#1c1230" opacity=".18"/><path d="M-58 -44 q8 -30 34 -40" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".85"/><g class="mug"></g></svg></div><p class="held"><b></b><span>${t('holding')}</span></p><p class="leadline"></p><div class="count"><strong></strong><span>${t('orOut')}</span></div>`;
+      case 'ready': case 'blow': return head(v, v.phase === 'ready' ? t('getReady') : t('danger')) + `<div class="air"><svg viewBox="-110 -140 220 330"><path class="knot" d="M-11 118 L12 119 L4 104 L-5 104Z" fill="#ffd23f" stroke="#1b1a1e" stroke-width="7" stroke-linejoin="round"/><path class="skin" d="${SKIN}" fill="#ffd23f" stroke="#1b1a1e" stroke-width="8"/><path d="M70 -52 Q84 -10 64 38 Q46 78 8 100 Q58 60 70 -52Z" fill="#1b1a1e" opacity=".18"/><path d="M-58 -44 q8 -30 34 -40" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".85"/><g class="mug"></g></svg></div><p class="held"><b></b><span>${t('holding')}</span></p><p class="leadline"></p><div class="count"><strong></strong><span>${t('orOut')}</span></div>`;
       case 'popped': return `<div class="popped"><h1 style="font-size:${v.burst ? 330 : fit(t('flew'), 120, 1000)}px">${v.burst ? t('pop') : t('flew')}</h1>${v.burst ? `<h2>${t('poppedAt', Math.round(v.took / 1000))}<br>${t('caught', v.popped.length)}</h2>` : ''}</div><p class="leadline">${t('theseWin', v.n)}</p>`;
       case 'winners': case 'offer': case 'settled': {
         const list = cards(v);
@@ -187,7 +189,7 @@
     const lift = v.game === 'lift', doorish = (v.game === 'doors' || lift) && ['pick', 'locked', 'closing'].includes(v.phase), airy = ['ready', 'blow'].includes(v.phase);
     const now = [root.Text.lang, v.r, doorish ? 'doors' : v.phase, v.q, v.winners && JSON.stringify([v.winners, v.swaps]), v.phase === 'lobby' && v.here, v.stock, v.ask].join('/');
     if (now !== key) { key = now; el.dataset.phase = v.phase; scene.innerHTML = build(v); }
-    el.dataset.phase = v.phase; el.classList.toggle('paused', v.paused);
+    el.dataset.phase = v.phase; host.dataset.ground = ground(v); host.dataset.light = v.light || ''; el.classList.toggle('paused', v.paused);
     const over = el.children[2]; if (v.paused !== was.paused || over.dataset.l !== root.Text.lang) { over.dataset.l = root.Text.lang; over.innerHTML = v.paused ? `<h1>${t('paused')}</h1>` : ''; }
     clock(v);
     if (v.phase === 'guess') text('.tally', t('sent', v.done.length, v.alive.length));
@@ -260,5 +262,5 @@
     const open = v.winners ? v.winners.filter((w) => w.prize).length : 0;
     if (v.phase === 'winners' && v.slow && was.phase === 'winners' && open > (was.open || 0)) { const c = cards(v)[open - 1]; open === v.winners.length && v.last ? S.grand() : S.open(); B(c.x + c.w / 2, c.y + c.h * 0.6, open === v.winners.length ? 200 : 80, 1500, 3); }
   }
-  root.Screen = { attach, render, mark(id) { mine = id; }, reset() { key = ''; was = {}; tokens.clear(); art.replaceChildren(); root.Fx.sweep(); }, relang() { key = ''; }, DOOR, TEAM, esc, fit };
+  root.Screen = { attach, render, mark(id) { mine = id; }, reset() { key = ''; was = {}; tokens.clear(); art.replaceChildren(); root.Fx.sweep(); }, relang() { key = ''; }, DOOR, TEAM, esc, fit, ground };
 })(globalThis);

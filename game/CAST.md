@@ -2,7 +2,7 @@
 
 Ten animals: cat, dog, cow, bear, bird, elephant, pig, lion, rabbit, deer. Colour makes every guest one of a kind.
 
-The look: flat 2D, thick ink lines, a white sticker edge, coarse print dots, googly eyes that do not match. Simple shapes, slightly wrong. Not smooth, not glossy, not 3D.
+The look: flat 2D, thick ink lines, plain flat colour like cut paper, googly eyes that do not match. Simple shapes, slightly wrong. Not smooth, not glossy, not 3D.
 
 ## Two drawings of each animal
 
@@ -17,7 +17,7 @@ Both come from the same ears, marks and face, in `js/cast.js`.
 - Guests are dealt a look by their number, from a pack that is always shuffled the same way. Nothing is saved, and every screen agrees.
 - Among 100 guests, no two of the same animal share a main colour.
 - A drawing uses `var(--m)` and `var(--s)`, never a fixed colour, for anything that is the animal's own. Fixed: ink, white, horns, antlers, the cow's muzzle and the beak.
-- Dull or dark main colours sink into the purple hall. Keep them bright.
+- Dull or dark main colours sink into the dark ground. Keep them bright.
 
 ## Drawing
 

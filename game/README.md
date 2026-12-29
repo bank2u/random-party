@@ -20,7 +20,7 @@ The host chooses under Set up, and can switch at any moment at the desk. If the 
 - **Big screen.** Everyone watches the projector. Phones are only the buttons.
 - **Phones only.** Every phone is the button and the stage. This is how it is designed:
   - The top is the stage: the same moment for everyone, one idea at a time. The bottom is "you": your character, how you stand and your button, always in the same place under the thumb.
-  - The colour of the whole phone is the show. Gold means still in, dark means your light went out, and in Push the chart it is the traffic light or your team. Phones held up in the air take the place of the big screen.
+  - The colour of the whole phone is the show. Yellow means still in, black means out, and in Push the chart it is the traffic light or your team. Phones held up in the air take the place of the big screen.
   - Results come with a drum roll on every phone at once. Both sides count up at one speed, and the smaller one stops first.
   - Only a guest's own moments make a sound or shake the phone, so the phones that ring are the winners'.
   - The host is the voice of the show. The desk says what to read aloud at each step, and works on a phone too.
@@ -59,6 +59,16 @@ After a round winners may keep the prize or give it back for a bigger one. Not i
 
 Musical chairs is agreed as a reserve and is not built. Games are chosen round by round at the host's desk.
 
+## Look
+
+Cut paper: flat sheets, slanted cuts, one large character. The guest's page is for phones only. The host's desk is for a computer first and works on a phone.
+
+- Each colour has a job. Yellow is you: still in, a winner, or the button to press. Black is out, and the panel behind small text. Red, sky, green and pink are the ground of a game, the same on the phone and the big screen (`ground` in `js/screen.js`).
+- Bright green and deep red are only the traffic light in Push the chart.
+- Words on a phone come in five sizes, 15, 18, 24, 34 and 60, set at the top of `css/solo.css`. Only the one thing that matters in that moment is larger.
+- Mitr is for the game, with digits from Kanit because Mitr's zero has a stroke through it. IBM Plex Sans Thai is for the host.
+- At the desk, Space goes on, P pauses and T adds 10 seconds. The phone in the middle shows what the selected guest sees.
+
 ## Files
 
 | File | Holds |
@@ -69,6 +79,7 @@ Musical chairs is agreed as a reserve and is not built. Games are chosen round b
 | `js/sample.js` | Made-up guests and prizes, and how the made-up guests play |
 | `js/screen.js`, `js/host.js` | The big screen and the host's desk |
 | `js/solo.js` | A guest's phone, with or without a big screen. Each moment has one of four shapes: `full` (the whole display is the button), `act` (one large button), `hero` (about this guest), `watch` (about everyone) |
+| `css/game.css`, `css/screen.css`, `css/solo.css`, `css/host.css` | Colours, the trial and the drafts; the big screen; a guest's phone; the host's desk |
 | `js/phone.js` | The phone of the draft games, in the trial only |
 | `js/fx.js` | Paper bits and sound |
 | `js/coach.js` | Trying one game: says what to do now and why you won or lost |

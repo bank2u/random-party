@@ -1,0 +1,58 @@
+/* The host's desk. A computer first: the show runs in the middle, the order of the night is on the left, the guests are on the right.
+   On a phone it is one column, with the buttons under the thumb. Butter is only ever the button that moves the show on. */
+#host{min-height:0;container:desk/inline-size;background:var(--grey);color:var(--ink);color-scheme:light;font-size:16px;overflow:auto}
+.board3{min-height:100%;display:flex;flex-direction:column}
+#host :focus-visible{outline-color:var(--red)}
+#host .btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:6px 14px;border:0;border-radius:10px;background:#fff;color:var(--ink);font-weight:600;font-size:16px;line-height:1.2}#host .btn:hover{background:#d8d6dd}#host .btn[aria-pressed=true]{background:var(--ink);color:#fff}#host .btn:disabled{opacity:.45}
+#host kbd{font:500 13px/1 "IBM Plex Sans Thai",sans-serif;padding:5px 7px;border-radius:5px;background:rgb(27 26 30/.1);color:inherit}
+#host :is(.desk,.left) input:not([type=checkbox]),#host select{min-width:0;min-height:44px;padding:4px 12px;border:1px solid var(--edge);border-radius:8px;background:#fff;color:var(--ink);font-size:16px}
+
+/* the middle: what to say, how it goes, what to press */
+.middle{display:contents}
+.cue{order:1;padding:18px 16px 14px;background:#fff}.cue p{color:var(--mute);min-height:1.45em}.cue>b{display:block;font:600 26px/1.35 Mitr,Tahoma,sans-serif;text-wrap:balance}.cue>span{display:block;margin-top:6px;font-size:17px;color:var(--mute)}.cue em{display:block;margin-top:14px;font-style:normal;color:var(--mute)}.cue q{quotes:none;color:var(--ink);font-weight:600}
+.peek{display:none}
+.nums{order:2;display:flex;gap:12px 28px;padding:0 16px 16px;background:#fff}.nums div{flex:1 1 0;min-width:0}.nums dt{color:var(--mute)}.nums dd{margin:0;font:600 44px/1.1 Mitr,Tahoma,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.nums small{font-size:18px;font-weight:500;color:var(--mute)}.nums i{font-style:normal}
+.nums meter{display:block;width:100%;height:10px;margin-top:8px;border:0;border-radius:5px;background:#d8d6dd;overflow:hidden;appearance:none;-webkit-appearance:none}.nums meter::-webkit-meter-inner-element,.nums meter::-webkit-meter-bar{display:block;height:10px;border:0;background:#d8d6dd}.nums meter::-webkit-meter-optimum-value{background:var(--leaf)}.nums meter::-moz-meter-bar{background:var(--leaf)}
+.drive{order:9;position:sticky;bottom:0;z-index:3;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding:10px 12px max(12px,env(safe-area-inset-bottom));background:var(--ink)}
+#host .drive .btn{min-height:50px;background:var(--night);color:#fff;white-space:nowrap}#host .drive .btn:hover{background:#55525c}#host .drive .main{grid-column:1/-1;min-height:64px;background:var(--butter);color:var(--ink);font:600 22px/1.25 Mitr,Tahoma,sans-serif;white-space:normal}#host .drive .main:hover{background:#ffe07a}.drive kbd{display:none}#host .drive .main:disabled{opacity:1;background:var(--night);color:var(--soft)}#host .drive .main:disabled kbd{display:none}#host .drive kbd{background:rgb(255 255 255/.14)}#host .drive .main kbd{background:rgb(27 26 30/.14)}
+
+/* the guests */
+.desk{order:3;display:flex;flex-direction:column;gap:10px;min-height:0;padding:14px 12px}
+.tabs{display:flex;gap:4px}.tabs button{flex:1;min-height:44px;padding:4px 8px;border:0;border-radius:10px;background:none;font-weight:600}.tabs button:hover{background:#d8d6dd}.tabs [aria-selected=true]{background:var(--ink)!important;color:#fff}
+.pane{min-height:0}.pane[data-pane=guests]{display:flex;flex-direction:column;gap:8px}
+.filter{display:flex;gap:6px}.filter button{flex:1 1 auto;min-height:40px;padding:4px 8px;border:0;border-radius:8px;background:#fff;white-space:nowrap;font-size:15px}.filter [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}.filter b{font-variant-numeric:tabular-nums}
+.chosen{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:12px;border-radius:10px;background:#fff}.chosen>b{font-size:19px}.chosen>span,.chosen em{color:var(--mute);font-style:normal}.chosen em{flex-basis:100%;margin-bottom:-4px}#host .chosen .btn{background:var(--grey)}#host .chosen .btn[aria-pressed=true]{background:var(--ink)}
+#for{display:flex;gap:8px;flex:1}#for input{flex:1;width:0}#add{display:flex;gap:8px}#add input{flex:1}
+.people li+li{border-top:1px solid #d8d6dd}.people button{width:100%;min-height:48px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:4px 12px;border:0;border-radius:8px;background:none;text-align:left}.people button:hover{background:#fff}.people [aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 2px var(--ink)}.people b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.people i{order:3;width:12px;height:12px;border-radius:50%;background:var(--leaf)}.people i.off{background:var(--red)}.people i.none{background:none;border:2px solid #7d7a85}.people span{font-size:15px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}.people .todo span{color:#a82a12;font-weight:600}.people .win span{color:var(--ink);font-weight:600}.people .out b,.people .absent b{color:var(--mute);font-weight:500}.people .none{padding:14px 12px;color:var(--mute)}
+.gifts{display:grid;gap:14px}.gifts>li{padding:12px;border-radius:10px;background:#fff}.gifts h3{font-size:17px;margin-bottom:4px}.gifts li li{display:flex;justify-content:space-between;gap:12px;min-height:40px;align-items:center}.gifts i{font-style:normal;color:var(--mute)}.gifts label{display:flex;gap:8px;align-items:center;min-height:40px}
+.quiz{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px;margin-bottom:12px;border-radius:10px;background:#fff}.quiz h3,.quiz p,.quiz .ask{grid-column:1/-1}.quiz h3{font-size:17px}.quiz p{font-size:15px;color:var(--mute)}.quiz label{display:grid;gap:2px;font-size:15px;align-content:end}
+.log li{padding:5px 0}.log time{display:inline-block;min-width:3.4em;color:var(--mute);font-variant-numeric:tabular-nums}
+
+/* the order of the night */
+.left{order:4;display:flex;flex-direction:column;gap:14px;padding:14px 12px 20px;min-height:0}
+.rounds li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:0 8px;min-height:44px;padding:2px 10px;border-radius:10px}.rounds .now{background:#fff;padding-block:8px}.rounds .past{color:var(--mute)}.rounds small{font-size:14px;color:var(--mute);white-space:nowrap}.rounds li>span{font-weight:600}.rounds .past>span{font-weight:500}.rounds p{grid-column:2/-1;margin-top:4px;font-size:15px;line-height:1.5;color:var(--mute)}
+#host .rounds select{width:100%;min-height:38px;padding:2px 6px;border-color:transparent;background:none;text-overflow:ellipsis}#host .rounds select:hover{border-color:var(--edge);background:#fff}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:0 10px}.stats dt{font-size:14px;line-height:1.3;color:var(--mute)}.stats dd{margin:0;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.modes3{display:grid;padding:0 10px}.switch{display:flex;gap:10px;align-items:center;min-height:40px}.switch input,.gifts input{flex:none;width:20px;height:20px;accent-color:var(--ink)}
+
+@container desk (min-width:700px){
+  .board3{height:100%;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) minmax(300px,380px)}
+  .middle{grid-area:1/1;display:flex;flex-direction:column;min-height:0;background:#fff;overflow:auto}.desk{grid-area:1/2/3/3}.left{grid-area:2/1}
+  .desk .pane{flex:1;overflow:auto}.desk .pane[data-pane=guests]{overflow:hidden}.people{flex:1;min-height:0;overflow:auto;padding:2px}
+  .cue{padding:22px 28px 14px}.cue>b{font-size:32px}.nums{padding:0 28px 18px}.drive{grid-template-columns:auto auto minmax(0,1fr);padding:14px 20px}#host .drive .main{grid-column:auto}#host .drive .btn{min-height:64px;padding-inline:18px}.drive kbd{display:inline}
+}
+@container desk (min-width:980px){
+  .board3{grid-template:minmax(0,1fr)/minmax(200px,264px) minmax(0,1fr) minmax(310px,400px)}.left{grid-area:1/1;overflow:auto;padding:18px 12px}.middle{grid-area:1/2}.desk{grid-area:1/3;padding:18px 16px}
+  .stats{margin-top:auto;grid-template-columns:1fr}.stats div{display:flex;justify-content:space-between;align-items:baseline}.stats dt{font-size:15px}.stats dd{font-size:18px}
+}
+/* a real computer screen has room for a guest's phone beside the words */
+@media (min-width:1200px) and (min-height:680px){.live #host .middle{display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr) auto}.live #host .cue{grid-area:1/1;padding:32px 24px 22px 32px}.live #host .cue>b{font-size:40px;line-height:1.3}.live #host .cue>span{font-size:19px}.live #host .cue em{margin-top:22px;font-size:18px}.live #host .nums{grid-area:2/1;padding:0 24px 0 32px}.live #host .nums dd{font-size:72px}.live #host .nums small{font-size:20px}.live #host .nums small.own{display:block;font-size:18px;line-height:1.4}.live #host .drive{grid-area:4/1/5/3}.live #host .drive .main{min-height:80px;font-size:28px}
+  .live #host .peek:not([hidden]){display:block;grid-area:1/2/4/3;padding:28px 32px 20px 0}.phone1{width:min(300px,21vw);aspect-ratio:390/760;border:6px solid var(--ink);border-radius:26px}}
+.live[data-page=host]{background:var(--ink)}.live[data-page=host] #host{flex:1}.live[data-page=host] .top{min-height:64px;padding:10px 20px}.live[data-page=host] #setup{background:var(--grey)}
+@media (min-width:1081px){.live[data-page=host]{overflow:hidden}.live[data-page=host]:has(#setup:not([hidden])){overflow:auto}}
+#host .people,#host .left,#host .pane,.board3{scrollbar-width:thin;scrollbar-color:#b9b7bf transparent}
+/* the trial beside its big screen is short */
+@media (min-width:1081px){body:not(.live,.noscreen) #host .cue{padding:12px 20px 8px}body:not(.live,.noscreen) #host .cue>b{font-size:24px}body:not(.live,.noscreen) #host .nums{padding:0 20px 8px}body:not(.live,.noscreen) #host .nums dd{font-size:32px}body:not(.live,.noscreen) #host .drive{padding:8px 12px}body:not(.live,.noscreen) #host .drive .btn{min-height:48px}body:not(.live,.noscreen) #host .chosen{padding:6px 12px}body:not(.live,.noscreen) #host .pane[data-pane=guests]{overflow:auto}body:not(.live,.noscreen) #host .people{flex:none;overflow:visible}body:not(.live) .drive kbd{display:none}#host{border-radius:12px}.live #host{border-radius:0}.noscreen #host{grid-column:2;grid-row:1}}
+@media (max-width:1080px){.live[data-page=host] #host{overflow:visible}}
+@media (max-width:480px){.live[data-page=host] .top{flex-wrap:nowrap;padding:8px 10px!important;gap:6px!important}.live[data-page=host] .top .btn{padding:6px 9px;font-size:14px;white-space:nowrap}}

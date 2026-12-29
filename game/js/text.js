@@ -212,6 +212,7 @@
     q_offer: ['Keep it, or risk it?', 'จะรับ หรือจะเสี่ยง?'],
     q_settled: ['Winners, collect your prizes', 'ผู้โชคดีรับของได้เลย'],
     q_end: ['Thank you, everyone!', 'ขอบคุณทุกคนที่มาเล่นด้วยกัน!'],
+    pcs: ['{0} prizes', '{0} ชิ้น'], thenSay: ['Then say', 'แล้วพูดต่อว่า'], s_left: ['Seconds left', 'เหลือวินาที'], forPrizes: ['for {0} prizes', 'คน ชิง {0} ชิ้น'], f_all: ['All', 'ทั้งหมด'], f_todo: ['Not played', 'ยังไม่เล่น'], f_lost: ['Not online', 'ไม่ออนไลน์'],
     q_draft: ['This game is a draft and needs the big screen', 'เกมนี้เป็นฉบับร่าง ต้องใช้จอใหญ่'],
     // the real party
     drafts: ['Drafts', 'ฉบับร่าง'],
@@ -235,7 +236,7 @@
     setup: ['Set up', 'ตั้งค่างาน'],
     backDesk: ['Back to the desk', 'กลับหน้าพิธีกร'],
     openScreen: ['Open the big screen', 'เปิดจอใหญ่'],
-    results: ['Download winners', 'ดาวน์โหลดรายชื่อผู้ได้รางวัล'],
+    results: ['Download winners', 'โหลดรายชื่อผู้ได้'],
     setGuests: ['Guest names, one per line', 'ชื่อแขก บรรทัดละ 1 คน'],
     setGuestsHow: ['Copy the name column from Excel and paste it here. {0} guests', 'คัดลอกคอลัมน์ชื่อจาก Excel มาวางได้เลย ตอนนี้ {0} คน'],
     setRounds: ['Rounds and prizes', 'รอบและของรางวัล'],
@@ -258,7 +259,7 @@
     roundH: ['Round', 'รอบ'],
     gotH: ['Collected', 'รับแล้ว'],
     // phone
-    waitStart: ['You’re in. Watch the big screen.', 'พร้อมแล้ว รอดูจอใหญ่ได้เลย'], notHere: ['Check in at the desk first', 'ลงทะเบียนที่ซุ้มก่อนนะ'], youWon: ['You won', 'คุณได้'], collect: ['Collect it at the prize table', 'รับของได้ที่โต๊ะของรางวัล'], outNow: ['Out this round', 'รอบนี้ตกแล้ว'], backNext: ['You’re back in next round', 'รอบหน้าลุ้นใหม่ได้'], outEnd: ['No prize tonight. Thanks for playing!', 'คืนนี้ยังไม่ได้ ขอบคุณที่มาเล่นด้วยกัน'],
+    waitStart: ['You’re in. Watch the big screen.', 'พร้อมแล้ว รอดูจอใหญ่ได้เลย'], notHere: ['Check in at the desk first', 'ลงทะเบียนที่ซุ้มก่อนนะ'], youWon: ['You won', 'คุณได้'], gotIt: ['You got it!', 'ได้แล้ว!'], collect: ['Collect it at the prize table', 'รับของได้ที่โต๊ะของรางวัล'], outNow: ['Out this round', 'รอบนี้ตกแล้ว'], backNext: ['You’re back in next round', 'รอบหน้าลุ้นใหม่ได้'], outEnd: ['No prize tonight. Thanks for playing!', 'คืนนี้ยังไม่ได้ ขอบคุณที่มาเล่นด้วยกัน'],
     youPicked: ['You picked', 'คุณเลือก'], change: ['You can still change', 'ยังเปลี่ยนใจได้'], lookUp: ['Look at the big screen', 'ดูจอใหญ่เลย'], boardPicked: ['The board picked for you', 'ระบบเลือกให้คุณ'], stillThere: ['You’re still in!', 'คุณยังอยู่!'], holdMe: ['Press and hold', 'กดค้างเพื่อจับ'], holdingMe: ['Holding. Lift to let go', 'จับอยู่ ยกนิ้วคือปล่อย'], dontLet: ['Keep holding', 'จับไว้ก่อน'], letGoAt: ['You let go', 'คุณปล่อยแล้ว'], inLead: ['You’re winning right now', 'ตอนนี้คุณยังชนะอยู่'], passed: ['Others held longer', 'มีคนใจแข็งกว่า'], popped: ['Pop! You held too long', 'โป๊ะ! ปล่อยช้าไป'], boardPlays: ['The board is playing for you', 'ระบบเล่นแทนคุณอยู่'],
     youWin: ['You win!', 'คุณชนะ!'], boxOpens: ['Your prize opens on the big screen', 'รอเปิดของบนจอใหญ่'], keep: ['Keep it', 'รับเลย'], risk: ['Give it back and play on', 'คืนของ แล้วลุ้นต่อ'], riskNote: ['Bigger prizes are coming, but no promises.', 'รางวัลใหญ่ขึ้น แต่ไม่รับประกันว่าจะได้'], riskedMe: ['Prize given back. Good luck!', 'คืนของแล้ว ขอให้โชคดี!'], door: ['Door {0}', 'ประตู {0}'],
     // host

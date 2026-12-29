@@ -471,7 +471,6 @@
   /* All that the host's desk needs, without anything that is settled but not shown yet. */
   function desk(s) {
     const v = view(s), g = s.g && Object.fromEntries(['pool', 'picks', 'answers', 'hold', 'sold', 'guess', 'endsAt'].filter((k) => s.g[k] !== undefined).map((k) => [k, s.g[k]]));
-    delete v.chart; delete v.trail;
     return { r: s.r, t: s.t, phase: s.phase, paused: s.paused, risk: s.risk, phones: !!s.phones, quiz: s.quiz, rounds: s.rounds, guests: s.guests, log: s.log, g, view: v, todo: step(s) };
   }
 

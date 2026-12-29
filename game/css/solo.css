@@ -1,0 +1,105 @@
+/* A guest's phone: a cut-paper poster that is played with one thumb. --u is one pixel of a 390 x 620 phone.
+   Type has five sizes, 15 18 24 34 60, and only the one thing that matters now may be larger. */
+.solo,.solo *{box-sizing:border-box}
+.solo{--bg:var(--red);--fg:#fff;--panel:var(--ink);container-type:size;position:relative;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:500 18px/1.35 Mitr,Tahoma,sans-serif;text-align:left;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color .25s}
+.solo>*{--u:min(100cqw/390,100cqh/620);--t1:calc(var(--u)*15);--t2:calc(var(--u)*18);--t3:calc(var(--u)*24);--t4:calc(var(--u)*34);--t5:calc(var(--u)*60);--side:calc(var(--u)*24);--foot:max(calc(var(--u)*16),env(safe-area-inset-bottom))}
+.solo[data-ground=sky]{--bg:var(--sky);--fg:var(--ink)}.solo[data-ground=pink]{--bg:var(--pink);--fg:var(--ink)}.solo[data-ground=leaf]{--bg:var(--leaf)}.solo[data-ground=ink]{--bg:var(--ink);--panel:var(--night)}
+.solo[data-tone=gold]{--bg:var(--butter);--fg:var(--ink);--panel:var(--ink)}.solo[data-tone=coral]{--bg:var(--pink);--fg:var(--ink);--panel:var(--ink)}.solo[data-tone=dark]{--bg:var(--ink);--fg:#fff;--panel:var(--night)}.solo[data-tone=team]{--bg:var(--team);--fg:var(--ink)}
+.solo[data-tone=go]{--bg:var(--mint);--fg:var(--ink)}.solo[data-tone=wait]{--bg:var(--butter);--fg:var(--ink)}.solo[data-tone=stop]{--bg:var(--stop);--fg:#fff}
+.solo :focus-visible{outline:4px solid currentColor;outline-offset:3px}
+.solo h1,.solo h2,.solo h3,.solo b,.solo strong{font-weight:600}
+.solo h1{font-size:var(--t5);line-height:1.15}.solo h2{font-size:var(--t3);line-height:1.3}.solo h3{font-size:var(--t2)}.solo .lead{font-size:var(--t2);line-height:1.4}
+
+/* the guest's name, and the seconds left in a round of ink */
+.solo header{flex:none;position:relative;z-index:3;display:flex;align-items:flex-start;justify-content:space-between;gap:calc(var(--u)*12);min-height:calc(var(--u)*60 + env(safe-area-inset-top));padding:calc(var(--u)*16 + env(safe-area-inset-top)) var(--side) 0}
+.solo header b{min-width:0;font-size:calc(var(--u)*var(--fs,18));line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.solo header strong{flex:none;width:calc(var(--u)*56);height:calc(var(--u)*56);margin:calc(var(--u)*-4) calc(var(--u)*-8) calc(var(--u)*-16) 0;border-radius:50%;display:grid;place-items:center;background:var(--panel);color:#fff;font-size:calc(var(--u)*28);line-height:1;font-variant-numeric:tabular-nums}.solo header strong:empty{display:none}
+.solo.hot header strong{color:var(--butter);animation:beat .5s infinite alternate}@keyframes beat{to{transform:scale(.86)}}
+
+.solo .stage{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:safe center;gap:calc(var(--u)*14);padding:calc(var(--u)*6) var(--side) calc(var(--u)*20);overflow:hidden auto;overscroll-behavior:contain;font-size:var(--t2)}
+.solo .mid{flex:1 1 auto;display:grid;align-content:center;gap:calc(var(--u)*12)}.solo .ask3{font-size:var(--t4)}
+.me2 svg{display:block;width:100%;height:100%;overflow:visible}.me2.happy svg{animation:hop .5s ease-in-out infinite alternate}.me2.nervous svg{animation:shiver .16s linear infinite alternate}.me2.idle svg{animation:breathe 1.5s ease-in-out infinite alternate;transform-origin:50% 96%}
+
+/* watch: one sheet of ink at the bottom says how you stand */
+.solo .star{display:none}
+.solo .dock{flex:none;position:relative;z-index:2;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 calc(var(--u)*14);margin-top:calc(var(--u)*-12);padding:calc(var(--u)*24) var(--side) var(--foot);background:var(--panel);color:#fff;clip-path:polygon(0 calc(var(--u)*12),100% 0,100% 100%,0 100%);font-size:var(--t2);line-height:1.35}
+.solo .dock .me2{width:calc(var(--u)*62);height:calc(var(--u)*54)}.solo .dock h2{font-size:calc(var(--u)*22)}.solo[data-tone=gold] .dock h2{color:var(--butter)}
+
+/* hero: this moment is about you. Words on top, the character large, and what you hold at the bottom */
+.solo[data-l=hero] .dock{display:contents;color:var(--fg)}.solo[data-l=hero] .dock .me2{display:none}
+.solo[data-l=hero] .say{order:1;flex:none;position:relative;z-index:2;padding:calc(var(--u)*4) var(--side) 0}.solo[data-l=hero] .say h2{font-size:var(--t4);line-height:1.25;color:inherit}.solo[data-l=hero] .say p{font-size:var(--t2);margin-top:calc(var(--u)*4)}.solo[data-l=hero]:has(.prize) .say h2{font-size:calc(var(--u)*68);line-height:1.1}
+.solo[data-l=hero] .star,.solo[data-l=act] .star:not(:empty){order:2;position:relative;display:block;flex:1 1 0;min-height:0;padding:calc(var(--u)*18) 0 calc(var(--u)*10)}.solo .star>svg{position:relative;margin:auto;max-width:calc(var(--u)*320)}
+.solo .star .burst{display:none}.solo[data-l=hero]:has(.prize) .star .burst{display:block;position:absolute;left:50%;top:50%;width:calc(var(--u)*410);max-width:none;height:140%;translate:-50% -50%;fill:var(--red);animation:none}
+.solo[data-l=hero] .stage{order:3;flex:0 1 auto;position:relative;z-index:1;max-height:30cqh;justify-content:flex-start;padding-top:0;padding-bottom:var(--foot)}.solo[data-l=hero] .stage:has(.heads){max-height:47cqh}.solo[data-l=hero]:has(.keys) .stage{display:none}.solo[data-l=hero]:has(.prize) .stage{max-height:24cqh;padding-bottom:calc(var(--u)*24)}
+.solo .prize{order:4;flex:none;position:relative;z-index:3;display:grid;gap:calc(var(--u)*2);margin-top:calc(var(--u)*-12);padding:calc(var(--u)*30) var(--side) calc(var(--u)*24 + env(safe-area-inset-bottom));background:var(--ink);color:#fff;clip-path:polygon(0 calc(var(--u)*14),100% 0,100% 100%,0 100%)}.solo .prize b{font-size:calc(var(--u)*var(--fs));line-height:1.2;color:var(--butter);overflow-wrap:anywhere}
+.solo .keys{order:5;flex:none;display:grid;gap:calc(var(--u)*10);padding:0 var(--side) var(--foot);background:var(--ink)}
+.solo .k{min-height:calc(var(--u)*60);border:0;border-radius:calc(var(--u)*16);padding:calc(var(--u)*8);background:#fff;color:var(--ink);font-size:calc(var(--u)*22);font-weight:600;line-height:1.2}.solo .k.ink{background:var(--butter);color:var(--ink)}.solo .k.line{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}.solo .k:active,.solo .keys9 button:active{transform:scale(.97)}
+/* before it starts: your name as large as it fits, and you on a circle of sky */
+.solo[data-l=hero][data-ground=red]:not([data-tone=gold]) .star{margin-bottom:calc(var(--u)*-50)}.solo[data-l=hero][data-ground=red]:not([data-tone=gold]) .star::before{content:"";position:absolute;left:50%;top:0;width:calc(var(--u)*480);aspect-ratio:1;translate:-50% 0;border-radius:50%;background:var(--sky)}.solo[data-ground=red] .star>svg{max-width:calc(var(--u)*380)}
+.solo[data-l=hero] .stage[data-p=lobby]{order:0;padding:0 var(--side);font-size:var(--t2)}
+
+/* act: one large button that says what it does */
+.solo[data-l=act] .dock{display:block;background:var(--leaf);padding-top:calc(var(--u)*20);clip-path:none;margin-top:-1px}.solo[data-l=act] .dock>div{display:none}.solo.lean[data-l=act] .dock{background:none}
+.solo .k.sell{width:100%;min-height:calc(var(--u)*112);border-radius:calc(var(--u)*24);background:var(--butter);display:grid;align-content:center;touch-action:manipulation}.solo .sell b{font-size:calc(var(--u)*40);line-height:1.15}.solo .sell span{font-size:var(--t2);font-weight:500;font-variant-numeric:tabular-nums}
+
+/* full: two sheets of paper, cut on a slant, are the two answers */
+.solo:has(.split:not(.told)) .dock{display:none}.solo[data-l=full] .stage{padding:0;gap:0}.solo:has(.split){--bg:var(--sky);--fg:var(--ink);--panel:var(--ink)}
+.solo .split{flex:1;min-height:0;display:flex;flex-direction:column}
+.solo .mid2{order:-1;flex:none;padding:0 calc(var(--u)*84) 0 var(--side)}.solo .said2{font-size:var(--t3)}.solo .mid2 p{min-height:1.4em;font-size:var(--t2)}
+.solo .half{--cut:calc(var(--u)*34);position:relative;flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*4);padding:calc(var(--u)*8) var(--side) var(--cut);border:0;border-radius:0;color:var(--ink);background:var(--sky);text-align:center;overflow:hidden;transition:flex-grow .35s cubic-bezier(.3,1.2,.5,1),background-color .25s,color .25s}
+.solo .half.s1{margin-top:calc(var(--cut)*-1);padding:calc(var(--cut) + var(--u)*6) var(--side) var(--foot);background:var(--red);color:#fff;clip-path:polygon(0 var(--cut),100% 0,100% 100%,0 100%)}
+.solo .half b{font-size:calc(var(--u)*var(--fs,60));line-height:1.25;overflow-wrap:anywhere}.solo .half .num{display:flex;align-items:baseline;gap:calc(var(--u)*12);font-size:calc(var(--u)*170);line-height:1;font-weight:600;white-space:nowrap}.solo .half[aria-pressed=true] .num{font-size:calc(var(--u)*150)}.solo .num small{font-size:var(--t4);font-weight:500}
+.solo .half:focus-visible{outline-offset:-12px}
+.solo .here{display:none;flex:0 1 calc(var(--u)*190);min-height:0;min-width:0;aspect-ratio:252/280}.solo .here svg{width:100%;height:100%;overflow:visible;animation:hop .5s ease-in-out infinite alternate}
+.solo .half[aria-pressed=true]{flex-grow:1.6}.solo .half[aria-pressed=true] .here{display:block}.solo .half[aria-pressed=true]:has(.num){flex-direction:row;gap:calc(var(--u)*22)}.solo .half[aria-pressed=true] .here:nth-child(2){max-width:46%}
+.solo .split:is([data-on="0"],[data-on="1"]) .half.s0[aria-pressed=false],.solo .half.s0:disabled[aria-pressed=false],.solo .half.s0.lose{background:#6990aa;color:var(--ink)}.solo .split:is([data-on="0"],[data-on="1"]) .half.s1[aria-pressed=false],.solo .half.s1:disabled[aria-pressed=false],.solo .half.s1.lose{background:#7d2414}
+.solo .half .n{font-size:calc(var(--u)*110);line-height:.95;font-variant-numeric:tabular-nums}.solo .half:has(.n) b{font-size:var(--t3)}.solo .lose .pile{display:none}.solo .lose .n{font-size:calc(var(--u)*46)}
+.solo .pile{display:flex;flex-wrap:wrap;justify-content:center;gap:0 calc(var(--u)*3);overflow:hidden;min-height:0}.solo .pile i{width:calc(var(--u)*38)}
+
+/* full: tap anywhere */
+.solo .crews3{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:calc(var(--u)*6);padding:calc(var(--u)*10) calc(var(--u)*16) 0}
+.solo .crews3 li,.solo .crews2 li{background:linear-gradient(var(--c),var(--c)) left bottom/var(--w) calc(var(--u)*6) no-repeat var(--ink);color:#fff;border-radius:calc(var(--u)*8);transition:background-size .25s linear}.solo .crews3 li{display:grid;justify-items:center;padding:calc(var(--u)*6) 2px calc(var(--u)*9)}.solo .crews3 b{font-size:calc(var(--u)*13);white-space:nowrap}.solo .crews3 strong{font-size:var(--t3);line-height:1.1;font-variant-numeric:tabular-nums}.solo :is(.crews3,.crews2) .mine{outline:calc(var(--u)*3) solid #fff}
+.solo:has(.crews3) header{min-height:calc(var(--u)*72 + env(safe-area-inset-top))}
+.solo .pad2{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*6);border:0;background:none;color:inherit;padding:calc(var(--u)*10) calc(var(--u)*16) var(--foot);text-align:center;touch-action:none}.solo .pad2 h1{font-size:calc(var(--u)*72)}
+.solo .bounce{flex:0 1 calc(var(--u)*280);min-height:0;aspect-ratio:252/280}.solo .bounce svg{width:100%;height:100%;overflow:visible}.solo .bounce.up svg{animation:boing .22s ease-out}@keyframes boing{0%{transform:scale(1.14,.82)}60%{transform:translateY(-7%) scale(.94,1.08)}}
+.solo .twice2{min-height:1.4em;font-size:var(--t3);font-weight:600}.solo .hits{font-size:var(--t2);font-variant-numeric:tabular-nums}
+
+/* full: numbers, with keys of our own so nothing slides over the question */
+.solo .ask2{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(var(--u)*8);padding:0 calc(var(--u)*16) var(--foot)}.solo .ask2 h2{flex:1 1 0;display:grid;align-content:center;font-size:calc(var(--u)*28);padding:0 calc(var(--u)*8)}.solo .ask2 p{min-height:1.4em;padding:0 calc(var(--u)*8);font-size:var(--t2)}
+.solo .ask2 label{display:flex;align-items:baseline;gap:calc(var(--u)*12);padding:0 calc(var(--u)*8);font-size:var(--t3);font-weight:600}.solo .ask2 input{flex:1;min-width:0;width:0;padding:0;border:0;border-bottom:calc(var(--u)*4) solid var(--ink);border-radius:0;background:none;color:var(--ink);font:600 var(--t5)/1.2 Mitr,Tahoma,sans-serif;font-variant-numeric:tabular-nums}.solo .ask2 input::placeholder{color:var(--ink);opacity:.35}.solo .ask2 input:focus{outline:0}
+.solo .keys9{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*8);margin-top:calc(var(--u)*6)}.solo .keys9 button{min-height:calc(var(--u)*58);display:grid;place-items:center;border:0;border-radius:calc(var(--u)*14);background:#fff;color:var(--ink);font-size:calc(var(--u)*28);font-weight:500;touch-action:manipulation}.solo .keys9 .go2{background:var(--ink);color:var(--butter);font-size:var(--t3);font-weight:600}.solo .sent .go2{background:var(--leaf);color:#fff}
+
+/* people */
+.solo .heads{flex:0 1 auto;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:calc(var(--u)*8) calc(var(--u)*6);width:100%;text-align:center}
+.solo .heads li{min-width:0;transition:opacity .4s}.solo .heads svg,.solo .pile svg,.solo .swarm svg{display:block;width:100%;aspect-ratio:240/214;max-height:calc(var(--u)*92);overflow:visible}.solo .heads b{display:block;font-size:var(--t1);font-weight:500;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.solo .heads.tiny b{display:none}.solo :is(.heads,.pile,.swarm) .mine svg{border-radius:50%;background:#fff;box-shadow:0 0 0 calc(var(--u)*4) #fff}.solo .heads .off{opacity:.2}
+.solo .swarm{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*2)}.solo .swarm i{width:calc(var(--u)*34)}
+
+/* the price is a hill, and you stand on it */
+.solo .price{font-size:calc(var(--u)*104);line-height:1.05;font-variant-numeric:tabular-nums}.solo .price.long{font-size:var(--t4);line-height:1.3}.solo .sum{font-size:calc(var(--u)*96);line-height:1.05;font-variant-numeric:tabular-nums}.solo .ans{font-size:var(--t3);font-weight:600}.solo .won2{font-size:var(--t4)}
+.solo .plot2{flex:0 1 auto;min-height:0;width:calc(100% + var(--side)*2);margin:0 calc(var(--side)*-1);max-height:48cqh;overflow:visible}.plot2 path{fill:none;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}.plot2 .rule{stroke:currentColor;stroke-opacity:.35;stroke-width:1.5;stroke-dasharray:2 7}.plot2 text{fill:currentColor;font-size:15px}.plot2 .hill{fill:var(--leaf);stroke:none}.plot2 .ln{stroke:var(--ink);stroke-width:4}.plot2 .us{stroke-width:10}
+.solo .stage[data-g=sell]:has(.hill){justify-content:flex-start;padding-bottom:0}.solo .stage[data-g=sell] .plot2{flex:1 1 0;max-height:none;margin-top:auto}
+.solo .crews2~*,.solo:has(.crews2) .plot2{background:var(--ink);color:#fff}
+.plot2 circle{fill:#fff;stroke:var(--ink);stroke-width:2}.plot2 .tip{fill:var(--butter);stroke-width:3}.plot2 .mine{fill:var(--red);stroke:#fff;stroke-width:3}.plot2 .climb svg{overflow:visible}
+
+/* lists: rows on the paper itself, and your own row is a white strip */
+.solo .top{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*2) calc(var(--u)*8);margin:0 calc(var(--u)*-8)}.solo .top li{display:grid;grid-template-columns:auto calc(var(--u)*32) minmax(0,1fr) auto;gap:calc(var(--u)*6);align-items:center;min-height:calc(var(--u)*42);font-size:var(--t1);padding:0 calc(var(--u)*8);border-radius:calc(var(--u)*8)}.solo .top svg{width:100%;overflow:visible}.solo .top i{font-style:normal}.solo .top b,.solo .luck b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.solo .top strong{font-variant-numeric:tabular-nums}.solo .top .none{display:block;grid-column:1/-1;font-size:var(--t2)}
+.solo .top .mine,.solo .luck .mine{background:#fff;color:var(--ink)}
+.solo .crews2{display:grid;gap:calc(var(--u)*8)}.solo .crews2 li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:calc(var(--u)*10);align-items:center;min-height:calc(var(--u)*48);padding:0 calc(var(--u)*14) calc(var(--u)*5);background-color:var(--night)}.solo .crews2 strong{font-size:var(--t3);font-variant-numeric:tabular-nums}
+.solo .luck{flex:0 0 auto;display:grid;gap:calc(var(--u)*6)}.solo .luck li{display:grid;grid-template-columns:calc(var(--u)*46) minmax(0,1fr) auto;gap:0 calc(var(--u)*12);align-items:center;align-content:center;min-height:calc(var(--u)*58);padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*10);background:color-mix(in srgb,currentColor 11%,transparent);line-height:1.25}.solo .luck svg{width:100%;overflow:visible}.solo .luck li:has(small) svg{grid-row:span 2}.solo .luck b{font-size:var(--t2)}.solo .luck span{text-align:right;max-width:calc(var(--u)*170);font-size:var(--t1)}.solo .luck small{grid-column:2/-1;font-size:var(--t1)}.solo .luck .risk{background:var(--red);color:#fff}
+.solo .spot{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;min-height:calc(var(--u)*260);padding:calc(var(--u)*14);border-radius:calc(var(--u)*10);background:var(--butter);color:var(--ink);text-align:center;animation:unfold .5s cubic-bezier(.3,1.5,.5,1)}.solo .spot>*{min-width:0;max-width:100%;overflow-wrap:anywhere}.solo .spot svg{height:calc(var(--u)*150);overflow:visible}.solo .spot b{font-size:var(--t2)}.solo .spot strong{font-size:var(--t4);line-height:1.25}.solo .spot .ask1{font-size:calc(var(--u)*150)!important;line-height:1}
+.solo[data-l=hero] .spot{min-height:calc(var(--u)*96);display:flex;gap:calc(var(--u)*12);align-items:center;justify-content:center;background:#fff}.solo[data-l=hero] .spot svg{flex:none;width:calc(var(--u)*66);height:calc(var(--u)*72)}.solo[data-l=hero] .spot strong{font-size:var(--t2)}.solo[data-l=hero] .spot .ask1{font-size:calc(var(--u)*64)!important}
+.solo .spot,.solo .luck{overflow-x:clip}
+
+/* the round opens like a poster, with a picture of how to play */
+.solo .stage[data-p=intro]{justify-content:space-between}.solo .poster h1{font-size:calc(var(--u)*var(--fs))}.solo .poster .lead{margin-top:calc(var(--u)*6)}
+.solo .gifts2{display:flex;flex-wrap:wrap;gap:calc(var(--u)*6)}.solo .gifts2 li{padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*6);background:#fff;color:var(--ink);font-size:calc(var(--u)*16)}
+.solo:has(.gifts2 li:nth-child(6)) .stage{gap:calc(var(--u)*8)}.solo:has(.gifts2 li:nth-child(6)) .gifts2 li{padding:calc(var(--u)*3) calc(var(--u)*9);font-size:var(--t1)}.solo:has(.gifts2 li:nth-child(6)) .demo{flex-basis:calc(var(--u)*150)}
+.solo .demo{flex:0 1 calc(var(--u)*220);min-height:0;overflow:visible}.solo svg.demo{width:calc(100% + var(--side)*2);margin:0 calc(var(--side)*-1)}.demo svg{display:block;overflow:visible}.demo path{stroke-linejoin:round}
+.solo .sides2{display:grid;grid-template-rows:1fr 1.25fr;margin:0 calc(var(--side)*-1)}.sides2 span{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*4);background:var(--sky)}.sides2 span svg{width:calc(var(--u)*52)}.sides2 .win{background:var(--butter);margin-top:calc(var(--u)*-16);clip-path:polygon(0 calc(var(--u)*16),100% 0,100% 100%,0 100%)}.sides2 .win svg{width:calc(var(--u)*76)}
+.solo .lamps{display:flex;gap:calc(var(--u)*20);align-items:center;justify-content:center}.lamps span{width:calc(var(--u)*150);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;border:calc(var(--u)*6) solid #fff;font-size:var(--t4);font-weight:600;background:var(--mint);color:var(--ink)}.lamps span+span{background:var(--stop);color:#fff}
+.solo .ruler{position:relative;flex-basis:calc(var(--u)*140)}.ruler>i{position:absolute;inset:auto 0 calc(var(--u)*10);height:calc(var(--u)*34);background:linear-gradient(var(--red),var(--red)) 66% 0/calc(var(--u)*6) 100% no-repeat,linear-gradient(var(--ink),var(--ink)) 0 100%/100% calc(var(--u)*6) no-repeat}.ruler span{position:absolute;bottom:calc(var(--u)*18);width:calc(var(--u)*56);margin-left:calc(var(--u)*-28);opacity:.55}.ruler .win{opacity:1;width:calc(var(--u)*96);margin-left:calc(var(--u)*-48)}
+
+.solo .hush{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgb(27 26 30/.9);color:#fff;font-size:var(--t5);font-weight:600}
+.solo .bits{position:absolute;inset:0;z-index:5;overflow:hidden;pointer-events:none}.bits i{position:absolute;top:-20px;width:12px;height:16px;background:var(--c);animation:fall var(--t) var(--d) linear both}@keyframes fall{to{transform:translate(var(--x),110cqh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.solo *{animation:none!important;transition:none!important}}

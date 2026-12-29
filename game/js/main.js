@@ -25,7 +25,7 @@
     document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.mode === 'phones') === !!s.phones));
     if (no) solo(v); else { const mine = E.mine(s, me, v), real = !s.g || E.LIVE.includes(s.rounds[s.r].game); Screen.render(v); $('phone').hidden = real; $('pad').hidden = !real; if (real) pad.render(mine, null); else Phone.render(mine); }
     if (kept) Coach.render(s, me); else Host.render(E.desk(s), me);
-    { const go = $('go'), b = $('step'), w = go ? go.textContent : ''; if (b.lastChild.textContent !== w) b.lastChild.textContent = w; b.disabled = !go || go.disabled; }
+    { const go = $('go'), b = $('step'), w = go ? go.firstChild.textContent : ''; if (b.lastChild.textContent !== w) b.lastChild.textContent = w; b.disabled = !go || go.disabled; }
   }
   function mode() { document.body.classList.toggle('trying', !!kept); $('coach').hidden = !kept; Screen.mark(kept ? me : 0); Coach.reset(); }
   function tryOne(game) { if (!kept) kept = { s, me }; const phones = s.phones; s = Coach.make(game); s.phones = phones; me = 1; Screen.reset(); mode(); save(); draw(); scrollTo(0, 0); }

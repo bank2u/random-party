@@ -1,7 +1,7 @@
 /* Paper bits on the big screen, and sound made in the browser. */
 (function (root) {
   'use strict';
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), PAPER = ['#ffc53d', '#ffffff', '#ff6b4a', '#58cfae', '#79b8ff'];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), PAPER = ['#ffd23f', '#ffffff', '#d93a1e', '#1f7a5a', '#8fc8f4'];
   let g, cv, bits = [], frame = 0, before = 0;
   function attach(canvas) { cv = canvas; cv.width = 1920; cv.height = 1080; g = cv.getContext('2d'); }
   function draw(now) {

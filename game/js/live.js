@@ -104,7 +104,7 @@
       $('qr').innerHTML = `<h2>${Screen.esc(p.name)}</h2><p>${t('scanMe')}</p><svg viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg><p class="code">${pretty(c)}</p><button class="btn main">${t('close')}</button>`;
       $('qr').querySelector('button').onclick = () => $('qr').close(); $('qr').dataset.id = id; if (!$('qr').open) $('qr').showModal();
     }
-    root.Host.attach($('host'), act, (id) => { me = id; show(); }, { qr });
+    root.Host.attach($('host'), act, (id) => { me = id; show(); }, { qr, preview: true, keys: true });
     root.Setup.attach($('setup'), send, () => { setting = false; show(); });
     show = () => {
       const none = !!last.empty; if (none) setting = true;

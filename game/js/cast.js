@@ -1,13 +1,13 @@
 /* The gang: ten animals in many colours, so every guest is one of a kind. Each animal comes as a big head, for the crowd,
-   and full length, for a phone or a winner. Animals bring ears, marks and a muzzle; outline, dots, eyes and moods are shared.
+   and full length, for a phone or a winner. Animals bring ears, marks and a muzzle; outline, eyes and moods are shared.
    The middle of the head is 0 0, and the head is about 64 wide and 58 tall each way. Read CAST.md before drawing. */
 (function (root) {
   'use strict';
-  const INK = '#1c1230', WHITE = '#ffffff', CREAM = '#fff1cc', CORAL = '#ff6b4a', M = 'var(--m)', S = 'var(--s)';   // M is the main colour, S the second one
+  const INK = '#1b1a1e', WHITE = '#ffffff', CREAM = '#fff1cc', CORAL = '#ff6b4a', M = 'var(--m)', S = 'var(--s)';   // M is the main colour, S the second one
   const MOODS = ['idle', 'happy', 'nervous', 'out'];
   /* each main colour with two second colours */
-  const PAINT = [['#ffc53d', '#ff6b4a', '#4f8fe8'], ['#79b8ff', '#fff1cc', '#ffc53d'], ['#ff9ec4', '#e23b3b', '#fff1cc'], ['#58cfae', '#ffc53d', '#fff1cc'], ['#ff6b4a', '#fff1cc', '#ffc53d'],
-    ['#b79af0', '#ff9ec4', '#ffc53d'], ['#fff1cc', '#79b8ff', '#ff9838'], ['#b9cf4a', '#3f9b5f', '#fff1cc'], ['#d99a63', '#8f5330', '#fff1cc'], ['#f4f0ff', '#a98be0', '#58cfae']];
+  const PAINT = [['#ffd23f', '#ff6b4a', '#4f8fe8'], ['#8fc8f4', '#fff1cc', '#ffd23f'], ['#ff9ec4', '#e23b3b', '#fff1cc'], ['#58cfae', '#ffd23f', '#fff1cc'], ['#ff6b4a', '#fff1cc', '#ffd23f'],
+    ['#b79af0', '#ff9ec4', '#ffd23f'], ['#fff1cc', '#8fc8f4', '#ff9838'], ['#b9cf4a', '#3f9b5f', '#fff1cc'], ['#d99a63', '#8f5330', '#fff1cc'], ['#f4f0ff', '#a98be0', '#58cfae']];
 
   const line = (d, w, c) => `<path d="${d}" fill="none" stroke="${c || INK}" stroke-width="${w || 5}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const fill = (d, f, w) => `<path d="${d}" style="fill:${f}"${w ? ` stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"` : ''}/>`;
@@ -65,25 +65,23 @@
     const near = mood === 'nervous' ? 4 : 0, lid = (x, r) => fill(`M${x - r} -14 A${r} ${r} 0 0 1 ${x + r} -14Z`, M, 6);
     const cheeks = mood === 'out' ? '' : `<g fill="${CORAL}" opacity=".7"><ellipse cx="-43" cy="14" rx="9" ry="6.5"/><ellipse cx="42" cy="14" rx="9" ry="6.5"/></g>`;
     return cheeks + eye(-21, 19, kl, near) + eye(22, 15.5, kr, -near) + (mood === 'out' ? lid(-21, 19) + lid(22, 15.5) : '')
-      + (mood === 'nervous' ? `<path d="M53 -52 q12 15 0 21 q-12 -6 0 -21Z" fill="#79b8ff" stroke="${INK}" stroke-width="5"/>` : '');
+      + (mood === 'nervous' ? `<path d="M53 -52 q12 15 0 21 q-12 -6 0 -21Z" fill="#8fc8f4" stroke="${INK}" stroke-width="5"/>` : '');
   }
 
   const POSE = { idle: 'rotate(-3)', happy: 'translate(0 -5) rotate(5) scale(.97 1.04)', nervous: 'rotate(2) scale(1.05 .94)', out: 'rotate(-6) scale(1.08 .86)' };
   function draw(c, mood, full) {
     const lion = c.id === 'lion', perk = c.perk && { happy: 'translate(0 -4) scale(1 1.07)', out: 'translate(0 -5) scale(1.06 .8)' }[mood], shape = full ? BODY : HEAD, low = full ? 107 : 58;
-    const behind = full && lion ? [] : c.back, tail = full && c.tail ? [c.tail] : [], ears = (x) => (perk ? `<g transform="${perk}">${x}</g>` : x), edge = (list) => list.map(([d]) => `<path d="${d}"/>`).join('');
-    const dots = `<path d="M90 -80 L100 120 L-50 120 Q40 90 52 -60Z" fill="url(#dots)"/>`;
+    const behind = full && lion ? [] : c.back, tail = full && c.tail ? [c.tail] : [], ears = (x) => (perk ? `<g transform="${perk}">${x}</g>` : x);
     // full length, the lion's head and mane sit in front of the body
     const small = 'translate(0 -3) scale(.88)', mane = full && lion ? `<g transform="${small}">${c.back.map(([d, f]) => fill(d, f, 8.5)).join('') + fill(HEAD, M, 8.5)}</g>` : '';
     const over = (c.over || []).map((d) => [d]);
-    return `<g fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round">${full ? FEET.map((d) => `<path d="${d}"/>`).join('') : ''}<g transform="translate(0 ${low}) ${POSE[mood]} translate(0 ${-low})">${edge(tail) + ears(edge(behind)) + edge([[shape]]) + edge(over)}${mane ? `<path transform="${small}" d="${MANE}"/>` : ''}</g></g>`
-      + (full ? FEET.map((d) => fill(d, INK, 4)).join('') : '')
+    return (full ? FEET.map((d) => fill(d, INK, 4)).join('') : '')
       + `<g transform="translate(0 ${low}) ${POSE[mood]} translate(0 ${-low})">${tail.concat([]).map(([d, f]) => fill(d, f, 7.5)).join('')}${ears(behind.map(([d, f]) => fill(d, f, 7.5)).join('') + (c.inner || ''))}`
-      + `${fill(shape, M)}<g clip-path="url(#k-${full ? 'body' : 'head'})">${full ? fill(lion ? oval(1, 86, 32, 17) : oval(1, 72, 34, 26), S) : ''}${c.mark}${dots}</g>${line(shape, 7.5)}${mane}${eyes(mood)}${c.face(mood)}${over.map(([d]) => fill(d, S, 7)).join('')}</g>`;
+      + `${fill(shape, M)}<g clip-path="url(#k-${full ? 'body' : 'head'})">${full ? fill(lion ? oval(1, 86, 32, 17) : oval(1, 72, 34, 26), S) : ''}${c.mark}</g>${line(shape, 7.5)}${mane}${eyes(mood)}${c.face(mood)}${over.map(([d]) => fill(d, S, 7)).join('')}</g>`;
   }
 
   /* Every drawing once; the colours come from the place that uses it. */
-  const sheet = () => `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><circle cx="5" cy="5" r="2.9" fill="${INK}" opacity=".28"/></pattern><clipPath id="k-head"><path d="${HEAD}"/></clipPath><clipPath id="k-body"><path d="${BODY}"/></clipPath></defs>${list.flatMap((c) => MOODS.flatMap((m) => [
+  const sheet = () => `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="k-head"><path d="${HEAD}"/></clipPath><clipPath id="k-body"><path d="${BODY}"/></clipPath></defs>${list.flatMap((c) => MOODS.flatMap((m) => [
     `<symbol overflow="visible" id="h-${c.id}-${m}" viewBox="-120 -136 240 214"><g${c.id === 'lion' ? ' transform="translate(0 -13) scale(.9)"' : ''}>${draw(c, m, false)}</g></symbol>`, `<symbol overflow="visible" id="b-${c.id}-${m}" viewBox="-126 -136 252 280">${draw(c, m, true)}</symbol>`])).join('')}</svg>`;
 
   /* Who is who: dealt like cards from a pack that is always shuffled the same way, so a guest looks the same on every screen.
