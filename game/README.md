@@ -10,13 +10,14 @@ A party lucky draw that guests play on their phones. This is a trial: the big sc
 - **Sell at the top.** One share each, one sale, 40 seconds. The highest prices win, the earlier sale on a tie. Whoever has not sold gets the closing price. It could take the place of the balloon.
 - **Full lift.** Four lifts, crowds hidden. The fullest fails first and the emptiest goes up. Close to the doors, but it is wits, not luck.
 - **Closest guess.** One question, answered with a number. The closest win, the earlier guess on a tie. The host writes the question and answer under Prizes until the question is shown. The answer in the trial is made up. Meant for the last round.
+- **Push the chart.** Up to four teams for 45 seconds. Tap on green, stop on red. Amber comes before red, and sometimes turns back to green. Five taps a second count; one slip on red costs the team 40 taps, once per red, and the first half second of red is forgiven. The last 10 seconds count double. Scores are per person. In the winning team the fewest slips come first, but whoever tapped less than half the team's average comes last. By tapping alone the top two teams end about 2% apart in simulation; with these numbers it is about 9%, and the leader with 10 seconds left still loses one time in three.
 - **Pick a door.** Four doors, live counts, minds may change. Doors shut one at a time and each is equally likely to be the last. Then the lights go out until the winners remain.
 
 After a round winners may keep the prize or give it back for a bigger one. Not in the last round. A prize given back goes to the next guest in the saved order.
 
-Musical chairs and the team race are agreed as reserves and are not built.
+Musical chairs is agreed as a reserve and is not built. Push the chart takes the place of the team race.
 
-The newer four are drafts. All games are kept and chosen round by round at the host's desk.
+The newer five are drafts. All games are kept and chosen round by round at the host's desk.
 
 ## Files
 

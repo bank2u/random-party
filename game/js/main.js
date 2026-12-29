@@ -7,7 +7,7 @@
 
   const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.s && d.s.v === 1) { s = d.s; me = d.me || 1; kept = d.kept || null; T.lang = d.lang === 'th' ? 'th' : 'en'; } } catch (e) { /* start fresh */ } };
   const save = () => { saved = performance.now(); try { localStorage.setItem(KEY, JSON.stringify({ s, me, kept, lang: T.lang })); } catch (e) { /* a private window still plays */ } };
-  const act = (a) => { const ok = E.act(s, a, rng, T.questions.length); if (ok) { save(); draw(); } return ok; };
+  const act = (a) => { const ok = E.act(s, a, rng, T.questions.length); if (ok) { if (a.type !== 'tap') save(); draw(); } return ok; };
   const look = (id) => { if (id !== me && s.g && s.g.hold && s.g.hold[me]) E.act(s, { type: 'release', id: me }, rng, T.questions.length); me = id; save(); draw(); };
   function draw() { Screen.render(E.view(s)); Phone.render(s, me); if (kept) Coach.render(s, me); else Host.render(s, me); }
   function mode() { document.body.classList.toggle('trying', !!kept); $('coach').hidden = !kept; Screen.mark(kept ? me : 0); Coach.reset(); }

@@ -107,6 +107,38 @@
     c_gWon: ['Very close!', 'ใกล้มาก!'],
     c_again2: ['Try again and see what changes.', 'ลองอีกครั้งได้ ผลไม่เหมือนเดิม'],
     c_nextGame: ['Next game: {0}', 'เกมถัดไป: {0}'],
+    // push the chart
+    rush: ['Push the chart', 'ดันกราฟ'],
+    rushHow: ['Green: tap. Red: stop. One slip drops your whole team.', 'เขียวจิ้ม แดงหยุด ใครมือลั่น ทีมร่วง'],
+    teamsUp: ['Find your team', 'ดูว่าคุณอยู่ทีมไหน'],
+    l_go: ['Tap!', 'จิ้มเลย!'],
+    l_wait: ['Careful...', 'ระวัง...'],
+    l_stop: ['Stop!', 'หยุด!'],
+    teams: ['Teams', 'อันดับทีม'],
+    slipsN: ['{0} slips', 'มือลั่น {0}'],
+    twice: ['Double!', 'คูณสอง!'],
+    teamWon: ['{0} wins!', '{0} ชนะ!'],
+    someSlipped: ['{0} slipped just now', 'มือลั่น {0} คน!'],
+    yourTeam: ['Your team', 'คุณอยู่'],
+    tapGo: ['Tap!', 'จิ้มรัว ๆ'],
+    tapWait: ['It may turn red', 'อาจเปลี่ยนเป็นแดง'],
+    tapStop: ['Do not touch', 'ห้ามแตะ'],
+    hits: ['{0} taps, {1} slips', 'จิ้ม {0} ครั้ง มือลั่น {1}'],
+    slipMe: ['You slipped! The team drops', 'มือลั่น! ทีมร่วงเลย'],
+    teamWins: ['Your team wins!', 'ทีมคุณชนะ!'],
+    teamLost: ['Your team did not win', 'ทีมคุณไม่ชนะรอบนี้'],
+    fewSlips: ['Fewest slips get prizes first', 'คนมือลั่นน้อยสุดได้ของก่อน'],
+    do_huddle: ['Split the teams', 'แบ่งทีม'],
+    c_rGoal: ['Tap on green, stop on red', 'ไฟเขียวจิ้ม ไฟแดงหยุด'],
+    c_rMore: ['The highest chart after 45 seconds wins. One slip costs the team 40 taps. In the winning team, the fewest slips get the {0} prizes first.', '45 วินาที ทีมที่กราฟสูงสุดชนะ มือลั่น 1 ครั้ง ทีมเสีย 40 จิ้ม ในทีมที่ชนะ คนมือลั่นน้อยสุดได้ของ {0} ชิ้นก่อน'],
+    c_rTeam: ['You are in {0}', 'คุณอยู่{0}'],
+    c_rGo: ['Green: tap the button fast', 'เขียว: จิ้มปุ่มบนมือถือรัว ๆ'],
+    c_rGoMore: ['Five taps a second is the most that counts.', 'นับไม่เกิน 5 ครั้งต่อวินาที ไม่ต้องหักโหม'],
+    c_rWait: ['Amber: red or green next?', 'เหลือง: จะแดงหรือกลับมาเขียว?'],
+    c_rWaitMore: ['Taps still count, but red may come at any moment.', 'จิ้มยังได้คะแนน แต่อาจแดงได้ทุกเมื่อ'],
+    c_rStop: ['Red: do not touch!', 'แดง: ห้ามแตะ!'],
+    c_rEnd: ['{0} wins with {1}. Yours has {2}.', '{0} ชนะด้วยคะแนน {1} ทีมคุณได้ {2}'],
+    l_rushed: ['Charts closed with {0} slips', 'จบดันกราฟ มือลั่นรวม {0} ครั้ง'],
     // phone
     waitStart: ['You’re in. Watch the big screen.', 'พร้อมแล้ว รอดูจอใหญ่ได้เลย'], notHere: ['Check in at the desk first', 'ลงทะเบียนที่ซุ้มก่อนนะ'], youWon: ['You won', 'คุณได้'], collect: ['Collect it at the prize table', 'รับของได้ที่โต๊ะของรางวัล'], outNow: ['Out this round', 'รอบนี้ตกแล้ว'], backNext: ['You’re back in next round', 'รอบหน้าลุ้นใหม่ได้'], outEnd: ['No prize tonight. Thanks for playing!', 'คืนนี้ยังไม่ได้ ขอบคุณที่มาเล่นด้วยกัน'],
     youPicked: ['You picked', 'คุณเลือก'], change: ['You can still change', 'ยังเปลี่ยนใจได้'], lookUp: ['Look at the big screen', 'ดูจอใหญ่เลย'], boardPicked: ['The board picked for you', 'ระบบเลือกให้คุณ'], stillThere: ['You’re still in!', 'คุณยังอยู่!'], holdMe: ['Press and hold', 'กดค้างเพื่อจับ'], holdingMe: ['Holding. Lift to let go', 'จับอยู่ ยกนิ้วคือปล่อย'], dontLet: ['Keep holding', 'จับไว้ก่อน'], letGoAt: ['You let go', 'คุณปล่อยแล้ว'], inLead: ['You’re winning right now', 'ตอนนี้คุณยังชนะอยู่'], passed: ['Others held longer', 'มีคนใจแข็งกว่า'], popped: ['Pop! You held too long', 'โป๊ะ! ปล่อยช้าไป'], boardPlays: ['The board is playing for you', 'ระบบเล่นแทนคุณอยู่'],
@@ -194,6 +226,7 @@
   const STOCKS = [   // made up, never a real company
     ['Chicken Rice PLC', 'บมจ. ข้าวมันไก่'], ['Long Meeting PLC', 'บมจ. ประชุมยาว'], ['Bubble Tea PLC', 'บมจ. ชานมไข่มุก'], ['Traffic Jam PLC', 'บมจ. รถติด'], ['Maybe Tomorrow PLC', 'บมจ. พรุ่งนี้ค่อยทำ'], ['Friday Leave PLC', 'บมจ. ลาวันศุกร์'],
   ];
+  const TEAMS = [['Team Chicken Rice', 'ทีมข้าวมันไก่'], ['Team Bubble Tea', 'ทีมชานมไข่มุก'], ['Team Papaya Salad', 'ทีมส้มตำ'], ['Team Shabu', 'ทีมชาบู']];
   const i = () => (T.lang === 'th' ? 1 : 0);
   const T = {
     lang: 'en', words: W, questions: QUESTIONS,
@@ -202,6 +235,7 @@
     option: (q, side) => QUESTIONS[q][side][i()],
     side: (v, side) => (v.game === 'bulls' ? T.t(side ? 'bear' : 'bull') : T.option(v.q, side)),
     gate: (v, d) => T.t(v.game === 'lift' ? 'liftN' : 'door', d + 1),
+    team: (k) => TEAMS[k][i()],
     stock: (n) => STOCKS[(Math.max(1, n || 1) - 1) % STOCKS.length][i()],
     num: (n) => Number(n).toLocaleString('en-US'), baht: (n) => Number(n).toFixed(2),
   };

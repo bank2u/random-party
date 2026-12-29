@@ -36,6 +36,12 @@
       const gates = ['doors', 'lift'].includes(v.game), opts = gates ? root.Screen.DOOR.map((c, d) => `<button data-a="pick" data-c="${d}" class="k gate" style="--c:${c}" aria-pressed="${m.pick === d}"><b>${d + 1}</b></button>`) : [0, 1].map((d) => `<button data-a="pick" data-c="${d}" class="k s${d} ${v.game}" aria-pressed="${m.pick === d}">${esc(T.side(v, d))}</button>`);
       return { mood: m.pick == null ? 'idle' : 'happy', html: `<h2>${esc(v.game === 'bulls' ? t('askBulls', T.stock(v.stock)) : t({ doors: 'pickDoor', lift: 'pickLift' }[v.game] || 'askMinority'))}</h2><div class="keys ${gates ? 'four' : 'two'}">${opts.join('')}</div><p>${m.pick == null ? (v.game === 'doors' ? t('fewer') : '') : `${t('youPicked')} ${picked()}. ${t('change')}`}</p>` };
     }
+    if (v.team) {
+      const k = v.team[id], badge = `<span class="crew" style="--c:${root.Screen.TEAM[k]}">${esc(T.team(k))}</span>`;
+      if (v.phase === 'huddle') return say('happy', `${t('yourTeam')}<br>${badge}`, t('rushHow'));
+      if (v.phase === 'rushed') return m.alive ? say('happy', t('teamWins'), t('fewSlips'), 'gold') : say('out', t('teamLost'), v.last ? '' : t('backNext'));
+      if (v.phase === 'rush') return p.phone !== 'on' ? say('nervous', badge, t('boardPlays')) : { mood: v.slipped.includes(id) ? 'out' : v.light === 'go' ? 'happy' : 'nervous', tone: v.light, html: `<h2>${v.slipped.includes(id) ? t('slipMe') : badge}</h2><button data-a="tap" class="k hold tap">${t({ go: 'tapGo', wait: 'tapWait', stop: 'tapStop' }[v.light])}</button><p class="hits"></p>` };
+    }
     if (v.game === 'sell') {
       if (v.phase === 'bell') return say('idle', t('oneShare'), t('sellOnce'));
       const at = m.sale && T.baht(m.sale.p);
@@ -81,20 +87,22 @@
         if (was) { const b = [...el.querySelectorAll('button')].find((x) => x.dataset.a + (x.dataset.c || '') === was); if (b) b.focus(); }
       }
     }
+    const hits = el.querySelector('.hits'); if (hits && s.g.taps) { const x = t('hits', s.g.taps[who] || 0, s.g.slips[who] || 0); if (hits.textContent !== x) hits.textContent = x; }
     const px = el.querySelector('.now'); if (px && m.v.chart) { const x = t('priceNow', T.baht(m.v.chart[m.v.chart.length - 1])); if (px.textContent !== x) px.textContent = x; }
     const n = el.querySelector('.secs'), sec = left == null || m.v.phase !== 'ready' ? '' : String(Math.ceil(left / 1000)); if (n && n.textContent !== sec) n.textContent = sec;
-    const i = el.querySelector('.bar i') || bar; if (i) { i.parentNode.style.visibility = left == null ? 'hidden' : 'visible'; if (left != null) i.style.width = Math.min(100, left / ({ pick: 200, trade: 400, guess: 300, bell: 50 }[m.v.phase] || 100)) + '%'; }
+    const i = el.querySelector('.bar i') || bar; if (i) { i.parentNode.style.visibility = left == null ? 'hidden' : 'visible'; if (left != null) i.style.width = Math.min(100, left / ({ pick: 200, trade: 400, rush: 450, huddle: 90, guess: 300, bell: 50 }[m.v.phase] || 100)) + '%'; }
   }
   function attach(node, send) {
     el = node; act = send;
     const letGo = () => { if (pressed) { pressed = false; act({ type: 'release', id }); } };
     const press = () => { if (!pressed) { pressed = true; if (act({ type: 'hold', id }) === false) pressed = false; } };
     el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'sell') act({ type: 'sell', id }); if (b.dataset.a === 'pick') act({ type: 'pick', id, choice: +b.dataset.c }); if (b.dataset.a === 'keep' || b.dataset.a === 'risk') act({ type: 'answer', id, risk: b.dataset.a === 'risk' }); });
-    el.addEventListener('pointerdown', (e) => { if (e.target.closest('.hold')) { e.preventDefault(); press(); } });
+    const hit = () => act({ type: 'tap', id });
+    el.addEventListener('pointerdown', (e) => { if (e.target.closest('.tap')) { e.preventDefault(); hit(); return; } if (e.target.closest('.hold')) { e.preventDefault(); press(); } });
     addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo); addEventListener('blur', letGo);
     el.addEventListener('submit', (e) => { e.preventDefault(); act({ type: 'guess', id, n: e.target.n.value.replace(/[,\s]/g, '') }); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('keydown', (e) => { if (e.target.closest('.hold') && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) press(); } });
+    el.addEventListener('keydown', (e) => { if (e.target.closest('.tap') && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) hit(); return; } if (e.target.closest('.hold') && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) press(); } });
     addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') letGo(); });
   }
   root.Phone = { attach, render, relang() { key = ''; } };

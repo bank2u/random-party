@@ -18,8 +18,8 @@
   /* the games that are easy to follow share one set of words */
   function plain(s, me) {
     const v = E.view(s), g = s.g, n = v.n, todo = E.step(s), inn = v.alive.includes(me), top = v.board && v.board.some((x) => x.id === me);
-    const on = { lock: 'c_lock', reveal: 'do_reveal', run: 'do_run', roll: 'do_roll', close: 'do_closeLift', cut: 'c_dLights', winners: 'c_show', pick: v.game === 'bulls' ? 'do_againBulls' : 'do_again' }[todo], go = on && t(on);
-    const goal = { minority: ['c_mGoal', 'c_mMore'], bulls: ['c_uGoal', 'c_uMore'], lift: ['c_lGoal', 'c_lMore'], sell: ['c_sGoal', 'c_sMore'], guess: ['c_gGoal', 'c_gMore'] }[v.game];
+    const on = { lock: 'c_lock', reveal: 'do_reveal', run: 'do_run', roll: 'do_roll', close: 'do_closeLift', cut: 'c_dLights', huddle: 'do_huddle', winners: 'c_show', pick: v.game === 'bulls' ? 'do_againBulls' : 'do_again' }[todo], go = on && t(on);
+    const goal = { minority: ['c_mGoal', 'c_mMore'], bulls: ['c_uGoal', 'c_uMore'], lift: ['c_lGoal', 'c_lMore'], sell: ['c_sGoal', 'c_sMore'], guess: ['c_gGoal', 'c_gMore'], rush: ['c_rGoal', 'c_rMore'] }[v.game];
     switch (v.phase) {
       case 'intro': return [t(goal[0]), t(goal[1], n), t('c_start')];
       case 'pick': case 'guess': {
@@ -30,6 +30,9 @@
       case 'locked': return [t('c_lockedAll'), t(goal[1], n), go];
       case 'run': return [t(v.chart[v.chart.length - 1] > 0 ? 'c_runUp' : 'c_runDown'), t('c_runMore')];
       case 'reveal': case 'closing': return [t(inn ? 'c_in' : 'c_out'), t('c_left', v.alive.length, n), go];
+      case 'huddle': return [t('c_rTeam', T.team(v.team[me])), t(goal[1], n)];
+      case 'rush': return v.light === 'go' ? [t('c_rGo'), t('c_rGoMore')] : v.light === 'wait' ? [t('c_rWait'), t('c_rWaitMore')] : [t(v.slipped.includes(me) ? 'slipMe' : 'c_rStop'), t(goal[1], n)];
+      case 'rushed': return [t(inn ? 'teamWins' : 'teamLost'), t('c_rEnd', T.team(v.first), v.score[v.first], v.score[v.team[me]]), go];
       case 'bell': return [t('c_sBell'), t(goal[1], n)];
       case 'trade': return !g.sold[me] ? [t('c_sGo'), t('c_sGoMore')] : top ? [t('c_sTop', n), t('c_sTopMore')] : [t('soldLow'), t('soldAt', T.baht(g.sold[me].p))];
       case 'closed': return [t(top ? 'c_sWon' : 'c_lost'), t('c_sEnd', T.baht(g.sold[me].p), T.baht(v.board[v.board.length - 1].n)), go];

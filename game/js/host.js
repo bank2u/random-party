@@ -34,6 +34,7 @@
     if (v.winners) return v.alive.includes(p.id) ? ['win', t('st_win')] : ['out', t('st_out')];
     if (v.skipped && v.skipped.includes(p.id)) return ['out', t('st_skip')];
     if (v.game === 'balloon') return s.phase === 'ready' ? (g.hold[p.id] ? ['done', t('st_done')] : ['todo', t('st_todo')]) : v.released.includes(p.id) ? [v.lead.includes(p.id) ? 'done' : 'out', v.lead.includes(p.id) ? t('st_done') : t('st_out')] : s.phase === 'popped' ? ['out', t('st_out')] : ['in', t('st_in')];
+    if (v.phase === 'huddle' || v.phase === 'rush') return ['in', T.team(v.team[p.id])];
     if (v.phase === 'trade' || v.phase === 'closed') return g.sold[p.id] ? ['done', T.baht(g.sold[p.id].p)] : ['todo', t('st_todo')];
     if (g.guess && v.game === 'guess') return g.guess[p.id] ? ['done', T.num(g.guess[p.id].n)] : ['todo', t('st_todo')];
     if (!v.alive.includes(p.id)) return ['out', t('st_out')];

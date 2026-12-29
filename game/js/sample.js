@@ -25,12 +25,18 @@
       if (s.phase === 'pick') { const lean = 0.35 + rand() * 0.3; for (const id of bots(v.alive)) plan.set(id, { at: s.t + 900 + rand() * 13000, lean, move: v.game === 'doors' && rand() < 0.4 ? s.t + 13000 + rand() * 6000 : 0 }); }
       if (s.phase === 'trade') for (const id of bots(v.alive)) plan.set(id, { at: s.t + 6000 + rand() * 36000, want: 13 + rand() * 16 });
       if (s.phase === 'guess') for (const id of bots(v.alive)) plan.set(id, { at: s.t + 2500 + rand() * 22000 });
+      if (s.phase === 'rush') for (const id of bots(v.alive)) plan.set(id, { at: Infinity, rate: 3 + rand() * 4, slip: 0.12 + rand() * 0.3, shy: rand() < 0.4, seen: '' });
       if (s.phase === 'ready') for (const id of bots(v.alive)) plan.set(id, { at: s.t + (rand() < 0.04 ? 1e9 : 600 + rand() * 7000) });
       if (s.phase === 'blow') for (const id of bots(v.alive)) plan.set(id, { at: s.t + 7000 + (rand() + rand()) * 14000 });
       if (s.phase === 'offer') for (const w of v.winners) if (bots([w.id]).length) plan.set(w.id, { at: s.t + 1500 + rand() * 7000 });
     }
     for (const [id, p] of plan) {
       if (id === me) continue;
+      if (s.phase === 'rush' && p.rate) {                          // some hands do not stop in time
+        if (v.light !== p.seen) { p.seen = v.light; p.oops = v.light === 'stop' && rand() < p.slip ? s.t + 550 + rand() * 500 : 0; }
+        if (v.light === 'stop' ? p.oops && s.t >= p.oops : !(v.light === 'wait' && p.shy) && rand() < p.rate / 10) { p.oops = 0; act({ type: 'tap', id }); }
+        continue;
+      }
       if (s.phase === 'blow' && !p.safe && v.holding.length <= v.n) { p.safe = true; p.at = Math.min(p.at, s.t + 400 + rand() * 1800); }
       if (p.want && s.t - s.g.openAt > 2500 && v.chart[v.chart.length - 1] >= p.want) p.at = Math.min(p.at, s.t);
       if (!p.done && s.t >= p.at) {

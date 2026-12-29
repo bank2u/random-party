@@ -3,9 +3,10 @@
 (function (root) {
   'use strict';
   const DOORS = 4;
-  const TIME = { pick: 20000, ready: 10000, offer: 10000, cut: 650, more: 10000, popMin: 10000, popMax: 35000, run: 12000, bell: 5000, trade: 40000, guess: 30000, roll: 9000 };
-  const BEAT = { run: 100, trade: 250 };   // one point on the chart every so many ms
-  const GAMES = ['minority', 'bulls', 'balloon', 'sell', 'doors', 'lift', 'guess'];
+  const TIME = { pick: 20000, ready: 10000, offer: 10000, cut: 650, more: 10000, popMin: 10000, popMax: 35000, run: 12000, bell: 5000, trade: 40000, guess: 30000, roll: 9000, huddle: 9000, rush: 45000, grace: 500, twice: 10000 };
+  const BEAT = { run: 100, trade: 250, rush: 250 };   // one point on the chart every so many ms
+  const GAMES = ['minority', 'bulls', 'balloon', 'sell', 'doors', 'lift', 'guess', 'rush'];
+  const TEAMS = 4, FAST = 5, SLIP = 40;   // taps that count in a second, and what one slip costs the team, in taps
 
   const shuffle = (list, rng) => {
     const a = list.slice();
@@ -125,6 +126,53 @@
     note(s, 'closed', held.length);
   }
 
+  /* ---- push the chart: tap on green, stop on red. Teams, scored per person ---- */
+  function openHuddle(s, rng) {
+    const g = s.g, on = (id) => guest(s, id).phone === 'on', n = Math.max(2, Math.min(TEAMS, Math.floor(g.alive.length / 3)));
+    g.team = {}; g.crew = Array(n).fill(0);
+    [...shuffle(g.alive.filter(on), rng), ...shuffle(g.alive.filter((id) => !on(id)), rng)].forEach((id, i) => { g.team[id] = i % n; if (on(id)) g.crew[i % n]++; });
+    g.endsAt = s.t + TIME.huddle; s.phase = 'huddle';
+  }
+  function openRush(s, rng) {
+    const g = s.g, n = g.crew.length;
+    let t = spread(rng, 4000, 6000), trick = false;
+    g.lights = [{ at: 0, c: 'go' }];
+    while (t < TIME.rush - 2500) {                                // after amber comes red, or now and then green again
+      g.lights.push({ at: t, c: 'wait' }); t += spread(rng, 700, 1300);
+      trick = !trick && g.lights.length > 3 && rng() < 0.35;
+      if (!trick) { g.lights.push({ at: t, c: 'stop' }); t += spread(rng, 2200, 3600); }
+      g.lights.push({ at: t, c: 'go' }); t += spread(rng, 2600, 5200);
+    }
+    Object.assign(g, { endsAt: null, rushAt: s.t, sum: Array(n).fill(0), trail: Array.from({ length: n }, () => [0]), taps: {}, slips: {}, last: null, beat: {} });
+    s.phase = 'rush';
+  }
+  const lamp = (s) => { const t = s.t - s.g.rushAt; let i = 0; while (i + 1 < s.g.lights.length && s.g.lights[i + 1].at <= t) i++; return { i, c: s.g.lights[i].c, since: t - s.g.lights[i].at }; };
+  const twice = (s) => s.t - s.g.rushAt >= TIME.rush - TIME.twice;
+  const each = (s, k) => s.g.sum[k] / Math.max(0.5, s.g.crew[k]);  // per person, so a smaller team is no worse off
+  function tap(s, id) {
+    const g = s.g, k = g.team[id], now = lamp(s), sec = Math.floor((s.t - g.rushAt) / 1000), b = g.beat[id] || (g.beat[id] = { sec: -1, n: 0, slip: -1 }), by = twice(s) ? 2 : 1;
+    if (now.c === 'stop') {
+      if (now.since < TIME.grace || b.slip === now.i) return;      // a slow signal is forgiven, and one red costs one slip
+      b.slip = now.i; g.slips[id] = (g.slips[id] || 0) + 1; g.sum[k] = Math.max(0, g.sum[k] - SLIP * by);
+      return;
+    }
+    if (b.sec !== sec) { b.sec = sec; b.n = 0; }
+    if (++b.n > FAST) return;
+    g.taps[id] = (g.taps[id] || 0) + 1; g.sum[k] += by;
+  }
+  function endRush(s, rng) {
+    const g = s.g, on = g.alive.filter((id) => guest(s, id).phone === 'on'), pushed = (id) => g.taps[id] || 0;
+    // whoever has no phone takes the slips of someone in the same team who played, so having none is neither better nor worse
+    for (const id of g.alive) if (!on.includes(id)) { const mates = on.filter((x) => g.team[x] === g.team[id] && pushed(x)), m = mates.length && mates[Math.floor(rng() * mates.length)]; g.auto[id] = true; g.slips[id] = m ? g.slips[m] || 0 : 0; g.taps[id] = m ? pushed(m) : 0; }
+    const rows = g.crew.map((_, k) => { const all = g.alive.filter((id) => g.team[id] === k), fair = all.reduce((a, id) => a + pushed(id), 0) / all.length / 2; return { k, n: each(s, k), all: shuffle(all, rng).sort((a, b) => (pushed(a) < fair) - (pushed(b) < fair) || (g.slips[a] || 0) - (g.slips[b] || 0)) }; });
+    const rank = shuffle(rows, rng).sort((a, b) => b.n - a.n);
+    g.line = rank.flatMap((r) => r.all); g.alive = rank[0].all; g.last = g.alive.length; g.first = rank[0].k;
+    s.phase = 'rushed';
+    note(s, 'rushed', Object.values(g.slips).reduce((a, n) => a + n, 0));
+  }
+  /* a phone that drops out, or comes back, counts only for the time it was there */
+  function crewTime(s, id, way) { const g = s.g; if (s.phase === 'huddle') g.crew[g.team[id]] += way; if (s.phase === 'rush') g.crew[g.team[id]] += way * (1 - (s.t - g.rushAt) / TIME.rush); }
+
   /* ---- the nearest guess wins ---- */
   const nearest = (s, n) => Object.entries(s.g.guess).map(([id, x]) => ({ id: +id, n: x.n, at: x.at })).sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n) || a.at - b.at || a.id - b.id);
   function lockGuess(s, rng) {
@@ -194,10 +242,11 @@
     const g = s.g;
     switch (s.phase) {
       case 'lobby': return 'round';
-      case 'intro': return { balloon: 'ready', sell: 'bell', guess: 'ask' }[s.rounds[s.r].game] || 'pick';
+      case 'intro': return { balloon: 'ready', sell: 'bell', guess: 'ask', rush: 'huddle' }[s.rounds[s.r].game] || 'pick';
       case 'pick': case 'guess': return 'lock';
       case 'locked': return { minority: 'reveal', bulls: 'run', guess: 'roll' }[s.rounds[s.r].game] || 'close';
       case 'closed': case 'answer': return 'winners';
+      case 'rushed': return cutTotal(s) ? 'cut' : 'winners';
       case 'reveal': return !g.line ? 'pick' : cutTotal(s) ? 'cut' : 'winners';
       case 'closing': return g.closed < DOORS - 1 ? 'close' : cutTotal(s) ? 'cut' : 'winners';
       case 'cut': return g.cut < cutTotal(s) ? null : 'winners';
@@ -213,10 +262,11 @@
     const g = s.g, todo = step(s);
     if (!todo || s.paused) return false;
     if (todo === 'round') openRound(s);
-    else if (['pick', 'ready', 'bell', 'ask'].includes(todo) && g.pool.length <= s.rounds[s.r].prizes.length) openWinners(s, rng);   // a prize for everyone left
+    else if (['pick', 'ready', 'bell', 'ask', 'huddle'].includes(todo) && g.pool.length <= s.rounds[s.r].prizes.length) openWinners(s, rng);   // a prize for everyone left
     else if (todo === 'pick') openPick(s, rng, questions);
     else if (todo === 'lock') lock(s, rng);
     else if (todo === 'bell') { s.phase = 'bell'; g.endsAt = s.t + TIME.bell; }
+    else if (todo === 'huddle') openHuddle(s, rng);
     else if (todo === 'ask') { Object.assign(g, { guess: {}, endsAt: s.t + TIME.guess }); s.phase = 'guess'; }
     else if (todo === 'run') { s.phase = 'run'; g.runAt = s.t; }
     else if (todo === 'roll') { s.phase = 'roll'; g.rollAt = s.t; }
@@ -244,11 +294,12 @@
       case 'game': if (a.round <= s.r || !GAMES.includes(a.game)) return false; s.rounds[a.round].game = a.game; return true;
       case 'add': { const name = String(a.name || '').trim().slice(0, 40); if (!name) return false; s.guests.push({ id: Math.max(0, ...s.guests.map((x) => x.id)) + 1, name, here: true, phone: 'none', won: null, got: false }); note(s, 'added', name); return true; }
       case 'here': if (!p || p.won) return false; p.here = !!a.on; note(s, a.on ? 'arrived' : 'left', p.name); return true;
-      case 'phone': if (!p) return false; p.phone = a.on; if (a.on !== 'on' && s.phase === 'blow' && g.hold[p.id] && !g.auto[p.id]) letGo(s, p.id, s.t); return true;
+      case 'phone': if (!p) return false; if (g && g.team && p.id in g.team && (p.phone === 'on') !== (a.on === 'on')) crewTime(s, p.id, a.on === 'on' ? 1 : -1); p.phone = a.on; if (a.on !== 'on' && s.phase === 'blow' && g.hold[p.id] && !g.auto[p.id]) letGo(s, p.id, s.t); return true;
       case 'got': if (!p || !p.won) return false; p.got = !!a.on; return true;
       case 'pick':
         if (!live || s.phase !== 'pick' || !g.alive.includes(a.id) || !(Number.isInteger(a.choice) && a.choice >= 0 && a.choice < choices(s))) return false;
         g.picks[a.id] = a.choice; return true;
+      case 'tap': if (!live || s.phase !== 'rush' || !(a.id in g.team) || p.phone !== 'on') return false; tap(s, a.id); return true;
       case 'sell':
         if (!live || s.phase !== 'trade' || !g.alive.includes(a.id) || g.sold[a.id]) return false;
         sell(s, a.id);
@@ -291,7 +342,12 @@
     const g = s.g;
     if ((s.phase === 'pick' || s.phase === 'guess') && s.t >= g.endsAt) lock(s, rng);
     else if (s.phase === 'run' && s.t - g.runAt >= TIME.run) reveal(s);
-    else if (s.phase === 'bell' && s.t >= g.endsAt) openTrade(s, rng);
+    else if (s.phase === 'huddle' && s.t >= g.endsAt) openRush(s, rng);
+    else if (s.phase === 'rush') {
+      const i = Math.min(TIME.rush, s.t - g.rushAt) / BEAT.rush;
+      while (g.trail[0].length <= i) g.trail.forEach((x, k) => x.push(Math.round(each(s, k) * 10) / 10));
+      if (s.t - g.rushAt >= TIME.rush) endRush(s, rng);
+    } else if (s.phase === 'bell' && s.t >= g.endsAt) openTrade(s, rng);
     else if (s.phase === 'trade') {
       for (const id of g.alive) if (!g.sold[id] && g.autoAt[id] <= s.t) sell(s, id);
       if (s.t - g.openAt >= TIME.trade || g.alive.every((id) => g.sold[id])) endTrade(s);
@@ -320,6 +376,16 @@
       v.stock = s.seen;
       if (s.phase === 'run') Object.assign(v, { picks: { ...g.picks }, chart: g.path.slice(0, Math.floor((s.t - g.runAt) / BEAT.run) + 1), beats: TIME.run / BEAT.run });
       if (s.phase === 'reveal') Object.assign(v, { chart: g.path, beats: TIME.run / BEAT.run });
+    }
+    if (round.game === 'rush' && ['huddle', 'rush', 'rushed'].includes(s.phase)) {
+      v.team = { ...g.team }; v.teams = g.crew.length;
+      if (s.phase !== 'huddle') {
+        const now = lamp(s), slip = Array(v.teams).fill(0);
+        for (const [id, n] of Object.entries(g.slips)) slip[g.team[id]] += n;
+        Object.assign(v, { trail: g.trail, beats: TIME.rush / BEAT.rush, slip, score: g.crew.map((_, k) => Math.round(each(s, k))) });
+        if (s.phase === 'rush') Object.assign(v, { light: now.c, twice: twice(s), left: Math.max(0, g.rushAt + TIME.rush - s.t), slipped: g.alive.filter((id) => now.c === 'stop' && g.beat[id] && g.beat[id].slip === now.i) });
+        else v.first = g.first;
+      }
     }
     if (round.game === 'sell' && ['bell', 'trade', 'closed'].includes(s.phase)) {
       const on = s.phase !== 'bell', list = on ? dearest(s) : [];

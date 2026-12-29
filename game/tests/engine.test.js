@@ -7,13 +7,14 @@ const setup = (people, games, sizes) => E.create({
   guests: Array.from({ length: people }, (_, i) => ({ name: 'P' + i, phone: i % 11 === 0 ? 'none' : 'on' })),
   rounds: games.map((game, r) => ({ game, slow: r >= 3, prizes: Array.from({ length: sizes[r] }, (_, i) => `r${r}p${i}`) })),
 });
-const PLAN = ['minority', 'minority', 'balloon', 'balloon', 'doors'], SIZE = [7, 7, 7, 5, 4], NEWER = ['bulls', 'lift', 'sell', 'bulls', 'guess'];
+const PLAN = ['minority', 'minority', 'balloon', 'balloon', 'doors'], SIZE = [7, 7, 7, 5, 4], NEWER = ['bulls', 'lift', 'sell', 'rush', 'guess'];
 
 function play(s, rng, each) {
   for (let i = 0; i < 20000 && s.phase !== 'end'; i++) {
     const g = s.g;
     if (s.phase === 'pick') for (const id of g.alive) if (rng() < 0.05) E.act(s, { type: 'pick', id, choice: Math.floor(rng() * E.choices(s)) }, rng, 10);
     if (s.phase === 'ready') for (const id of g.alive) if (rng() < 0.1) E.act(s, { type: 'hold', id }, rng, 10);
+    if (s.phase === 'rush') for (const id of g.alive) if (rng() < 0.6) E.act(s, { type: 'tap', id }, rng, 10);
     if (s.phase === 'trade') for (const id of g.alive) if (rng() < 0.01) E.act(s, { type: 'sell', id }, rng, 10);
     if (s.phase === 'guess') for (const id of g.alive) if (rng() < 0.02) E.act(s, { type: 'guess', id, n: Math.floor(rng() * 900) }, rng, 10);
     if (s.phase === 'blow') for (const id of g.alive) if (rng() < 0.01) E.act(s, { type: 'release', id }, rng, 10);
@@ -183,7 +184,7 @@ test('the newer games show only what has already happened', () => {
     const s = setup(70, NEWER, SIZE);
     play(s, seeded(seed), () => {
       const v = E.view(s), text = JSON.stringify(v), g = s.g;
-      for (const k of ['"line"', '"path"', '"order"', '"autoAt"', '"goal"', '"res"', '"quiz"', '"answer"']) if (s.phase !== 'answer') assert.ok(!text.includes(k), k);
+      for (const k of ['"line"', '"path"', '"order"', '"autoAt"', '"goal"', '"res"', '"quiz"', '"answer"', '"lights"']) if (s.phase !== 'answer') assert.ok(!text.includes(k), k);
       if (v.phase === 'run') { assert.equal(v.stay, undefined); assert.ok(v.chart.length <= (s.t - g.runAt) / 100 + 1); }
       if (v.phase === 'trade') assert.ok(v.chart.length <= (s.t - g.openAt) / 250 + 1);
       if (v.game === 'bulls' && ['pick', 'locked'].includes(v.phase)) { assert.equal(v.picks, undefined); assert.equal(v.chart, undefined); }
@@ -234,4 +235,36 @@ test('the closest guess wins, the earlier one on a tie, and the question locks o
   E.act(s, { type: 'next' }, rng, 10); E.act(s, { type: 'next' }, rng, 10); E.tick(s, 9000, rng);
   assert.equal(E.view(s).count, 300); E.act(s, { type: 'next' }, rng, 10);
   assert.deepEqual(s.g.winners.map((w) => w.id).sort(), [5, 7]);
+});
+
+const rush = (n, rng, off) => { const s = setup(n, ['rush'], [5]); if (off) for (const id of off) E.act(s, { type: 'phone', id, on: 'off' }, rng, 10); start(s, rng); assert.equal(s.phase, 'huddle'); E.tick(s, 9000, rng); assert.equal(s.phase, 'rush'); return s; };
+const until = (s, rng, c) => { while (E.view(s).light !== c) E.tick(s, 50, rng); };
+
+test('push the chart: green counts to five a second, one red costs one slip, a slow signal is forgiven', () => {
+  const rng = seeded(12), s = rush(40, rng), id = 2, k = s.g.team[id], hit = () => E.act(s, { type: 'tap', id }, rng, 10);
+  for (let i = 0; i < 20; i++) hit();
+  assert.equal(s.g.sum[k], 5); E.tick(s, 1000, rng); for (let i = 0; i < 20; i++) hit(); assert.equal(s.g.sum[k], 10);
+  s.g.sum[k] = 500; until(s, rng, 'stop'); hit(); assert.equal(s.g.sum[k], 500); assert.equal(s.g.slips[id], undefined);
+  E.tick(s, 600, rng); hit(); hit(); hit(); assert.equal(s.g.sum[k], 460); assert.equal(s.g.slips[id], 1); assert.deepEqual(E.view(s).slipped, [id]);
+  assert.equal(E.act(s, { type: 'tap', id: 1 }, rng, 10), false, 'no phone, no taps');
+});
+
+test('push the chart: always ends on time, the best team wins, and careful hands come first', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const rng = seeded(seed), s = rush(70, rng), from = s.t; let left;
+    while (s.phase === 'rush') { const red = E.view(s).light === 'stop'; for (const id of s.g.alive) if (rng() < (red ? 0.01 : 0.4)) E.act(s, { type: 'tap', id }, rng, 10); E.tick(s, 100, rng); assert.ok(s.t - from <= 45000); }
+    const g = s.g, v = E.view(s); assert.equal(s.phase, 'rushed'); assert.equal(v.score[v.first], Math.max(...v.score));
+    const team = g.alive.slice(); assert.ok(team.every((id) => g.team[id] === v.first)); assert.ok(g.crew.every((n) => Math.abs(n - g.crew[0]) <= 1));
+    while (s.phase !== 'winners') { E.tick(s, 700, rng); E.act(s, { type: 'next' }, rng, 10); }
+    const won = g.winners.map((w) => g.slips[w.id] || 0), lost = team.filter((id) => !g.winners.some((w) => w.id === id)).map((id) => g.slips[id] || 0);
+    assert.ok(Math.max(...won) <= Math.min(...lost));
+  }
+});
+
+test('push the chart: whoever never taps is not rewarded, and a lost phone does not sink the team', () => {
+  const rng = seeded(21), s = rush(40, rng), g = s.g, on = g.alive.filter((id) => E.guest(s, id).phone === 'on'), idle = on.filter((id) => g.team[id] === 0).slice(0, 2), gone = on.filter((id) => g.team[id] === 0).slice(2, 5);
+  for (const id of gone) E.act(s, { type: 'phone', id, on: 'off' }, rng, 10);
+  while (s.phase === 'rush') { if (E.view(s).light === 'go') for (const id of g.alive) if (!idle.includes(id) && rng() < 0.45) E.act(s, { type: 'tap', id }, rng, 10); E.tick(s, 100, rng); }
+  assert.ok(Math.abs(g.crew[0] - (g.crew[1] - 3)) <= 1.01);
+  const team = g.line.filter((id) => g.team[id] === 0); assert.deepEqual(team.slice(-2).sort((a, b) => a - b), idle.slice().sort((a, b) => a - b));
 });
