@@ -3,8 +3,9 @@
 (function (root) {
   'use strict';
   const DOORS = 4;
-  const TIME = { pick: 20000, ready: 10000, offer: 10000, cut: 650, more: 10000, popMin: 10000, popMax: 35000 };
-  const GAMES = ['minority', 'balloon', 'doors'];
+  const TIME = { pick: 20000, ready: 10000, offer: 10000, cut: 650, more: 10000, popMin: 10000, popMax: 35000, run: 12000, bell: 5000, trade: 40000, guess: 30000, roll: 9000 };
+  const BEAT = { run: 100, trade: 250 };   // one point on the chart every so many ms
+  const GAMES = ['minority', 'bulls', 'balloon', 'sell', 'doors', 'lift', 'guess'];
 
   const shuffle = (list, rng) => {
     const a = list.slice();
@@ -14,9 +15,11 @@
   const guest = (s, id) => s.guests.find((p) => p.id === id);
   const note = (s, key, ...args) => { s.log.push({ t: s.t, r: s.r, key, args }); };
 
-  function create({ guests, rounds, risk }) {
+  const plain = (n) => { const x = Math.round(Number(n)); return Number.isFinite(x) && x >= 0 && x <= 999999999 ? x : null; };
+
+  function create({ guests, rounds, risk, quiz }) {
     return {
-      v: 1, t: 0, paused: false, phase: 'lobby', r: -1, risk: risk !== false, asked: [], log: [], g: null,
+      v: 1, t: 0, paused: false, phase: 'lobby', r: -1, risk: risk !== false, asked: [], seen: 0, log: [], g: null, quiz: quiz || { ask: '', unit: '', answer: 0 },
       rounds: rounds.map((r) => ({ game: r.game, prizes: r.prizes.slice(), slow: !!r.slow })),
       guests: guests.map((p, i) => ({ id: i + 1, name: p.name, here: p.here !== false, phone: p.phone || 'on', won: null, got: false })),
     };
@@ -44,26 +47,46 @@
       g.q = opener ? 0 : left[Math.floor(rng() * left.length)];
       s.asked.push(g.q);
     }
+    if (s.rounds[s.r].game === 'bulls') { s.seen = (s.seen || 0) + 1; g.path = null; }
     s.phase = 'pick';
   }
-  const choices = (s) => (s.rounds[s.r].game === 'doors' ? DOORS : 2);
+  const four = (s) => ['doors', 'lift'].includes(s.rounds[s.r].game);
+  const choices = (s) => (four(s) ? DOORS : 2);
+
+  /* a made-up price: random turning points joined by curves, with a little shake */
+  function walk(turns, points, shake, rng) {
+    const out = [], legs = turns.length - 1;
+    for (let i = 0; i <= points; i++) {
+      const x = (i / points) * legs, k = Math.min(legs - 1, Math.floor(x)), f = (1 - Math.cos((x - k) * Math.PI)) / 2;
+      out.push(turns[k] + (turns[k + 1] - turns[k]) * f + (i && i < points ? (rng() - 0.5) * shake : 0));
+    }
+    return out.map((n) => Math.round(n * 100) / 100);
+  }
+  const spread = (rng, a, b) => a + rng() * (b - a);
 
   /* The whole result is settled and saved here, before anything is shown. */
   function lock(s, rng) {
-    const g = s.g, n = need(s), k = choices(s);
+    if (s.phase === 'guess') return lockGuess(s, rng);
+    const g = s.g, n = need(s), k = choices(s), game = s.rounds[s.r].game;
     for (const id of g.alive) if (g.picks[id] == null) { g.picks[id] = Math.floor(rng() * k); g.auto[id] = true; }
     const sides = Array.from({ length: k }, (_, i) => g.alive.filter((id) => g.picks[id] === i));
     if (k === 2) {
       const [a, b] = sides.map((x) => x.length);
+      let up = 0;
+      if (game === 'bulls') {                                     // a fair coin; the chart only turns to it on its last leg
+        up = Math.floor(rng() * 2);
+        g.path = walk([0, ...Array.from({ length: 6 }, () => spread(rng, -3, 3)), (up ? -1 : 1) * spread(rng, 0.4, 2.4)], TIME.run / BEAT.run, 0.35, rng);
+      }
       if (!a || !b) g.res = { stay: null };                       // everyone agreed: nobody is out, ask again
       else {
-        const stay = a === b ? Math.floor(rng() * 2) : a < b ? 0 : 1;
-        g.res = { stay, tie: a === b };
+        const tie = game !== 'bulls' && a === b, stay = game === 'bulls' ? up : tie ? Math.floor(rng() * 2) : a < b ? 0 : 1;
+        g.res = { stay, tie };
         if (sides[stay].length <= 2 * n) { g.line = [...shuffle(sides[stay], rng), ...shuffle(sides[1 - stay], rng), ...g.gone.flatMap((x) => shuffle(x, rng))]; g.last = sides[stay].length; }   // few enough: lights out decides the rest
       }
     } else {
-      // every door with someone behind it is equally likely to be the last one; empty doors shut first
+      // the lift: the fullest one fails first and the emptiest goes up. Doors: every door with someone behind it is equally likely to be the last one; empty doors shut first
       const full = shuffle(sides.map((_, i) => i).filter((i) => sides[i].length), rng);
+      if (game === 'lift') full.sort((a, b) => sides[b].length - sides[a].length);
       g.order = [...shuffle(sides.map((_, i) => i).filter((i) => !sides[i].length), rng), ...full];
       g.line = g.order.slice().reverse().flatMap((i) => shuffle(sides[i], rng));
       g.last = sides[g.order[k - 1]].length;
@@ -83,6 +106,36 @@
     g.gone.unshift(out);
     g.alive = g.alive.filter((id) => g.picks[id] === g.res.stay);
   }
+
+  /* ---- one share, one sale: the highest price wins ---- */
+  function openTrade(s, rng) {
+    const g = s.g; g.endsAt = null; g.openAt = s.t; g.sold = {}; g.autoAt = {};
+    g.path = walk([10, ...Array.from({ length: 8 }, () => spread(rng, 5, 30))], TIME.trade / BEAT.trade, 1.2, rng);
+    for (const id of g.alive) if (guest(s, id).phone !== 'on') { g.auto[id] = true; g.autoAt[id] = s.t + Math.floor(spread(rng, 3000, TIME.trade)); }
+    s.phase = 'trade';
+  }
+  const beat = (s) => Math.min(s.g.path.length - 1, Math.floor((s.t - s.g.openAt) / BEAT.trade));
+  const sell = (s, id) => { s.g.sold[id] = { p: s.g.path[beat(s)], at: s.t }; };
+  const dearest = (s) => Object.entries(s.g.sold).map(([id, x]) => ({ id: +id, n: x.p, at: x.at })).sort((a, b) => b.n - a.n || a.at - b.at || a.id - b.id);
+  function endTrade(s) {
+    const g = s.g, held = g.alive.filter((id) => !g.sold[id]);
+    for (const id of held) g.sold[id] = { p: g.path[beat(s)], at: s.t };   // the bell sells whatever is left
+    g.line = dearest(s).map((x) => x.id);
+    s.phase = 'closed';
+    note(s, 'closed', held.length);
+  }
+
+  /* ---- the nearest guess wins ---- */
+  const nearest = (s, n) => Object.entries(s.g.guess).map(([id, x]) => ({ id: +id, n: x.n, at: x.at })).sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n) || a.at - b.at || a.id - b.id);
+  function lockGuess(s, rng) {
+    const g = s.g, sent = Object.values(g.guess).map((x) => x.n);
+    // nothing sent: the board guesses near someone else's guess, never near the answer
+    for (const id of g.alive) if (!g.guess[id]) { g.guess[id] = { n: Math.round((sent.length ? sent[Math.floor(rng() * sent.length)] : spread(rng, 1, 1000)) * spread(rng, 0.8, 1.2)), at: s.t }; g.auto[id] = true; }
+    g.goal = s.quiz.answer; g.line = nearest(s, g.goal).map((x) => x.id);
+    g.endsAt = null; s.phase = 'locked';
+    note(s, 'locked', Object.keys(g.auto).length);
+  }
+  const rolled = (s) => Math.round(s.g.goal * (1 - (1 - Math.min(1, (s.t - s.g.rollAt) / TIME.roll)) ** 3));
 
   /* ---- the balloon ---- */
   function openBalloon(s) { Object.assign(s.g, { hold: {}, rel: [], skip: [], autoAt: {}, endsAt: s.t + TIME.ready }); s.phase = 'ready'; }
@@ -141,9 +194,10 @@
     const g = s.g;
     switch (s.phase) {
       case 'lobby': return 'round';
-      case 'intro': return s.rounds[s.r].game === 'balloon' ? 'ready' : 'pick';
-      case 'pick': return 'lock';
-      case 'locked': return s.rounds[s.r].game === 'doors' ? 'close' : 'reveal';
+      case 'intro': return { balloon: 'ready', sell: 'bell', guess: 'ask' }[s.rounds[s.r].game] || 'pick';
+      case 'pick': case 'guess': return 'lock';
+      case 'locked': return { minority: 'reveal', bulls: 'run', guess: 'roll' }[s.rounds[s.r].game] || 'close';
+      case 'closed': case 'answer': return 'winners';
       case 'reveal': return !g.line ? 'pick' : cutTotal(s) ? 'cut' : 'winners';
       case 'closing': return g.closed < DOORS - 1 ? 'close' : cutTotal(s) ? 'cut' : 'winners';
       case 'cut': return g.cut < cutTotal(s) ? null : 'winners';
@@ -159,9 +213,13 @@
     const g = s.g, todo = step(s);
     if (!todo || s.paused) return false;
     if (todo === 'round') openRound(s);
-    else if ((todo === 'pick' || todo === 'ready') && g.pool.length <= s.rounds[s.r].prizes.length) openWinners(s, rng);   // a prize for everyone left
+    else if (['pick', 'ready', 'bell', 'ask'].includes(todo) && g.pool.length <= s.rounds[s.r].prizes.length) openWinners(s, rng);   // a prize for everyone left
     else if (todo === 'pick') openPick(s, rng, questions);
     else if (todo === 'lock') lock(s, rng);
+    else if (todo === 'bell') { s.phase = 'bell'; g.endsAt = s.t + TIME.bell; }
+    else if (todo === 'ask') { Object.assign(g, { guess: {}, endsAt: s.t + TIME.guess }); s.phase = 'guess'; }
+    else if (todo === 'run') { s.phase = 'run'; g.runAt = s.t; }
+    else if (todo === 'roll') { s.phase = 'roll'; g.rollAt = s.t; }
     else if (todo === 'reveal') reveal(s);
     else if (todo === 'close') { g.closed++; s.phase = 'closing'; }
     else if (todo === 'cut') { s.phase = 'cut'; g.cutAt = s.t; }
@@ -191,6 +249,17 @@
       case 'pick':
         if (!live || s.phase !== 'pick' || !g.alive.includes(a.id) || !(Number.isInteger(a.choice) && a.choice >= 0 && a.choice < choices(s))) return false;
         g.picks[a.id] = a.choice; return true;
+      case 'sell':
+        if (!live || s.phase !== 'trade' || !g.alive.includes(a.id) || g.sold[a.id]) return false;
+        sell(s, a.id);
+        if (g.alive.every((id) => g.sold[id])) endTrade(s);
+        return true;
+      case 'guess': { const n = plain(a.n); if (!live || s.phase !== 'guess' || !g.alive.includes(a.id) || n == null || a.n === '') return false; g.guess[a.id] = { n, at: s.t }; return true; }
+      case 'quiz': {                                              // the question may change until it is on the screen
+        const n = plain(a.answer), asked = g && s.rounds[s.r].game === 'guess' && !['intro', 'end'].includes(s.phase);
+        if (asked || n == null || a.answer === '') return false;
+        s.quiz = { ask: String(a.ask || '').trim().slice(0, 120), unit: String(a.unit || '').trim().slice(0, 24), answer: n }; return true;
+      }
       case 'hold': if (!live || s.phase !== 'ready' || !g.alive.includes(a.id)) return false; g.hold[a.id] = true; return true;
       case 'release':
         if (!live || !g.hold || !g.hold[a.id]) return false;
@@ -220,7 +289,13 @@
     if (s.paused) return;
     s.t += ms;
     const g = s.g;
-    if (s.phase === 'pick' && s.t >= g.endsAt) lock(s, rng);
+    if ((s.phase === 'pick' || s.phase === 'guess') && s.t >= g.endsAt) lock(s, rng);
+    else if (s.phase === 'run' && s.t - g.runAt >= TIME.run) reveal(s);
+    else if (s.phase === 'bell' && s.t >= g.endsAt) openTrade(s, rng);
+    else if (s.phase === 'trade') {
+      for (const id of g.alive) if (!g.sold[id] && g.autoAt[id] <= s.t) sell(s, id);
+      if (s.t - g.openAt >= TIME.trade || g.alive.every((id) => g.sold[id])) endTrade(s);
+    } else if (s.phase === 'roll' && s.t - g.rollAt >= TIME.roll) s.phase = 'answer';
     else if (s.phase === 'ready' && s.t >= g.endsAt) blow(s, rng);
     else if (s.phase === 'offer' && s.t >= g.endsAt) settle(s);
     else if (s.phase === 'cut') g.cut = Math.min(cutTotal(s), Math.floor((s.t - g.cutAt) / TIME.cut));
@@ -241,7 +316,29 @@
     if (s.phase === 'end') return v;
     Object.assign(v, { game: round.game, prizes: round.prizes, n: need(s), last: lastRound(s), slow: round.slow, pool: g.pool, alive: g.alive, left: g.endsAt ? Math.max(0, g.endsAt - s.t) : null, q: round.game === 'minority' ? g.q : null });
     const shut = ['closing', 'cut'].includes(s.phase);
-    if (round.game === 'minority') {
+    if (round.game === 'bulls') {
+      v.stock = s.seen;
+      if (s.phase === 'run') Object.assign(v, { picks: { ...g.picks }, chart: g.path.slice(0, Math.floor((s.t - g.runAt) / BEAT.run) + 1), beats: TIME.run / BEAT.run });
+      if (s.phase === 'reveal') Object.assign(v, { chart: g.path, beats: TIME.run / BEAT.run });
+    }
+    if (round.game === 'sell' && ['bell', 'trade', 'closed'].includes(s.phase)) {
+      const on = s.phase !== 'bell', list = on ? dearest(s) : [];
+      Object.assign(v, { beats: TIME.trade / BEAT.trade, chart: !on ? [10] : s.phase === 'trade' ? g.path.slice(0, beat(s) + 1) : g.path, opened: g.openAt, sales: list, board: list.slice(0, need(s)) });
+      if (s.phase === 'trade') v.left = Math.max(0, g.openAt + TIME.trade - s.t);
+    }
+    if (round.game === 'guess' && ['guess', 'locked', 'roll', 'answer'].includes(s.phase)) {
+      Object.assign(v, { ask: s.quiz.ask, unit: s.quiz.unit, done: Object.keys(g.guess).map(Number) });
+      if (s.phase === 'roll') Object.assign(v, { count: rolled(s), board: nearest(s, rolled(s)).slice(0, need(s)) });
+      if (s.phase === 'answer') Object.assign(v, { count: g.goal, board: nearest(s, g.goal).slice(0, need(s)) });
+    }
+    if (round.game === 'lift' && ['pick', 'locked', 'closing', 'cut'].includes(s.phase)) {   // nobody sees a crowd before its lift opens
+      v.shut = shut ? g.order.slice(0, g.closed) : [];
+      const open = v.shut.length === DOORS - 1 ? g.order : v.shut;
+      v.picks = Object.fromEntries(Object.entries(g.picks).filter(([, d]) => open.includes(d)));
+      v.done = g.alive.filter((id) => g.picks[id] != null);
+      if (shut) v.alive = g.alive.filter((id) => !v.shut.includes(g.picks[id]));
+    }
+    if (round.game === 'minority' || round.game === 'bulls') {
       v.done = g.alive.filter((id) => g.picks[id] != null);
       if (s.phase === 'reveal') Object.assign(v, { picks: { ...g.picks }, stay: g.res.stay, tie: !!g.res.tie });
     }

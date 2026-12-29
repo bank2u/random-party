@@ -47,7 +47,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .who.nervous .body{animation:shiver .16s linear var(--off) infinite alternate}
 .who.out .body{animation:none}
 .who.gone{opacity:.42}.who.dark{opacity:.16}.who.hide{opacity:0}
-.who.bare b{display:none}.who.inky b{color:var(--ink)}
+.who.quick{transition:transform .3s ease-out,opacity .3s}.who.bare b{display:none}.who.inky b{color:var(--ink)}
 @keyframes breathe{from{transform:scale(1.02,.97) rotate(-1.2deg)}to{transform:scale(.98,1.03) rotate(1.2deg)}}
 @keyframes unfold{from{transform:scale(1.25,.45)}}
 @keyframes hop{0%,30%{transform:scale(1.07,.92)}70%{transform:translateY(-9px) scale(.95,1.06)}100%{transform:translateY(-11px)}}
@@ -121,6 +121,22 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .ending{position:absolute;inset:82px 60px auto}.ending h1{font-size:100px;text-align:center}
 .entry{position:absolute;display:grid;line-height:1.2;white-space:nowrap}.entry span{color:var(--gold)}
 
+/* ---- the chart, the board beside it, and the closest guess ---- */
+.side.bulls{align-content:center;gap:10px}.side.bulls svg{height:300px;width:336px;margin:auto}.s0.bulls{background:var(--mint)}.s1.bulls{background:var(--coral)}.shown .lose.bulls{background:#5a4488}
+.plot{position:absolute;left:60px;top:216px}.plot.low{left:50px;top:226px}
+.chart{display:block;overflow:visible}.chart text{font:700 30px "Chakra Petch",sans-serif;fill:#d9cdf3}
+.ln{fill:none;stroke:var(--mint);stroke-width:9;stroke-linejoin:round;stroke-linecap:round}.tip{fill:#fff;stroke:var(--mint);stroke-width:7}[data-way=down] .ln,[data-way=down] .tip{stroke:var(--coral)}
+.plot.low .ln,.plot.low .tip{stroke:var(--gold)}.dots circle{fill:var(--coral);stroke:#fff;stroke-width:3}
+.camp{position:absolute;top:712px;width:870px;text-align:center;font-size:38px;font-weight:700;color:var(--mint)}.c0{left:60px}.c1{left:990px;color:#ff9d86}
+.board{position:absolute;left:1380px;top:200px;width:490px}.board h3{font-size:38px;color:var(--gold);height:68px;line-height:60px}
+.board li{height:76px;display:grid;grid-template-columns:200px 1fr;align-items:center;gap:10px;padding:0 14px 0 104px;border-radius:18px;white-space:nowrap}.board li:nth-child(odd){background:#4a2f86}.board strong{text-align:right;font-variant-numeric:tabular-nums}.board .none{display:block;padding:0 14px;line-height:76px;background:none;font-size:34px;color:var(--soft)}
+.asked{position:absolute;inset:220px 120px 300px;display:grid;place-items:center;text-align:center}.asked h2{line-height:1.3}
+.rolling{position:absolute;left:60px;top:220px;width:1260px;height:540px;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;align-items:center;text-align:center}.rolling strong{line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}.rolling span{font-size:56px;font-weight:700}
+/* the lifts: shut until it is their turn, then the crowd steps in */
+.lift .room::before,.lift .room::after{transform:none}.lift .shut .room::before,.lift .last .room::before{transform:translateX(-101%)}.lift .shut .room::after,.lift .last .room::after{transform:translateX(101%)}
+.lift .door.shut{opacity:1}.lift .door.shut em{visibility:visible}.lift .shut .room{background:#8d2736}.lift .last .room{background:#2f7d5a}
+.door>span{position:absolute;left:20px;right:20px;top:166px;text-align:center;font-size:46px;font-weight:700;z-index:2}
+
 /* ---- the guest's phone ---- */
 .hand{grid-area:1/2/3/3;display:grid;place-items:center;min-height:0}
 #phone{width:100%;height:100%;max-height:690px;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:34px;border:8px solid #000;outline:2px solid #6b5a96;background:var(--night);color:#fff;text-align:center;user-select:none;-webkit-user-select:none;transition:background-color .25s;overflow:auto}
@@ -139,10 +155,14 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .k.ink{background:var(--ink);color:#fff}.k.line{background:none}
 .k.hold{min-height:180px;border-radius:90px;background:var(--coral);font-size:28px;touch-action:none}
 .k.hold.down{background:#fff;transform:scale(.96)}
+#phone .bulls.s0{background:var(--mint)}#phone .bulls.s1{background:var(--coral)}
+#phone label{display:grid;gap:6px;text-align:left;font-size:17px}#phone input{width:100%;min-height:62px;padding:4px 16px;border:4px solid var(--ink);border-radius:18px;background:#fff;color:var(--ink);font-size:32px;font-weight:700;user-select:text;-webkit-user-select:text}
+#phone form{grid-template-columns:1fr auto;align-items:end}#phone form .k{min-width:96px}
+#phone .now{font-variant-numeric:tabular-nums}
 #phone :focus-visible{outline-color:#fff;outline-offset:6px}
 
 /* ---- trying one game ---- */
-.try{display:flex;align-items:center;gap:8px}.try span{color:var(--soft)}
+.try{display:flex;align-items:center;gap:8px}.try select{min-height:44px;padding:4px 12px;border:2px solid var(--gold);border-radius:8px;background:var(--gold);color:var(--ink);font-weight:700;color-scheme:light}.try span{color:var(--soft)}
 .trying .try,.trying #over,.trying #host,.trying .flip{display:none!important}
 .trying main{grid-template-rows:minmax(0,1fr) auto}
 #coach{display:grid;grid-template-columns:1fr auto;gap:12px 24px;align-items:center;min-height:124px;padding:16px 24px;border-radius:12px;background:#fff;color:var(--ink)}
@@ -181,6 +201,8 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .people .todo span{color:#b3330f;font-weight:700}.people .win span{color:var(--ink);font-weight:700}.people .out b,.people .absent b{color:#6b5c8f;font-weight:500}
 .gifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 20px}.gifts h3{font-size:16px;padding:4px 0}
 .gifts li li{display:flex;justify-content:space-between;gap:10px;min-height:30px;align-items:center}.gifts i{font-style:normal;color:#6b5c8f}.gifts label{display:flex;gap:6px;align-items:center}
+.quiz{display:grid;grid-template-columns:1fr 150px 100px;gap:6px 10px;padding:10px 12px 12px;margin-bottom:12px;border-radius:8px;background:#efe9fb}.quiz h3,.quiz p{grid-column:1/-1;font-size:16px}.quiz p{font-size:14px;color:#5a4a80}.quiz label{display:grid;gap:2px;font-size:14px;align-content:end}
+.quiz input,#for input{min-width:0;min-height:40px;padding:4px 10px;border:1px solid #a897cf;border-radius:8px;background:#fff;font-size:16px}#for{display:flex;gap:6px}#for input{width:130px}
 .log li{padding:3px 0}.log time{display:inline-block;min-width:3.4em;color:#5a4a80;font-variant-numeric:tabular-nums}
 
 /* a narrow or short window: screen on top, then phone or host */
@@ -194,9 +216,10 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
   .hand{padding:0 16px}#phone{max-width:420px;height:max(430px,calc(100dvh - 56.25vw - 212px));padding:12px 14px}.k{min-height:62px}.k.gate{min-height:70px}.k.hold{min-height:150px}.me{min-height:60px}
   body[data-tab=phone] #host,body[data-tab=host] .hand{display:none}
   #host{display:flex;flex-direction:column;margin:0 12px}.people,.pane{overflow:visible!important;flex:none}.rounds{order:3}.desk{order:2}.stats{grid-template-columns:repeat(3,1fr)}
-  .top .try{order:9;width:100%}.try .btn{flex:1;min-height:44px}
+  .top .try{order:9;width:100%}.try select{flex:1}
   .trying #phone{height:max(345px,calc(100dvh - 56.25vw - 272px))}.trying .k.hold{min-height:120px}
   #coach{grid-template-columns:1fr;min-height:176px;align-content:space-between;margin:10px 12px;padding:10px 14px;gap:8px}#coach h2{font-size:20px}#coach p{font-size:16px;margin:0}#coach .btn{flex:1;min-height:44px;font-size:16px;padding:4px 8px}
+  .quiz{grid-template-columns:1fr 1fr}.quiz .ask{grid-column:1/-1}
   .search{flex-direction:column}.drive{position:static}
 }
 @media (max-width:480px){#full{display:none}}

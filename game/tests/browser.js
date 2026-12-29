@@ -35,15 +35,16 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
     await p.fill('#newname', '<b>Zed</b>'); await p.press('#newname', 'Enter'); assert.equal(await p.locator('.people b b').count(), 0, 'names are text');
   };
 
-  const layout = async (width, height, name, lang) => {
+  const OLD = ['minority', 'doors', 'balloon'], NEW = ['bulls', 'sell', 'lift', 'guess'];
+  const layout = async (width, height, name, lang, games) => {
     const p = await open(width, height);
     if (lang) await p.click('#lang');
     const bad = [];
-    for (const game of ['minority', 'doors', 'balloon']) {
+    for (const game of games) {
       await p.evaluate((g) => { const s = Engine.create(Sample.make()); s.rounds[0].game = g; Trial.state = s; }, game);
-      for (let i = 0; i < 14 && (await p.evaluate(() => Trial.state.r)) < 1; i++) {
+      for (let i = 0; i < 24 && (await p.evaluate(() => Trial.state.r)) < 1; i++) {
         const ph = await phase(p);
-        if (ph === 'pick') await skip(p, 12000); if (ph === 'ready') await skip(p, 3000); if (ph === 'offer') await skip(p, 4000);
+        if (ph === 'pick') await skip(p, 12000); if (ph === 'ready') await skip(p, 3000); if (ph === 'run') await skip(p, 5000); if (ph === 'trade') await skip(p, 16000); if (ph === 'guess') await skip(p, 14000); if (ph === 'roll') await skip(p, 2500); if (ph === 'offer') await skip(p, 4000);
         if (ph === 'offer') await p.evaluate(() => { const w = Engine.view(Trial.state).winners.find((x) => x.risk == null); if (w) Trial.look(w.id); });
         await p.waitForTimeout(130);
         const found = await p.evaluate(() => {
@@ -53,12 +54,12 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
             const box = [...ph.querySelectorAll('.me svg,.talk button,.talk h2,.talk p')].filter((e) => e.matches('svg') || e.textContent).map((e) => [e, e.getBoundingClientRect()]);
             box.forEach(([a, q], i) => box.slice(i + 1).forEach(([c, w]) => { if (Math.min(q.right, w.right) - Math.max(q.left, w.left) > 14 && Math.min(q.bottom, w.bottom) - Math.max(q.top, w.top) > 14) out.push(`overlap on the phone: ${a.textContent || 'character'} / ${c.textContent}`); })); }
           const k = document.querySelector('.screen').getBoundingClientRect(), s = k.width / 1920;
-          for (const e of document.querySelectorAll('.scene h1,.scene h2,.scene b,.scene p,.scene span,.scene small')) { if (!e.textContent.trim() || !e.getClientRects().length) continue; const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(); if (q.left < k.left - 2 || q.right > k.left + 1920 * s + 2 || q.bottom > k.top + 1080 * s + 2) out.push('off the screen: ' + e.textContent); }
+          for (const e of document.querySelectorAll('.scene h1,.scene h2,.scene b,.scene p,.scene span,.scene small,.scene strong,.scene h3')) { if (!e.textContent.trim() || !e.getClientRects().length) continue; const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(); if (q.left < k.left - 2 || q.right > k.left + 1920 * s + 2 || q.bottom > k.top + 1080 * s + 2) out.push('off the screen: ' + e.textContent); }
           return out;
         });
         found.forEach((f) => bad.push(`${name} ${game} ${ph}: ${f}`));
-        if (shots && ['pick', 'ready', 'offer', 'closing', 'cut'].includes(ph)) { await p.waitForTimeout(900); await p.screenshot({ path: path.join(shots, `${name}-${game}-${ph}.png`) }); }
-        if (ph === 'ready') await skip(p, 10000); else if (ph === 'blow') await skip(p, 40000); else if (ph === 'cut') { await skip(p, 9000); await p.evaluate(() => Trial.act({ type: 'next' })); } else await p.evaluate(() => Trial.act({ type: 'next' }));
+        if (shots && ['pick', 'ready', 'offer', 'closing', 'cut', ...(NEW.includes(game) ? ['run', 'trade', 'closed', 'guess', 'roll', 'answer', 'reveal', 'winners'] : [])].includes(ph)) { await p.waitForTimeout(900); await p.screenshot({ path: path.join(shots, `${name}-${game}-${ph}.png`) }); }
+        if (ph === 'ready') await skip(p, 10000); else if (ph === 'blow') await skip(p, 40000); else if (['run', 'bell', 'trade', 'roll'].includes(ph)) await skip(p, { run: 12000, bell: 5000, trade: 40000, roll: 9000 }[ph]); else if (ph === 'cut') { await skip(p, 9000); await p.evaluate(() => Trial.act({ type: 'next' })); } else await p.evaluate(() => Trial.act({ type: 'next' }));
       }
     }
     assert.deepEqual([...new Set(bad)], []);
@@ -77,26 +78,51 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
     }
   };
 
+  /* the newer games, played by one guest from the first word to the result */
+  const desk = async () => {
+    const p = await open(1440, 900); await p.click('#lang'); await p.click('[data-tab=prizes]');
+    await p.fill('.quiz [name=ask]', 'กาแฟกี่แก้ว?'); await p.fill('.quiz [name=answer]', '1,250'); await p.press('.quiz [name=answer]', 'Tab');
+    assert.deepEqual(await p.evaluate(() => [Trial.state.quiz.ask, Trial.state.quiz.answer]), ['กาแฟกี่แก้ว?', 1250]);
+    await p.fill('.quiz [name=answer]', 'many'); await p.press('.quiz [name=answer]', 'Tab'); assert.equal(await p.evaluate(() => Trial.state.quiz.answer), 1250); await p.waitForTimeout(200); assert.equal(await p.inputValue('.quiz [name=answer]'), '1250');
+    if (shots) await p.screenshot({ path: path.join(shots, 'desk-quiz.png') });
+    await p.evaluate(() => { const s = Engine.create({ ...Sample.make(), quiz: Trial.state.quiz }); s.rounds[0].game = 'guess'; Trial.state = s; }); await go(p); await go(p); await p.click('[data-tab=guests]');
+    await p.fill('#for input', '900'); await p.press('#for input', 'Enter'); assert.equal(await p.evaluate(() => Trial.state.g.guess[1].n), 900);
+    assert.ok(!(await p.locator('#screen').textContent()).includes('1,250'), 'the answer stays at the desk');
+  };
+  const newer = async (width, height, name) => {
+    const p = await open(width, height), shot = (n) => shots && p.waitForTimeout(700).then(() => p.screenshot({ path: path.join(shots, `new-${name}-${n}.png`) }));
+    await p.click('#lang');
+    const main = async () => { await p.click('#coach .main'); await p.waitForTimeout(150); };
+    await p.selectOption('#try', 'sell'); await shot('sell-intro'); await main(); await skip(p, 5100); assert.equal(await phase(p), 'trade'); await skip(p, 9000); await shot('sell'); await p.click('[data-a=sell]'); assert.ok(await p.evaluate(() => Trial.state.g.sold[1])); assert.equal(await p.locator('[data-a=sell]').count(), 0, 'one sale only');
+    await skip(p, 40000); assert.equal(await phase(p), 'closed'); await shot('sell-end'); await main(); assert.equal(await phase(p), 'winners');
+    await p.click('[data-c=again]'); await main(); await skip(p, 45200); assert.equal(await phase(p), 'closed', 'the bell sells for you'); assert.ok(await p.evaluate(() => Trial.state.g.sold[1]));
+    await p.click('[data-c=leave]'); await p.selectOption('#try', 'guess'); await main(); assert.equal(await p.locator('#coach .main').count(), 0);
+    await p.click('#phone input'); await p.keyboard.type('5'); await skip(p, 1500); await p.waitForTimeout(250); await p.keyboard.type('00'); await p.keyboard.press('Enter'); assert.equal(await p.evaluate(() => Trial.state.g.guess[1].n), 500, 'typing survives a redraw');
+    await skip(p, 9000); await shot('guess'); await main(); await main(); await skip(p, 2500); await shot('roll'); await skip(p, 9000); await p.waitForTimeout(300); assert.equal(await phase(p), 'answer'); assert.equal(await p.locator('.rolling strong').textContent(), '512'); await shot('answer'); await main(); assert.equal(await phase(p), 'winners');
+    await p.click('[data-c=leave]'); await p.selectOption('#try', 'bulls'); await main(); await p.click('#phone .k.s0'); await main(); await main(); await skip(p, 5000); await shot('run'); await skip(p, 12000); assert.equal(await phase(p), 'reveal'); await shot('reveal');
+    await p.click('[data-c=leave]'); await p.selectOption('#try', 'lift'); await main(); await p.click('#phone .gate:nth-child(3)'); await skip(p, 9000); assert.equal((await p.locator('.door em').allTextContents()).join(''), '', 'no crowd shown yet'); await shot('lift'); await main(); await main(); await shot('lift-open'); await main(); await main(); await shot('lift-last');
+  };
+
   /* one game at a time, by hand */
   const trying = async (width, height, name) => {
     const p = await open(width, height), say = () => p.locator('#coach h2').textContent(), shot = (n) => shots && p.screenshot({ path: path.join(shots, `try-${name}-${n}.png`) });
     const fits = async () => assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#coach *,#phone button')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < 0 || (e.closest('#phone') && r.bottom > innerHeight + 1); }).map((e) => e.textContent)), [], name);
     await p.click('#lang'); await go2(p); const whole = await p.evaluate(() => Trial.state.t);
-    await p.click('[data-try=balloon]'); await fits(); await p.click('#coach .main'); assert.equal(await phase(p), 'ready');
+    await p.selectOption('#try', 'balloon'); await fits(); await p.click('#coach .main'); assert.equal(await phase(p), 'ready');
     await p.waitForTimeout(500); await shot('hold'); await fits();
     const b = await p.locator('#phone .hold').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down();
     await p.waitForTimeout(300); await shot('holding'); await skip(p, 10000); assert.equal(await phase(p), 'blow'); await skip(p, 6000); await p.waitForTimeout(900); await shot('blow'); assert.equal(await p.locator('#phone .talk p').textContent().catch(() => ''), '', 'no old advice once it grows'); const held = await say();
     await p.mouse.up(); await p.waitForTimeout(200); assert.notEqual(await say(), held); await shot('letgo');
     await skip(p, 40000); await p.click('#coach .main'); await p.waitForTimeout(900); assert.equal(await phase(p), 'winners'); await shot('won'); await fits();
     await p.click('[data-c=again]'); await p.click('#coach .main'); await skip(p, 10100); await p.waitForTimeout(900); assert.equal(await phase(p), 'blow', 'it starts without you');
-    assert.ok(await p.evaluate(() => Engine.view(Trial.state).skipped.includes(1))); await shot('late'); await fits(); await p.click('[data-c=other]'); await p.click('#coach .main'); assert.equal(await p.locator('#coach .main').count(), 0, 'waits for a door'); await skip(p, 9000);
+    assert.ok(await p.evaluate(() => Engine.view(Trial.state).skipped.includes(1))); await shot('late'); await fits(); await p.click('[data-c=leave]'); await p.selectOption('#try', 'doors'); await p.click('#coach .main'); assert.equal(await p.locator('#coach .main').count(), 0, 'waits for a door'); await skip(p, 9000);
     await p.click('#phone .gate:nth-child(2)'); await p.waitForTimeout(1200); await shot('door'); await fits();
     for (let i = 0; i < 9 && (await phase(p)) !== 'winners'; i++) { if ((await phase(p)) === 'cut') await skip(p, 30000); await p.waitForTimeout(150); await p.click('#coach .main'); if (i === 1) { await p.waitForTimeout(1200); await shot('shut'); } }
     assert.equal(await phase(p), 'winners');
     await p.click('[data-c=leave]'); assert.equal(await phase(p), 'intro', 'the party is still there'); assert.ok(await p.evaluate(() => Trial.state.t) < whole + 5000);
   };
   const go2 = (p) => p.evaluate(() => Trial.act({ type: 'next' }));
-  await Promise.all([questions(1440, 900), questions(390, 844), trying(1440, 900, 'laptop'), trying(390, 844, 'mobile'), playing(), layout(1440, 900, 'laptop'), layout(1920, 1080, 'desk', true), layout(390, 844, 'mobile', true), layout(844, 390, 'sideways')]);
+  await Promise.all([desk(), newer(1440, 900, 'laptop'), newer(390, 844, 'mobile'), questions(1440, 900), questions(390, 844), trying(1440, 900, 'laptop'), trying(390, 844, 'mobile'), playing(), layout(1440, 900, 'laptop', false, OLD), layout(1440, 900, 'laptop', false, NEW), layout(1920, 1080, 'desk', true, OLD), layout(1920, 1080, 'desk', true, NEW), layout(390, 844, 'mobile', true, OLD), layout(390, 844, 'mobile', true, NEW), layout(844, 390, 'sideways', false, OLD), layout(844, 390, 'sideways', false, NEW)]);
   assert.deepEqual(errors, []); assert.deepEqual(asked, []);
   await browser.close(); console.log('All good.');
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

@@ -1,7 +1,7 @@
 /* The big screen: a 1920 x 1080 picture, scaled to fit. Every guest is one character that walks from scene to scene. */
 (function (root) {
   'use strict';
-  const { t, two, option } = new Proxy({}, { get: (_, k) => (...a) => root.Text[k](...a) });
+  const { t, two, side: label, gate, stock, num, baht } = new Proxy({}, { get: (_, k) => (...a) => root.Text[k](...a) });
   const DOOR = ['#ff6b4a', '#ffc53d', '#58cfae', '#79b8ff'];
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const pen = document.createElement('canvas').getContext('2d');
@@ -40,9 +40,17 @@
     const all = {}, put = (o) => Object.assign(all, o), has = (list, id) => list && list.includes(id);
     if (v.phase === 'lobby') put(grid(v.pool, { x: 60, y: 330, w: 1800, h: 720 }, 1.15));
     else if (v.phase === 'intro') put(crowd(v.alive));
-    else if (v.game === 'minority' && ['pick', 'locked'].includes(v.phase)) for (const [id, p] of Object.entries(crowd(v.alive))) all[id] = { ...p, mood: v.phase === 'locked' ? 'nervous' : has(v.done, +id) ? 'happy' : 'idle' };
+    else if ((['minority', 'bulls'].includes(v.game) && ['pick', 'locked'].includes(v.phase)) || (v.game === 'guess' && ['guess', 'locked'].includes(v.phase))) for (const [id, p] of Object.entries(crowd(v.alive))) all[id] = { ...p, mood: v.phase === 'locked' ? 'nervous' : has(v.done, +id) ? 'happy' : 'idle' };
     else if (v.phase === 'reveal') [0, 1].forEach((side) => put(grid(v.pool.filter((id) => v.picks[id] === side && (v.stay == null ? true : has(v.alive, id) || side !== v.stay)), { x: side ? 990 : 70, y: 480, w: 860, h: 560 }, 1.1, v.stay == null ? { cls: 'inky' } : side === v.stay ? { mood: 'happy', cls: 'inky' } : { mood: 'out', cls: 'gone' })));
-    else if (v.game === 'doors' && ['pick', 'locked', 'closing'].includes(v.phase)) {
+    else if (v.phase === 'run') { const up = tip(v) > 0; [0, 1].forEach((side) => put(grid(v.alive.filter((id) => v.picks[id] === side), { x: side ? 990 : 60, y: 800, w: 870, h: 262 }, 0.75, { mood: up === !side ? 'happy' : 'nervous' }))); }
+    else if (v.board || v.phase === 'bell') {
+      const board = (v.board || []).map((x) => x.id), sold = v.sales && v.phase !== 'bell' ? v.sales.map((x) => x.id) : null, over = v.phase === 'closed' || v.phase === 'answer';
+      for (const [id, p] of Object.entries(crowd(v.pool))) all[id] = over || has(sold, +id) ? { ...p, mood: 'out', cls: 'gone' } : { ...p, mood: v.phase === 'bell' ? 'idle' : 'nervous' };
+      board.forEach((id, i) => { all[id] = { x: 1440, y: 268 + (i + 1) * ROW + 8, s: 0.56, mood: 'happy', cls: 'bare quick' }; });
+    } else if (v.game === 'lift' && ['pick', 'locked', 'closing'].includes(v.phase)) {
+      for (const [id, p] of Object.entries(crowd(v.pool.filter((id) => v.picks[id] == null)))) all[id] = { ...p, mood: v.phase !== 'pick' ? 'nervous' : has(v.done, +id) ? 'happy' : 'idle' };
+      for (let d = 0; d < 4; d++) put(grid(v.pool.filter((id) => v.picks[id] === d), { x: 86 + d * 450, y: 452, w: 398, h: 308, end: true }, 0.95, has(v.shut, d) ? { mood: 'out', cls: 'gone' } : { mood: 'happy' }));
+    } else if (v.game === 'doors' && ['pick', 'locked', 'closing'].includes(v.phase)) {
       put(crowd(v.pool.filter((id) => v.picks[id] == null)));
       for (let d = 0; d < 4; d++) { const shut = has(v.shut, d); put(grid(v.pool.filter((id) => v.picks[id] === d), { x: 86 + d * 450, y: 390, w: 398, h: v.phase === 'pick' ? 370 : 630, end: true }, v.phase === 'pick' ? 0.95 : 1.15, shut ? { cls: 'hide' } : { mood: v.phase === 'pick' ? 'idle' : 'nervous' })); }
     } else if (v.phase === 'cut') for (const [id, p] of Object.entries(grid(v.final, { x: 90, y: 300, w: 1740, h: 740 }, 1.75))) all[id] = has(v.out, +id) ? { ...p, mood: 'out', cls: 'dark' } : { ...p, mood: v.cutDone ? 'happy' : 'nervous' };
@@ -107,7 +115,25 @@
   const MUG = [orb(-26, -16, 19, 9) + orb(24, -18, 15, 7) + ink('M-15 18 Q0 32 16 17'), orb(-26, -14, 20, 6) + orb(24, -16, 16, 5) + ink('M-14 24 q7 -9 14 0 t14 0'),
     orb(-28, -18, 24, 4) + orb(27, -20, 20, 3) + ink('M-52 -50 L-24 -56 M20 -54 L46 -46') + '<path d="M-17 20 Q0 12 18 19 Q19 50 0 51 Q-17 50 -17 20Z" fill="#1c1230"/>'];
   const small = (c, k, mug) => `<svg viewBox="-110 -125 220 260"><g transform="scale(${k})"><path d="M-11 118 L12 119 L4 104 L-5 104Z" fill="${c}" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/><path d="${SKIN}" fill="${c}" stroke="#1c1230" stroke-width="${8 / k}"/>${mug}</g></svg>`;
+  const beast = (s) => (s ? root.Cast.beast('bear', '#ff8a70', '#fff1cc', 'nervous') : root.Cast.beast('cow', '#58cfae', '#fff1cc', 'happy'));
   const RULES = () => `<ol class="rules"><li>${small(tint(0), 0.5, MUG[0])}<b>${t('ruleHold')}</b></li><li class="good">${small(tint(15000), 0.95, MUG[1])}<b>${t('ruleWin')}</b></li><li class="bad"><svg viewBox="-110 -125 220 260"><path d="M0 -112 L22 -52 L78 -86 L58 -24 L108 2 L54 26 L72 88 L16 58 L-6 116 L-28 56 L-84 80 L-58 22 L-108 -6 L-52 -28 L-74 -88 L-20 -54Z" fill="#ff6b4a" stroke="#1c1230" stroke-width="8" stroke-linejoin="round"/></svg><b>${t('ruleLose')}</b></li></ol>`;
+
+  /* ---- the chart: the picture has a fixed scale, so its size never hints at what is coming ---- */
+  const ROW = 76, BOX = { run: [1800, 500, -4, 4], sell: [1240, 520, 0, 34] };
+  const tip = (v) => v.chart[v.chart.length - 1];
+  const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
+  const spot = (v, i, n) => { const [w, h, lo, hi] = BOX[v.game === 'bulls' ? 'run' : 'sell']; return [(i / v.beats) * (w - 90) + 70, h - ((Math.max(lo, Math.min(hi, n)) - lo) / (hi - lo)) * h]; };
+  const chart = (v) => {
+    const run = v.game === 'bulls', [w, h] = BOX[run ? 'run' : 'sell'], rule = (n, text, dash) => { const y = spot(v, 0, n)[1]; return `<path d="M70 ${y} H${w}" stroke="#fff" stroke-opacity="${dash ? 0.9 : 0.22}" stroke-width="${dash ? 4 : 2}" ${dash ? 'stroke-dasharray="14 12"' : ''}/><text x="${dash ? w - 10 : 58}" y="${y + (dash ? -14 : 10)}" text-anchor="end">${text}</text>`; };
+    return `<svg class="chart" viewBox="0 0 ${w} ${h}" style="width:${w}px;height:${h}px">${run ? rule(0, t('openLine'), true) : [10, 20, 30].map((n) => rule(n, n)).join('')}<path class="ln"/><g class="dots"></g><circle class="tip" r="13"/></svg>`;
+  };
+  const board = (v) => `<div class="board"><h3>${v.game === 'sell' ? t('bestSales') : t('closest')}</h3><ol></ol></div>`;
+  function draw(v) {
+    const now = tip(v), up = v.game === 'bulls' ? now >= 0 : true, p = v.chart.map((n, i) => spot(v, i, n).map((x) => x.toFixed(1)).join(' ')), end = p[p.length - 1].split(' ');
+    $('.ln').setAttribute('d', 'M' + p.join(' L')); $('.chart').dataset.way = up ? 'up' : 'down';
+    $('.tip').setAttribute('cx', end[0]); $('.tip').setAttribute('cy', end[1]);
+    if (v.sales) { const step = root.Engine.TIME.trade / v.beats, g = $('.dots'); if (g.childElementCount !== v.sales.length) g.innerHTML = v.sales.map((x) => { const at = v.chart.length ? Math.max(0, Math.min(v.beats, Math.round((x.at - v.opened) / step))) : 0, [a, b] = spot(v, at, x.n); return `<circle cx="${a}" cy="${b}" r="9"/>`; }).join(''); }
+  }
 
   function build(v) {
     switch (v.phase) {
@@ -117,11 +143,16 @@
         return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1>${v.game === 'balloon' ? RULES() : `<h2>${esc(how(v.game))}</h2>`}</div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
       case 'pick': case 'locked': case 'closing':
-        if (v.game === 'minority') return head(v, v.phase === 'pick' ? t('askMinority') : t('locked')) + `<div class="sides">${[0, 1].map((s) => `<div class="side s${s}"><b style="font-size:${fit(option(v.q, s), 120, 780)}px">${esc(option(v.q, s))}</b></div>`).join('')}</div><p class="tally"></p>`;
-        return head(v, '', ' ') + `<div class="doors">${DOOR.map((c, d) => `<div class="door" style="--c:${c}"><strong>${d + 1}</strong><em>0</em><div class="room"></div></div>`).join('')}</div>`;
+        if (v.game === 'guess') return head(v, t('locked')) + `<div class="asked"><h2 style="font-size:${fit(two(v.ask), 92, 3000)}px">${esc(two(v.ask))}</h2></div>`;
+        if (v.game === 'minority' || v.game === 'bulls') return head(v, v.phase === 'pick' ? (v.game === 'bulls' ? t('askBulls', stock(v.stock)) : t('askMinority')) : t('locked')) + `<div class="sides">${[0, 1].map((s) => `<div class="side s${s} ${v.game}">${v.game === 'bulls' ? beast(s) : ''}<b style="font-size:${fit(label(v, s), 120, 780)}px">${esc(label(v, s))}</b></div>`).join('')}</div><p class="tally"></p>`;
+        return head(v, '', ' ') + `<div class="doors ${v.game}">${DOOR.map((c, d) => `<div class="door" style="--c:${c}"><strong>${d + 1}</strong><em>${v.game === 'lift' ? '' : 0}</em><div class="room"></div><span></span></div>`).join('')}</div>`;
+      case 'run': return head(v, ' ') + `<div class="plot">${chart(v)}</div>` + [0, 1].map((s) => `<p class="camp c${s}">${esc(label(v, s))}</p>`).join('');
+      case 'bell': case 'trade': case 'closed': return head(v, v.phase === 'bell' ? t('bellSoon') : v.phase === 'closed' ? t('marketEnd', baht(Math.max(...v.chart))) : ' ') + `<div class="plot low">${chart(v)}</div>` + board(v);
+      case 'guess': return head(v, t('guess')) + `<div class="asked"><h2 style="font-size:${fit(two(v.ask), 92, 3000)}px">${esc(two(v.ask))}</h2></div><p class="tally"></p>`;
+      case 'roll': case 'answer': return head(v, v.phase === 'roll' ? t('counting') : t('theAnswer')) + `<div class="rolling"><p style="font-size:${fit(two(v.ask), 44, 2200)}px">${esc(two(v.ask))}</p><strong></strong><span>${esc(two(v.unit))}</span></div>` + board(v);
       case 'reveal': {
         const n = [0, 1].map((s) => v.pool.filter((id) => v.picks[id] === s && (v.stay == null || v.alive.includes(id) || s !== v.stay)).length);
-        return head(v, v.stay == null ? t('allSame') : v.tie ? t('tie') : option(v.q, v.stay) + ' ' + t('stays')) + `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(option(v.q, s), 84, 600)}px">${esc(option(v.q, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>`;
+        return head(v, v.game === 'bulls' ? (v.stay == null ? t('allBulls', t(tip(v) > 0 ? 'endsUp' : 'endsDown')) : `${stock(v.stock)} ${t(tip(v) > 0 ? 'endsUp' : 'endsDown')} ${signed(tip(v))}`) : v.stay == null ? t('allSame') : v.tie ? t('tie') : label(v, v.stay) + ' ' + t('stays')) + `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.game} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(label(v, s), 84, 600)}px">${esc(label(v, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>`;
       }
       case 'cut': return head(v, t('lightsOut')) + '<div class="hall"></div>';
       case 'ready': case 'blow': return head(v, v.phase === 'ready' ? t('getReady') : t('danger')) + `<div class="air"><svg viewBox="-110 -140 220 330"><path class="knot" d="M-11 118 L12 119 L4 104 L-5 104Z" fill="#ffc53d" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/><path class="skin" d="${SKIN}" fill="#ffc53d" stroke="#1c1230" stroke-width="8"/><path d="M70 -52 Q84 -10 64 38 Q46 78 8 100 Q58 60 70 -52Z" fill="#1c1230" opacity=".18"/><path d="M-58 -44 q8 -30 34 -40" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".85"/><g class="mug"></g></svg></div><p class="held"><b></b><span>${t('holding')}</span></p><p class="leadline"></p><div class="count"><strong></strong><span>${t('orOut')}</span></div>`;
@@ -142,19 +173,30 @@
   function clock(v) { const c = $('.clock'); if (c) { c.hidden = v.left == null || v.phase === 'ready'; if (v.left != null) { text('.clock', secs(v.left)); c.classList.toggle('hot', v.left < 5500); } } }
 
   function render(v) {
-    const doorish = v.game === 'doors' && ['pick', 'locked', 'closing'].includes(v.phase), airy = ['ready', 'blow'].includes(v.phase);
-    const now = [root.Text.lang, v.r, doorish ? 'doors' : v.phase, v.q, v.winners && JSON.stringify([v.winners, v.swaps]), v.phase === 'lobby' && v.here].join('/');
+    const lift = v.game === 'lift', doorish = (v.game === 'doors' || lift) && ['pick', 'locked', 'closing'].includes(v.phase), airy = ['ready', 'blow'].includes(v.phase);
+    const now = [root.Text.lang, v.r, doorish ? 'doors' : v.phase, v.q, v.winners && JSON.stringify([v.winners, v.swaps]), v.phase === 'lobby' && v.here, v.stock, v.ask].join('/');
     if (now !== key) { key = now; el.dataset.phase = v.phase; scene.innerHTML = build(v); sounds(v, true); } else sounds(v, false);
     el.dataset.phase = v.phase; el.classList.toggle('paused', v.paused);
     const over = el.children[2]; if (v.paused !== was.paused || over.dataset.l !== root.Text.lang) { over.dataset.l = root.Text.lang; over.innerHTML = v.paused ? `<h1>${t('paused')}</h1>` : ''; }
     clock(v);
-    if (v.game === 'minority' && v.phase === 'pick') text('.tally', t('answered', v.done.length, v.alive.length));
+    if (v.phase === 'guess') text('.tally', t('sent', v.done.length, v.alive.length));
+    if ($('.chart')) {
+      if (v.phase === 'run') { text('header h1', `${stock(v.stock)} ${signed(tip(v))}`); $('header h1').style.fontSize = '84px'; }
+      if (v.phase === 'trade') { text('header h1', t('priceNow', baht(tip(v)))); $('header h1').style.fontSize = '112px'; }
+      draw(v);
+    }
+    if (v.count != null) { text('.rolling strong', num(v.count)); $('.rolling strong').style.fontSize = Math.min(330, 2100 / num(v.count).length) + 'px'; }
+    if ($('.board')) {
+      const o = $('.board ol'), rows = (v.board || []).map((x) => { const name = v.names[x.id]; return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(v.game === 'sell' ? baht(x.n) : num(x.n), 44, 170)}px">${v.game === 'sell' ? baht(x.n) : num(x.n)}</strong></li>`; }).join('') || `<li class="none">${v.game === 'sell' ? t('noSales') : ''}</li>`;
+      if (o.dataset.now !== rows) { o.dataset.now = rows; o.innerHTML = rows; }
+    }
+    if (['minority', 'bulls'].includes(v.game) && v.phase === 'pick') text('.tally', t('answered', v.done.length, v.alive.length));
     if (doorish) {
       const open = [0, 1, 2, 3].filter((d) => !(v.shut || []).includes(d));
-      const title = v.phase === 'pick' ? t('pickDoor') : v.phase === 'locked' ? t('locked') : open.length === 1 ? t('lastOpen', open[0] + 1) : t('whichShuts');
-      text('header h1', title); $('header h1').style.fontSize = fit(title, 88, 1240) + 'px'; text('header h2', v.phase === 'pick' ? t('fewer') : '');
-      $('.doors').classList.toggle('tall', v.phase !== 'pick');
-      scene.querySelectorAll('.door').forEach((e, d) => { e.classList.toggle('shut', v.shut.includes(d)); e.classList.toggle('last', open.length === 1 && open[0] === d); const n = v.pool.filter((id) => v.picks[id] === d).length; const m = e.children[1]; if (m.textContent !== String(n)) m.textContent = n; });
+      const title = v.phase === 'pick' ? t(lift ? 'pickLift' : 'pickDoor') : v.phase === 'locked' ? t('locked') : open.length === 1 ? t(lift ? 'liftUp' : 'lastOpen', open[0] + 1) : t(lift ? 'whichFull' : 'whichShuts');
+      text('header h1', title); $('header h1').style.fontSize = fit(title, 88, 1240) + 'px'; text('header h2', v.phase === 'pick' ? t(lift ? 'liftHidden' : 'fewer') : '');
+      $('.doors').classList.toggle('tall', !lift && v.phase !== 'pick');
+      scene.querySelectorAll('.door').forEach((e, d) => { e.classList.toggle('shut', v.shut.includes(d)); e.classList.toggle('last', open.length === 1 && open[0] === d); const n = v.pool.filter((id) => v.picks[id] === d).length; const m = e.children[1], out = v.shut.includes(d), top = open.length === 1 && open[0] === d, say = lift && !out && !top ? '' : String(n); if (m.textContent !== say) m.textContent = say; if (lift) { const w = out ? t(n ? 'over_' : 'empty_') : top ? t('goesUp') : ''; if (e.children[3].textContent !== w) e.children[3].textContent = w; } });
     }
     if (airy) {
       text('.held b', v.holding.length);
@@ -173,7 +215,7 @@
     }
     if (!airy) el.classList.remove('danger');
     folk(v);
-    was = { phase: v.phase, r: v.r, paused: v.paused, sec: v.left == null ? null : secs(v.left), shut: (v.shut || []).length, out: (v.out || []).length, rel: (v.released || []).length, cutDone: v.cutDone, beat: was.beat || 0, open: v.winners ? v.winners.filter((w) => w.prize).length : 0 };
+    was = { phase: v.phase, r: v.r, paused: v.paused, sec: v.left == null ? null : secs(v.left), shut: (v.shut || []).length, out: (v.out || []).length, rel: (v.released || []).length, cutDone: v.cutDone, beat: was.beat || 0, up: v.phase === 'run' ? tip(v) > 0 : null, sold: v.phase === 'trade' ? v.sales.length : 0, open: v.winners ? v.winners.filter((w) => w.prize).length : 0 };
   }
 
   function sounds(v, fresh) {
@@ -181,12 +223,15 @@
     if (v.left != null && was.sec != null && secs(v.left) !== was.sec && secs(v.left) <= 5) S.tick();
     if ((v.shut || []).length > (was.shut || 0)) S.slam();
     if ((v.out || []).length > (was.out || 0)) S.off();
+    if (v.phase === 'run' && was.up != null && was.up !== tip(v) > 0) S.squeak();
+    if (v.phase === 'trade' && v.sales.length > (was.sold || 0)) S.tap();
     if (v.phase === 'blow' && (v.released || []).length > (was.rel || 0)) S.squeak();
     if (v.phase === 'blow' && performance.now() - (was.beat || 0) > Math.max(420, 1100 - v.blown / 45)) { was.beat = performance.now(); S.heart(); }
     if (v.phase === 'cut' && v.cutDone && !was.cutDone) { S.good(); B(960, 900, 120, 1500, 2.4); }
     if (entered) {
       if (v.phase === 'locked') S.lock();
-      if (v.phase === 'reveal') S.good();
+      if (['reveal', 'closed', 'answer'].includes(v.phase)) S.good();
+      if (v.phase === 'trade') S.open();
       if (v.phase === 'popped') { if (v.burst) { S.pop(); B(960, 470, 130, 1300, 6.3, '#ff6b4a'); B(960, 470, 50, 900, 6.3); } else S.good(); }
       if (v.phase === 'winners' && !v.slow) { S.grand(); B(260, 1080, 110, 1900, 0.9); B(1660, 1080, 110, 1900, 0.9); }
       if (v.phase === 'end') { S.grand(); B(260, 1080, 160, 2000, 1); B(1660, 1080, 160, 2000, 1); }

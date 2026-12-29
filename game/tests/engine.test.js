@@ -3,20 +3,23 @@ require('../js/engine.js');
 const E = globalThis.Engine;
 const seeded = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const setup = (people, games, sizes) => E.create({
+  quiz: { ask: 'How many?', unit: 'years', answer: 512 },
   guests: Array.from({ length: people }, (_, i) => ({ name: 'P' + i, phone: i % 11 === 0 ? 'none' : 'on' })),
   rounds: games.map((game, r) => ({ game, slow: r >= 3, prizes: Array.from({ length: sizes[r] }, (_, i) => `r${r}p${i}`) })),
 });
-const PLAN = ['minority', 'minority', 'balloon', 'balloon', 'doors'], SIZE = [7, 7, 7, 5, 4];
+const PLAN = ['minority', 'minority', 'balloon', 'balloon', 'doors'], SIZE = [7, 7, 7, 5, 4], NEWER = ['bulls', 'lift', 'sell', 'bulls', 'guess'];
 
 function play(s, rng, each) {
   for (let i = 0; i < 20000 && s.phase !== 'end'; i++) {
     const g = s.g;
     if (s.phase === 'pick') for (const id of g.alive) if (rng() < 0.05) E.act(s, { type: 'pick', id, choice: Math.floor(rng() * E.choices(s)) }, rng, 10);
     if (s.phase === 'ready') for (const id of g.alive) if (rng() < 0.1) E.act(s, { type: 'hold', id }, rng, 10);
+    if (s.phase === 'trade') for (const id of g.alive) if (rng() < 0.01) E.act(s, { type: 'sell', id }, rng, 10);
+    if (s.phase === 'guess') for (const id of g.alive) if (rng() < 0.02) E.act(s, { type: 'guess', id, n: Math.floor(rng() * 900) }, rng, 10);
     if (s.phase === 'blow') for (const id of g.alive) if (rng() < 0.01) E.act(s, { type: 'release', id }, rng, 10);
     if (s.phase === 'offer') for (const w of g.winners) if (rng() < 0.05) E.act(s, { type: 'answer', id: w.id, risk: rng() < 0.4 }, rng, 10);
     E.tick(s, 200, rng);
-    if (!['pick', 'ready', 'offer'].includes(s.phase)) E.act(s, { type: 'next' }, rng, 10);
+    if (!['pick', 'ready', 'offer', 'guess'].includes(s.phase)) E.act(s, { type: 'next' }, rng, 10);
     if (each) each(s);
   }
   assert.equal(s.phase, 'end');
@@ -163,4 +166,72 @@ test('the balloon counts again when not one hand is on it', () => {
   E.act(s, { type: 'next' }, rng, 10); E.act(s, { type: 'next' }, rng, 10);
   for (let t = 0; t < E.TIME.ready + 1000; t += 100) E.tick(s, 100, rng);
   assert.equal(s.phase, 'ready');
+});
+
+const start = (s, rng) => { E.act(s, { type: 'next' }, rng, 10); E.act(s, { type: 'next' }, rng, 10); };
+
+test('the newer games: every prize goes out once, at any size', () => {
+  for (const n of [100, 70, 31, 12, 3]) for (let seed = 1; seed <= 60; seed++) {
+    const s = setup(n, NEWER, SIZE); play(s, seeded(seed * n));
+    const won = s.guests.filter((p) => p.won).map((p) => p.won.r + '/' + p.won.prize);
+    assert.equal(won.length, Math.min(n, 30)); assert.equal(new Set(won).size, won.length);
+  }
+});
+
+test('the newer games show only what has already happened', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = setup(70, NEWER, SIZE);
+    play(s, seeded(seed), () => {
+      const v = E.view(s), text = JSON.stringify(v), g = s.g;
+      for (const k of ['"line"', '"path"', '"order"', '"autoAt"', '"goal"', '"res"', '"quiz"', '"answer"']) if (s.phase !== 'answer') assert.ok(!text.includes(k), k);
+      if (v.phase === 'run') { assert.equal(v.stay, undefined); assert.ok(v.chart.length <= (s.t - g.runAt) / 100 + 1); }
+      if (v.phase === 'trade') assert.ok(v.chart.length <= (s.t - g.openAt) / 250 + 1);
+      if (v.game === 'bulls' && ['pick', 'locked'].includes(v.phase)) { assert.equal(v.picks, undefined); assert.equal(v.chart, undefined); }
+      if (v.game === 'guess' && ['guess', 'locked'].includes(v.phase)) { assert.equal(v.count, undefined); assert.equal(v.board, undefined); }
+      if (v.game === 'lift' && ['pick', 'locked'].includes(v.phase)) assert.deepEqual(v.picks, {});
+      if (v.game === 'lift' && v.phase === 'closing' && v.shut.length < 3) for (const d of Object.values(v.picks)) assert.ok(v.shut.includes(d));
+    });
+  }
+});
+
+test('bull or bear: a fair coin whatever people pick, and the chart agrees', () => {
+  const rng = seeded(4); let up = 0; const N = 4000;
+  for (let k = 0; k < N; k++) {
+    const s = setup(20, ['bulls'], [3]); start(s, rng);
+    s.g.alive.forEach((id, i) => E.act(s, { type: 'pick', id, choice: i < 15 ? 0 : 1 }, rng, 10));
+    E.act(s, { type: 'next' }, rng, 10); E.act(s, { type: 'next' }, rng, 10); E.tick(s, 12000, rng);
+    const v = E.view(s), end = v.chart[v.chart.length - 1];
+    assert.equal(s.phase, 'reveal'); assert.equal(v.stay, end > 0 ? 0 : 1); assert.equal(s.g.alive.length, end > 0 ? 15 : 5);
+    if (end > 0) up++;
+  }
+  assert.ok(Math.abs(up / N - 0.5) < 0.03, String(up / N));
+});
+
+test('the emptiest lift goes up and the fullest fails first', () => {
+  const rng = seeded(6), s = setup(40, ['lift'], [4]); start(s, rng);
+  s.g.alive.forEach((id, i) => E.act(s, { type: 'pick', id, choice: i < 5 ? 2 : i < 14 ? 0 : i < 25 ? 3 : 1 }, rng, 10));
+  E.act(s, { type: 'next' }, rng, 10); for (let i = 0; i < 3; i++) E.act(s, { type: 'next' }, rng, 10);
+  assert.deepEqual(E.view(s).shut, [1, 3, 0]); assert.equal(E.view(s).alive.length, 5);
+});
+
+test('one sale each, the highest prices win, and the bell sells the rest', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const rng = seeded(seed), s = setup(30, ['sell'], [5]); start(s, rng); E.tick(s, 5000, rng); assert.equal(s.phase, 'trade');
+    for (let i = 0; i < 199; i++) { if (i % 9 === 0) { const id = 2 + i / 9, ok = E.act(s, { type: 'sell', id }, rng, 10); if (ok) { const p = s.g.sold[id].p; assert.equal(E.act(s, { type: 'sell', id }, rng, 10), false); assert.equal(s.g.sold[id].p, p); } } E.tick(s, 200, rng); }
+    E.tick(s, 300, rng); assert.equal(s.phase, 'closed'); assert.equal(Object.keys(s.g.sold).length, 30);
+    E.act(s, { type: 'next' }, rng, 10);
+    const won = s.g.winners.map((w) => s.g.sold[w.id].p), lost = s.g.alive.filter((id) => !s.g.winners.some((w) => w.id === id)).map((id) => s.g.sold[id].p);
+    assert.ok(Math.min(...won) >= Math.max(...lost));
+  }
+});
+
+test('the closest guess wins, the earlier one on a tie, and the question locks once shown', () => {
+  const rng = seeded(8), s = setup(12, ['guess'], [2]);
+  assert.ok(E.act(s, { type: 'quiz', ask: 'Q', unit: 'u', answer: '300' }, rng, 10)); assert.equal(E.act(s, { type: 'quiz', ask: 'Q', unit: 'u', answer: '' }, rng, 10), false);
+  start(s, rng); assert.equal(E.act(s, { type: 'quiz', ask: 'Q', unit: 'u', answer: 9 }, rng, 10), false);
+  for (const n of ['', 'abc', -4, 1e12]) assert.equal(E.act(s, { type: 'guess', id: 3, n }, rng, 10), false);
+  for (let id = 1; id <= 12; id++) { E.tick(s, 100, rng); E.act(s, { type: 'guess', id, n: id === 5 ? 290 : id === 6 ? 310 : id === 7 ? 302 : 900 }, rng, 10); }
+  E.act(s, { type: 'next' }, rng, 10); E.act(s, { type: 'next' }, rng, 10); E.tick(s, 9000, rng);
+  assert.equal(E.view(s).count, 300); E.act(s, { type: 'next' }, rng, 10);
+  assert.deepEqual(s.g.winners.map((w) => w.id).sort(), [5, 7]);
 });

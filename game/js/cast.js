@@ -95,5 +95,6 @@
   const pack = Array.from({ length: 20 }, (_, r) => mix(list.map((_, i) => i)).map((i) => ({ id: list[i].id, m: paint[i][r][0], s: paint[i][r][1] }))).flat();
   const of = (guest) => pack[(guest - 1) % pack.length];
   const svg = (guest, mood, full) => { const c = of(guest); return `<svg viewBox="0 0 ${full ? '252 280' : '240 214'}" style="--m:${c.m};--s:${c.s}" aria-hidden="true"><use href="#${full ? 'b' : 'h'}-${c.id}-${mood || 'idle'}"/></svg>`; };
-  root.Cast = { sheet, svg, of, list, pack, PAINT, MOODS };
+  const beast = (id, m, s, mood) => `<svg viewBox="0 0 240 214" style="--m:${m};--s:${s}" aria-hidden="true"><use href="#h-${id}-${mood}"/></svg>`;
+  root.Cast = { beast, sheet, svg, of, list, pack, PAINT, MOODS };
 })(globalThis);

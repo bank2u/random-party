@@ -17,13 +17,14 @@
   function words() {
     document.documentElement.lang = T.lang; document.title = T.t('title');
     for (const e of document.querySelectorAll('[data-t]')) e.textContent = T.t(e.dataset.t);
+    $('try').innerHTML = `<option value="">${T.t('pickGame')}</option>` + E.GAMES.map((g) => `<option value="${g}">${T.t(g)}</option>`).join('');
     $('lang').textContent = T.lang === 'th' ? 'English' : 'ไทย'; $('over').textContent = T.t('over');
   }
   $('cast').innerHTML = root.Cast.sheet();
-  load(); if (!s) s = E.create(Sample.make());
+  load(); if (!s) s = E.create(Sample.make()); for (const x of [s, kept && kept.s]) if (x && !x.quiz) x.quiz = Sample.make().quiz;   // saved before the newer games
   words(); Screen.attach($('screen')); Phone.attach($('phone'), act); Host.attach($('host'), act, look);
-  Coach.attach($('coach'), (what) => { if (what === 'next') act({ type: 'next' }); else if (what === 'leave') leave(); else { const g = s.rounds[0].game; tryOne(what === 'again' ? g : g === 'balloon' ? 'doors' : 'balloon'); } });
-  for (const b of document.querySelectorAll('[data-try]')) b.onclick = () => tryOne(b.dataset.try);
+  Coach.attach($('coach'), (what) => { if (what === 'next') act({ type: 'next' }); else if (what === 'leave') leave(); else { const g = s.rounds[0].game; tryOne(what === 'again' ? g : Coach.after(g)); } });
+  $('try').onchange = (e) => { const g = e.target.value; e.target.value = ''; e.target.blur(); if (g) tryOne(g); };
   mode();
 
   $('lang').onclick = () => { T.lang = T.lang === 'th' ? 'en' : 'th'; words(); Screen.relang(); Phone.relang(); Host.relang(); save(); draw(); };
