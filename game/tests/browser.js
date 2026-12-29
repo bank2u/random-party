@@ -63,7 +63,25 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
     }
     assert.deepEqual([...new Set(bad)], []);
   };
-  await Promise.all([playing(), layout(1440, 900, 'laptop'), layout(1920, 1080, 'desk', true), layout(390, 844, 'mobile', true), layout(844, 390, 'sideways')]);
+  /* one game at a time, by hand */
+  const trying = async (width, height, name) => {
+    const p = await open(width, height), say = () => p.locator('#coach h2').textContent(), shot = (n) => shots && p.screenshot({ path: path.join(shots, `try-${name}-${n}.png`) });
+    const fits = async () => assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#coach *,#phone button')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < 0 || (e.closest('#phone') && r.bottom > innerHeight + 1); }).map((e) => e.textContent)), [], name);
+    await p.click('#lang'); await go2(p); const whole = await p.evaluate(() => Trial.state.t);
+    await p.click('[data-try=balloon]'); await fits(); await p.click('#coach .main'); assert.equal(await phase(p), 'ready');
+    await p.waitForTimeout(500); await shot('hold'); await fits();
+    const b = await p.locator('#phone .hold').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down();
+    await p.waitForFunction(() => Trial.state.phase === 'blow', null, { timeout: 6000 }); await skip(p, 6000); await p.waitForTimeout(900); await shot('blow'); const held = await say();
+    await p.mouse.up(); await p.waitForTimeout(200); assert.notEqual(await say(), held); await shot('letgo');
+    await skip(p, 40000); await p.click('#coach .main'); await p.waitForTimeout(900); assert.equal(await phase(p), 'winners'); await shot('won'); await fits();
+    await p.click('[data-c=other]'); await p.click('#coach .main'); assert.equal(await p.locator('#coach .main').count(), 0, 'waits for a door'); await skip(p, 9000);
+    await p.click('#phone .gate:nth-child(2)'); await p.waitForTimeout(1200); await shot('door'); await fits();
+    for (let i = 0; i < 9 && (await phase(p)) !== 'winners'; i++) { if ((await phase(p)) === 'cut') await skip(p, 30000); await p.waitForTimeout(150); await p.click('#coach .main'); if (i === 1) { await p.waitForTimeout(1200); await shot('shut'); } }
+    assert.equal(await phase(p), 'winners');
+    await p.click('[data-c=leave]'); assert.equal(await phase(p), 'intro', 'the party is still there'); assert.ok(await p.evaluate(() => Trial.state.t) < whole + 5000);
+  };
+  const go2 = (p) => p.evaluate(() => Trial.act({ type: 'next' }));
+  await Promise.all([trying(1440, 900, 'laptop'), trying(390, 844, 'mobile'), playing(), layout(1440, 900, 'laptop'), layout(1920, 1080, 'desk', true), layout(390, 844, 'mobile', true), layout(844, 390, 'sideways')]);
   assert.deepEqual(errors, []); assert.deepEqual(asked, []);
   await browser.close(); console.log('All good.');
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

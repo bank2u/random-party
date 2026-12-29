@@ -6,7 +6,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const pen = document.createElement('canvas').getContext('2d');
   const fit = (text, size, width, weight) => { pen.font = `${weight || 700} 100px "Chakra Petch", Tahoma, sans-serif`; return Math.floor(Math.min(size, (width / pen.measureText(text).width) * 98)); };
-  let el, art, scene, host, key = '', was = {}, tokens = new Map(), W = 116, H = 150;
+  let el, art, scene, host, key = '', was = {}, tokens = new Map(), mine = 0, W = 116, H = 150;
 
   function attach(node) {
     host = node;
@@ -85,9 +85,9 @@
       const look = mood + (p.cls === 'star' ? '-full' : '');   // in the crowd only heads; a winner shows from head to foot
       if (k.look !== look) { k.look = look; k.d.firstChild.innerHTML = root.Cast.svg(+id, mood, p.cls === 'star'); }
       if (k.name !== name) { k.name = name; k.d.lastChild.textContent = name; k.d.lastChild.style.fontSize = fit(name, 25, 104, 700) + 'px'; }
-      k.d.className = `who ${mood} ${p.cls || ''}`;
+      k.d.className = `who ${mood} ${p.cls || ''} ${+id === mine ? 'mine' : ''}`; if (+id === mine) k.d.dataset.you = t('you');
       k.d.style.transform = `translate(${p.x}px,${p.y}px) scale(${p.s})`;
-      k.d.style.zIndex = Math.round(p.y / 10) + (p.cls === 'star' ? 200 : 0);
+      k.d.style.zIndex = Math.round(p.y / 10) + (p.cls === 'star' ? 200 : 0) + (+id === mine ? 100 : 0);
     }
     for (const [id, k] of tokens) if (!(id in v.names)) { k.d.remove(); tokens.delete(id); }
   }
@@ -172,5 +172,5 @@
     const open = v.winners ? v.winners.filter((w) => w.prize).length : 0;
     if (v.phase === 'winners' && v.slow && was.phase === 'winners' && open > (was.open || 0)) { const c = cards(v)[open - 1]; open === v.winners.length && v.last ? S.grand() : S.open(); B(c.x + c.w / 2, c.y + c.h * 0.6, open === v.winners.length ? 200 : 80, 1500, 3); }
   }
-  root.Screen = { attach, render, reset() { key = ''; was = {}; tokens.clear(); art.replaceChildren(); root.Fx.sweep(); }, relang() { key = ''; }, DOOR, esc, fit };
+  root.Screen = { attach, render, mark(id) { mine = id; }, reset() { key = ''; was = {}; tokens.clear(); art.replaceChildren(); root.Fx.sweep(); }, relang() { key = ''; }, DOOR, esc, fit };
 })(globalThis);

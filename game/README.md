@@ -22,6 +22,7 @@ Musical chairs and the team race are agreed as reserves and are not built.
 | `js/sample.js` | Made-up guests and prizes, and how the made-up guests play |
 | `js/screen.js`, `js/phone.js`, `js/host.js` | The three views |
 | `js/fx.js` | Paper bits and sound |
+| `js/coach.js` | Trying one game: says what to do now and why you won or lost |
 | `js/main.js` | Holds the state, runs the clock, saves to localStorage under `lucky-draw-trial-v1` |
 
 ## Rules that must hold

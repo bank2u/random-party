@@ -1,15 +1,18 @@
 /* The trial: one page holds the big screen, one phone and the host. The state lives here; later a server will hold it. */
 (function (root) {
   'use strict';
-  const { Engine: E, Sample, Screen, Phone, Host, Text: T, Fx } = root, KEY = 'lucky-draw-trial-v1', $ = (i) => document.getElementById(i);
+  const { Engine: E, Sample, Screen, Phone, Host, Coach, Text: T, Fx } = root, KEY = 'lucky-draw-trial-v1', $ = (i) => document.getElementById(i);
   const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
-  let s, me = 1, saved = 0, last = performance.now(), sure = 0, loud = false;
+  let s, me = 1, saved = 0, last = performance.now(), sure = 0, loud = false, kept = null;   // kept: the whole party, set aside while one game is tried
 
-  const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.s && d.s.v === 1) { s = d.s; me = d.me || 1; T.lang = d.lang === 'th' ? 'th' : 'en'; } } catch (e) { /* start fresh */ } };
-  const save = () => { saved = performance.now(); try { localStorage.setItem(KEY, JSON.stringify({ s, me, lang: T.lang })); } catch (e) { /* a private window still plays */ } };
+  const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.s && d.s.v === 1) { s = d.s; me = d.me || 1; kept = d.kept || null; T.lang = d.lang === 'th' ? 'th' : 'en'; } } catch (e) { /* start fresh */ } };
+  const save = () => { saved = performance.now(); try { localStorage.setItem(KEY, JSON.stringify({ s, me, kept, lang: T.lang })); } catch (e) { /* a private window still plays */ } };
   const act = (a) => { const ok = E.act(s, a, rng, T.questions.length); if (ok) { save(); draw(); } return ok; };
   const look = (id) => { if (id !== me && s.g && s.g.hold && s.g.hold[me]) E.act(s, { type: 'release', id: me }, rng, T.questions.length); me = id; save(); draw(); };
-  function draw() { Screen.render(E.view(s)); Phone.render(s, me); Host.render(s, me); }
+  function draw() { Screen.render(E.view(s)); Phone.render(s, me); if (kept) Coach.render(s, me); else Host.render(s, me); }
+  function mode() { document.body.classList.toggle('trying', !!kept); $('coach').hidden = !kept; Screen.mark(kept ? me : 0); Coach.reset(); }
+  function tryOne(game) { if (!kept) kept = { s, me }; s = Coach.make(game); me = 1; Screen.reset(); mode(); save(); draw(); scrollTo(0, 0); }
+  function leave() { if (!kept) return; ({ s, me } = kept); kept = null; Screen.reset(); mode(); save(); draw(); }
 
   function words() {
     document.documentElement.lang = T.lang; document.title = T.t('title');
@@ -19,6 +22,9 @@
   $('cast').innerHTML = root.Cast.sheet();
   load(); if (!s) s = E.create(Sample.make());
   words(); Screen.attach($('screen')); Phone.attach($('phone'), act); Host.attach($('host'), act, look);
+  Coach.attach($('coach'), (what) => { if (what === 'next') act({ type: 'next' }); else if (what === 'leave') leave(); else { const g = s.rounds[0].game; tryOne(what === 'again' ? g : g === 'balloon' ? 'doors' : 'balloon'); } });
+  for (const b of document.querySelectorAll('[data-try]')) b.onclick = () => tryOne(b.dataset.try);
+  mode();
 
   $('lang').onclick = () => { T.lang = T.lang === 'th' ? 'en' : 'th'; words(); Screen.relang(); Phone.relang(); Host.relang(); save(); draw(); };
   $('sound').onclick = () => { loud = !loud; $('sound').setAttribute('aria-pressed', loud); Fx.sound.set(loud); };
@@ -30,10 +36,11 @@
   for (const b of document.querySelectorAll('[data-show]')) b.onclick = () => { document.body.dataset.tab = b.dataset.show; document.querySelectorAll('[data-show]').forEach((x) => x.setAttribute('aria-pressed', x === b)); };
   addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,button,[role=tab]')) return;
-    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); act({ type: 'next' }); }
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); if (kept) Coach.go(); else act({ type: 'next' }); }
   });
   setInterval(() => {
     const now = performance.now(), ms = Math.min(1000, now - last), before = s.phase; last = now;
+    if (kept) Coach.pace(s, me);
     E.tick(s, ms, rng);
     if (!s.paused) Sample.play(s, (a) => E.act(s, a, rng, T.questions.length), me);
     if (s.phase !== before || now - saved > 1500) save();
