@@ -39,7 +39,9 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 
 .who{position:absolute;left:-58px;top:-142px;width:116px;height:142px;transform-origin:58px 142px;transition:transform .8s cubic-bezier(.3,1.25,.5,1) var(--walk),opacity .5s;pointer-events:none}
 .who .body{height:114px;transform-origin:50% 96%;animation:breathe var(--beat) ease-in-out var(--off) infinite alternate}
-.who svg{display:block;width:116px;height:114px}
+.who svg,.me svg{overflow:visible}
+.who svg{display:block;width:130px;height:116px;margin:-2px -7px 0}
+.who.star svg{animation:unfold .55s cubic-bezier(.3,1.5,.5,1);transform-origin:50% 100%}
 .who b{display:block;height:28px;line-height:28px;text-align:center;font-size:25px;white-space:nowrap}
 .who.happy .body{animation-name:hop}
 .who.nervous .body{animation:shiver .16s linear var(--off) infinite alternate}
@@ -47,6 +49,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .who.gone{opacity:.42}.who.dark{opacity:.16}.who.hide{opacity:0}
 .who.bare b{display:none}.who.inky b{color:var(--ink)}
 @keyframes breathe{from{transform:scale(1.02,.97) rotate(-1.2deg)}to{transform:scale(.98,1.03) rotate(1.2deg)}}
+@keyframes unfold{from{transform:scale(1.25,.45)}}
 @keyframes hop{0%,30%{transform:scale(1.07,.92)}70%{transform:translateY(-9px) scale(.95,1.06)}100%{transform:translateY(-11px)}}
 @keyframes shiver{from{transform:translateX(-1.6px) rotate(-.8deg)}to{transform:translateX(1.6px) rotate(.8deg)}}
 
@@ -110,7 +113,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 [data-phase=winners] .who.star,[data-phase=offer] .who.star,[data-phase=settled] .who.star{color:#fff}
 .who.star b{background:var(--ink);border-radius:14px;width:max-content;margin:auto;padding:0 10px}
 .ending{position:absolute;inset:82px 60px auto}.ending h1{font-size:100px;text-align:center}
-.line{position:absolute;display:grid;line-height:1.2;white-space:nowrap}.line span{color:var(--gold)}
+.entry{position:absolute;display:grid;line-height:1.2;white-space:nowrap}.entry span{color:var(--gold)}
 
 /* ---- the guest's phone ---- */
 .hand{grid-area:1/2/3/3;display:grid;place-items:center;min-height:0}
@@ -118,7 +121,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 #phone[data-tone=gold]{background:var(--gold);color:var(--ink)}#phone[data-tone=coral]{background:var(--coral);color:var(--ink)}
 #phone header{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:18px}
 .bar{width:45%;height:12px;border-radius:6px;background:rgb(0 0 0/.35);overflow:hidden}.bar i{display:block;height:100%;background:#fff;transition:width .12s linear}
-.me{flex:1 1 90px;min-height:80px;display:grid;place-items:center}.me svg{height:100%;max-height:240px;width:100%}
+.me{flex:1 1 90px;min-height:80px;display:grid;grid-template-rows:minmax(0,1fr);place-items:center}.me svg{height:100%;max-height:240px;width:100%}
 .me.nervous svg{animation:shiver .16s linear infinite alternate}.me.happy svg{animation:hop .5s ease-in-out infinite alternate}.me.idle svg{animation:breathe 1.5s ease-in-out infinite alternate;transform-origin:50% 96%}
 .talk{flex:none;display:grid;gap:12px;padding-bottom:8px}
 .talk h2{font-size:26px}.talk h2 strong{font-size:34px}.talk p{font-size:17px;min-height:1.4em}

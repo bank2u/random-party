@@ -77,12 +77,13 @@
         d.style.transform = `translate(${p.x}px,1250px) scale(${p.s})`;
         art.append(d); tokens.set(id, k = { d, sig: '' }); d.offsetWidth;
       }
-      const c = root.Cast.list[(id - 1) % root.Cast.list.length].id, sig = p ? [Math.round(p.x), Math.round(p.y), p.s.toFixed(2), p.mood, p.cls, name].join() : 'none';
+      const sig = p ? [Math.round(p.x), Math.round(p.y), p.s.toFixed(2), p.mood, p.cls, name].join() : 'none';
       if (sig === k.sig) continue;
       k.sig = sig;
       if (!p) { k.d.className = 'who hide'; continue; }
       const mood = p.mood || 'idle';
-      if (k.mood !== mood) { k.mood = mood; k.d.firstChild.innerHTML = root.Cast.svg(c, mood); }
+      const look = mood + (p.cls === 'star' ? '-full' : '');   // in the crowd only heads; a winner shows from head to foot
+      if (k.look !== look) { k.look = look; k.d.firstChild.innerHTML = root.Cast.svg(+id, mood, p.cls === 'star'); }
       if (k.name !== name) { k.name = name; k.d.lastChild.textContent = name; k.d.lastChild.style.fontSize = fit(name, 25, 104, 700) + 'px'; }
       k.d.className = `who ${mood} ${p.cls || ''}`;
       k.d.style.transform = `translate(${p.x}px,${p.y}px) scale(${p.s})`;
@@ -120,7 +121,7 @@
           return `<div class="card ${w.prize ? 'open' : ''} ${w.risk ? 'risk' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
         }).join('');
       }
-      case 'end': return `<div class="ending"><h1>${t('allWinners')}</h1></div>` + v.taken.map((w, i) => { const c = endSpot(i, v.taken.length), p = two(w.prize), n = v.names[w.id]; return `<div class="line" style="left:${c.x + 92}px;top:${c.y + 16}px"><b style="font-size:${fit(n, 38, 256)}px">${esc(n)}</b><span style="font-size:${fit(p, 28, 256, 500)}px">${esc(p)}</span></div>`; }).join('');
+      case 'end': return `<div class="ending"><h1>${t('allWinners')}</h1></div>` + v.taken.map((w, i) => { const c = endSpot(i, v.taken.length), p = two(w.prize), n = v.names[w.id]; return `<div class="entry" style="left:${c.x + 92}px;top:${c.y + 16}px"><b style="font-size:${fit(n, 38, 256)}px">${esc(n)}</b><span style="font-size:${fit(p, 28, 256, 500)}px">${esc(p)}</span></div>`; }).join('');
     }
     return '';
   }

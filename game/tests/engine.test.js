@@ -132,3 +132,11 @@ test('redraw replaces an absent winner, and pause stops the clock', () => {
   assert.equal(E.guest(s, id).won, null); assert.equal(E.guest(s, id).here, false);
   assert.equal(s.guests.filter((p) => p.won).length, 4);
 });
+
+test('every guest looks different', () => {
+  require('../js/cast.js');
+  const { pack } = globalThis.Cast, seen = (n, key) => new Set(pack.slice(0, n).map(key)).size;
+  assert.equal(seen(200, (c) => [c.id, c.m, c.s].join()), 200);
+  assert.equal(seen(100, (c) => [c.id, c.m].join()), 100, 'one animal never repeats a main colour among 100 guests');
+  for (let i = 0; i < 200; i += 10) assert.equal(new Set(pack.slice(i, i + 10).map((c) => c.id)).size, 10);
+});

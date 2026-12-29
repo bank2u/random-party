@@ -1,85 +1,99 @@
-/* The gang: one character for every guest. Outline, print dots, eyes, mouth and limbs are shared,
-   so every character belongs together. A character only brings its body: see `add` below. Canvas 240 x 260. */
+/* The gang: ten animals in many colours, so every guest is one of a kind. Each animal comes as a big head, for the crowd,
+   and full length, for a phone or a winner. Animals bring ears, marks and a muzzle; outline, dots, eyes and moods are shared.
+   The middle of the head is 0 0, and the head is about 64 wide and 58 tall each way. Read CAST.md before drawing. */
 (function (root) {
   'use strict';
-  const INK = '#1c1230', C = { white: '#ffffff', cream: '#fff1cc', gold: '#ffc53d', orange: '#ff9838', coral: '#ff6b4a', red: '#e23b3b', pink: '#ff9ec4', lilac: '#a98be0', sky: '#79b8ff', mint: '#58cfae', leaf: '#3f9b5f', brown: '#a8643c', bark: '#6b3d2a' };
-  const MOODS = ['idle', 'happy', 'nervous', 'out'], cast = [];
+  const INK = '#1c1230', WHITE = '#ffffff', CREAM = '#fff1cc', CORAL = '#ff6b4a', M = 'var(--m)', S = 'var(--s)';   // M is the main colour, S the second one
+  const MOODS = ['idle', 'happy', 'nervous', 'out'];
+  /* each main colour with two second colours */
+  const PAINT = [['#ffc53d', '#ff6b4a', '#4f8fe8'], ['#79b8ff', '#fff1cc', '#ffc53d'], ['#ff9ec4', '#e23b3b', '#fff1cc'], ['#58cfae', '#ffc53d', '#fff1cc'], ['#ff6b4a', '#fff1cc', '#ffc53d'],
+    ['#b79af0', '#ff9ec4', '#ffc53d'], ['#fff1cc', '#79b8ff', '#ff9838'], ['#b9cf4a', '#3f9b5f', '#fff1cc'], ['#d99a63', '#8f5330', '#fff1cc'], ['#f4f0ff', '#a98be0', '#58cfae']];
 
-  const line = (d, w, c) => `<path d="${d}" fill="none" stroke="${c || INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const dot = (x, y, r, f, w) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"${w ? ` stroke="${INK}" stroke-width="${w}"` : ''}/>`;
+  const line = (d, w, c) => `<path d="${d}" fill="none" stroke="${c || INK}" stroke-width="${w || 5}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const fill = (d, f, w) => `<path d="${d}" style="fill:${f}"${w ? ` stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"` : ''}/>`;
+  const oval = (x, y, a, b = a) => `M${x - a} ${y} C${x - a} ${y - b * 0.58} ${x - a * 0.55} ${y - b} ${x} ${y - b} S${x + a} ${y - b * 0.52} ${x + a} ${y} S${x + a * 0.52} ${y + b} ${x} ${y + b} S${x - a} ${y + b * 0.55} ${x - a} ${y}Z`;
+  const flip = (d) => { let i = 0; return d.replace(/-?\d+(\.\d+)?/g, (n) => (i++ % 2 ? n : String(-n))); };
+  const both = (d, f) => [[d, f], [flip(d), f]], pair = (d, f) => fill(d, f) + fill(flip(d), f);
 
-  const MOUTH = {
-    idle: line('M-13 28 Q1 40 15 27', 6), nervous: line('M-16 35 q5 -9 10 0 t10 0 t10 0', 6), out: line('M-12 38 Q0 26 14 37', 6),
-    happy: `<path d="M-17 25 Q0 29 18 24 Q16 50 0 50 Q-15 50 -17 25Z" fill="${INK}"/><path d="M-9 42 Q1 35 11 41 Q7 49 0 49 Q-6 49 -9 42Z" fill="${C.coral}"/>`,
-  };
-  /* googly eyes, one always bigger than the other */
-  function face(mood, mouthless) {
-    if (mouthless) return face(mood).replace(MOUTH[mood], '');
-    const eye = (x, r, px, py, pr) => dot(x, 0, r, C.white, 6) + dot(x + px, py, pr, INK) + dot(x + px - pr * 0.35, py - pr * 0.4, pr * 0.3, C.white);
-    const cheeks = `<ellipse cx="-46" cy="22" rx="10" ry="7" fill="${C.coral}" opacity=".75"/><ellipse cx="44" cy="22" rx="10" ry="7" fill="${C.coral}" opacity=".75"/>`;
-    if (mood === 'happy') return cheeks + eye(-22, 21, 3, -6, 12) + eye(23, 17, 1, -5, 10) + MOUTH.happy;
-    if (mood === 'nervous') return cheeks + eye(-22, 22, 6, 2, 6) + eye(23, 19, -4, 3, 5) + MOUTH.nervous + `<path d="M58 -34 q12 15 0 21 q-12 -6 0 -21Z" fill="${C.sky}" stroke="${INK}" stroke-width="5"/>`;
-    if (mood === 'out') return eye(-22, 20, 3, 9, 8) + eye(23, 17, -1, 7, 7) + `<path d="M-43 -1 A21 21 0 0 1 -1 -1Z M5 0 A18 18 0 0 1 41 0Z" fill="${C.lilac}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>` + MOUTH.out;
-    return cheeks + eye(-22, 21, 5, -4, 10) + eye(23, 17, 4, -3, 8.5) + MOUTH.idle;
+  const HEAD = 'M-64 4 C-66 -36 -40 -58 -2 -59 C40 -60 65 -34 65 6 C64 42 38 58 0 58 C-40 59 -62 42 -64 4Z';
+  const BODY = 'M-56 -14 C-58 -46 -34 -62 -2 -62 C34 -63 57 -44 56 -10 C55 20 66 48 60 78 C54 104 28 108 0 107 C-32 108 -58 102 -62 76 C-66 50 -54 20 -56 -14Z';
+  const FEET = ['M-41 128 q-1 -15 14 -14 q15 0 14 14 q-14 5 -28 0Z', 'M14 128 q-1 -15 14 -14 q15 0 14 14 q-14 5 -28 0Z'];
+  const MANE = Array.from({ length: 11 }, (_, i) => { const at = (k, r) => `${Math.round(Math.sin(2 * Math.PI * k / 11) * r)} ${Math.round(-Math.cos(2 * Math.PI * k / 11) * r)}`; return (i ? '' : 'M' + at(-0.5, 72)) + ` Q${at(i, 104)} ${at(i + 0.5, 72)}`; }).join('') + 'Z';
+
+  /* mouths, hung from y */
+  const mouth = (mood, y, idle) => ({
+    idle: idle || line(`M-13 ${y} Q-6 ${y + 9} 0 ${y} Q7 ${y + 9} 13 ${y}`),
+    happy: fill(`M-15 ${y - 1} Q0 ${y + 3} 15 ${y - 2} Q14 ${y + 19} 0 ${y + 19} Q-13 ${y + 19} -15 ${y - 1}Z`, INK) + fill(`M-8 ${y + 13} Q1 ${y + 6} 9 ${y + 12} Q6 ${y + 17} 0 ${y + 17} Q-5 ${y + 17} -8 ${y + 13}Z`, CORAL),
+    nervous: line(`M-14 ${y + 5} q5 -8 9 0 t9 0 t9 0`), out: line(`M-11 ${y + 8} Q0 ${y - 3} 12 ${y + 7}`),
+  })[mood];
+  const nose = (w, y) => fill(`M${-w} ${y} Q0 ${y - 5} ${w} ${y} Q${w - 3} ${y + 11} 0 ${y + 11} Q${3 - w} ${y + 11} ${-w} ${y}Z`, INK);
+
+  /* back: closed outlines behind the head. inner: the inside of the ears. mark: flat marks on the head. face(mood): nose and mouth.
+     over: ears that hang in front. tail: only seen full length. perk: ears rise when happy and sink when out. */
+  const DOG = ['M-38 -50 Q-78 -58 -80 -8 Q-78 22 -60 16 Q-46 6 -38 -50Z', 'M38 -50 Q72 -62 84 -16 Q84 18 62 10 Q48 2 38 -50Z'];
+  const list = [
+    { id: 'cat', name: ['Cat', 'แมว'], perk: true, back: both('M-55 -14 Q-60 -52 -50 -78 Q-28 -70 -10 -50Z', M), inner: pair('M-47 -46 Q-49 -58 -45 -66 Q-34 -60 -28 -54Z', S),
+      mark: line('M-9 -52 L-7 -38 M4 -54 L4 -37 M17 -51 L14 -38', 6), face: (m) => nose(7, 13) + line('M-42 18 L-62 14 M-42 27 L-61 30 M42 18 L62 13 M42 27 L61 31') + mouth(m, 27),
+      tail: ['M40 90 Q90 90 78 46 Q76 32 66 40 Q64 48 66 56 Q68 74 36 72Z', M] },
+    { id: 'dog', name: ['Dog', 'หมา'], back: [], mark: fill('M4 -30 Q24 -44 42 -24 Q50 2 28 8 Q4 6 4 -30Z', S), face: (m) => fill(oval(0, m === 'happy' ? 27 : 24, 25, m === 'happy' ? 21 : 18), WHITE) + nose(11, 11) + mouth(m, 27),
+      over: DOG, tail: ['M42 94 Q86 84 82 54 Q74 46 68 56 Q66 74 38 76Z', M] },
+    { id: 'cow', name: ['Cow', 'วัว'], back: [...both('M-34 -44 Q-62 -52 -56 -84 Q-46 -84 -42 -72 Q-34 -62 -16 -56Z', CREAM), ...both('M-48 -30 Q-78 -46 -90 -26 Q-82 -6 -54 -10Z', S)],
+      mark: fill('M-60 -14 Q-52 -56 -10 -58 Q-2 -34 -16 -8 Q-38 8 -60 -14Z', S), face: (m) => fill(oval(0, 31, 39, 22), '#ffb9d2', 6) + fill(oval(-15, 24, 5, 6), INK) + fill(oval(14, 24, 5, 6), INK) + `<g transform="translate(0 ${m === 'happy' ? 6 : 8}) scale(1 .8)">${mouth(m, 39, line('M-13 40 Q0 48 14 39'))}</g>`,
+      tail: ['M40 90 Q80 96 76 56 Q88 46 76 36 Q62 42 66 56 Q64 78 38 76Z', M] },
+    { id: 'bear', name: ['Bear', 'หมี'], perk: true, back: both(oval(-43, -45, 21), M), inner: fill(oval(-45, -47, 9), S) + fill(oval(45, -47, 9), S), mark: '',
+      face: (m) => fill(oval(0, m === 'happy' ? 27 : 24, 25, m === 'happy' ? 21 : 19), S) + fill(oval(0, 14, 10, 7), INK) + mouth(m, 27, line('M0 20 L0 26 M-10 29 Q0 38 11 28')), tail: [oval(60, 84, 13), S] },
+    { id: 'bird', name: ['Bird', 'นก'], perk: true, back: [['M-6 -50 Q-34 -66 -28 -84 Q-14 -82 -8 -72 Q-6 -92 8 -92 Q14 -82 10 -70 Q22 -80 30 -70 Q28 -54 8 -50Z', S], ...both('M-48 -6 Q-84 -4 -88 24 Q-78 30 -72 26 Q-72 38 -60 38 Q-48 34 -44 22Z', S)], mark: '',
+      face: (m) => m === 'happy' ? fill('M-15 20 Q0 26 15 19 Q12 45 0 46 Q-12 45 -15 20Z', INK, 6) + fill('M-7 38 Q0 32 8 37 Q5 43 0 43 Q-5 43 -7 38Z', CORAL) + fill('M-20 18 Q-10 2 0 3 Q12 2 20 17 Q0 28 -20 18Z', '#ff9838', 6)
+        : fill('M-19 14 Q0 2 19 13 Q12 34 0 38 Q-12 34 -19 14Z', '#ff9838', 6) + line(m === 'out' ? 'M-13 24 Q0 13 13 23' : m === 'nervous' ? 'M-14 19 q5 -6 9 0 t9 0 t9 0' : 'M-17 16 Q0 23 17 15') },
+    { id: 'elephant', name: ['Elephant', 'ช้าง'], perk: true, back: both('M-36 -44 Q-92 -74 -100 -14 Q-98 36 -62 36 Q-44 28 -40 10Z', M), inner: pair('M-62 -36 Q-86 -38 -86 -10 Q-84 20 -66 20Z', S), mark: '',
+      face: (m) => fill('M-26 18 Q-32 30 -26 38 L-14 32Z', WHITE, 5) + fill('M26 18 Q32 30 26 38 L14 32Z', WHITE, 5) + (m === 'happy' ? fill('M-15 6 Q0 -2 15 6 Q13 27 24 30 Q35 29 35 16 Q43 8 52 17 Q56 50 26 53 Q-10 54 -15 6Z', M, 6) + line('M-10 21 L4 19 M-3 37 L9 31')
+        : m === 'out' ? fill('M-15 6 Q0 -2 15 6 Q12 34 15 60 Q2 70 -12 61 Q-13 34 -15 6Z', M, 6) + line('M-9 22 L5 20 M-8 36 L6 34') : fill('M-15 6 Q0 -2 15 6 Q16 34 20 46 Q30 52 34 42 Q46 42 46 52 Q40 70 20 68 Q-6 64 -15 6Z', M, 6) + line('M-9 22 L5 20 M-6 36 L7 33')) },
+    { id: 'pig', name: ['Pig', 'หมู'], perk: true, back: both('M-56 -20 Q-74 -58 -58 -72 Q-34 -70 -18 -50Z', M), inner: pair('M-50 -40 Q-60 -54 -54 -62 Q-42 -60 -34 -52Z', S), mark: '',
+      face: (m) => `<g transform="translate(0 ${m === 'happy' ? 16 : 20}) scale(${m === 'happy' ? 1.12 : 1})">${fill(oval(0, 0, 22, 15), S, 6) + fill(oval(-8, 0, 4, 6), INK) + fill(oval(8, 0, 4, 6), INK)}</g>`, tail: ['M56 80 Q86 90 86 70 Q84 56 72 62 Q68 72 58 64Z', M] },
+    { id: 'lion', name: ['Lion', 'สิงโต'], back: [[MANE, S], ...both(oval(-40, -46, 15), M)], mark: '',
+      face: (m) => fill(oval(-11, 26, 14, 11), WHITE) + fill(oval(11, 26, 14, 11), WHITE) + nose(10, 12) + mouth(m, 28), tail: ['M50 94 Q86 92 80 58 Q92 52 88 38 Q72 34 68 48 Q72 74 48 76Z', S] },
+    { id: 'rabbit', name: ['Rabbit', 'กระต่าย'], perk: true, back: [['M-40 -40 Q-60 -104 -34 -114 Q-10 -110 -10 -50Z', M], ['M10 -50 Q12 -92 34 -96 Q48 -118 68 -92 Q66 -72 50 -76 Q46 -56 40 -40Z', M]], inner: fill('M-32 -58 Q-42 -96 -32 -101 Q-20 -96 -21 -60Z', S) + fill('M22 -60 Q24 -80 35 -84 Q38 -72 32 -56Z', S), mark: '',
+      face: (m) => { const teeth = (y) => fill(`M-9 ${y} L9 ${y} L8 ${y + 14} L-8 ${y + 14}Z`, WHITE, 5) + line(`M0 ${y + 1} L0 ${y + 13}`, 4); return nose(7, 13) + (m === 'happy' ? fill('M-18 26 Q0 31 18 25 Q17 50 0 51 Q-16 50 -18 26Z', INK) + teeth(28) : m === 'idle' ? teeth(30) + mouth(m, 27) : teeth(33) + mouth(m, 28)); }, tail: [oval(62, 84, 15), S] },
+    { id: 'deer', name: ['Deer', 'กวาง'], back: [...both('M12 -46 Q22 -70 17 -98 Q23 -110 32 -99 L33 -84 Q45 -89 47 -105 Q56 -114 63 -103 Q62 -74 36 -66 L34 -44Z', CREAM), ...both('M-46 -28 Q-72 -58 -98 -44 Q-92 -14 -54 -8Z', M)], inner: pair('M-58 -26 Q-74 -42 -86 -38 Q-78 -22 -58 -18Z', S),
+      mark: fill(oval(0, -44, 6, 7), S) + fill(oval(-15, -49, 5), S) + fill(oval(15, -49, 5), S), face: (m) => fill(oval(0, m === 'happy' ? 29 : 27, 24, m === 'happy' ? 22 : 20), WHITE) + fill(oval(0, 15, 12, 8), INK) + fill(oval(-4, 12, 3, 2), WHITE) + mouth(m, 29, line('M0 22 L0 29 M-10 31 Q0 40 11 30')), tail: [oval(62, 80, 13, 11), S] },
+  ];
+
+  /* googly eyes, one always bigger than the other. A guest who is out has heavy lids. */
+  function eyes(mood) {
+    const [kl, kr, px, py] = { idle: [9.5, 7.7, 4, -3], happy: [11.5, 9.5, 2, -4], nervous: [5.5, 4.5, 0, 2], out: [8, 7, 1, 6] }[mood];
+    const eye = (x, r, k, way) => `<circle cx="${x}" cy="-14" r="${r}" fill="#fff" stroke="${INK}" stroke-width="6"/><circle cx="${x + px + way}" cy="${-14 + py}" r="${k}" fill="${INK}"/><circle cx="${x + px + way - k * 0.4}" cy="${-14 + py - k * 0.4}" r="${k * 0.3}" fill="#fff"/>`;
+    const near = mood === 'nervous' ? 4 : 0, lid = (x, r) => fill(`M${x - r} -14 A${r} ${r} 0 0 1 ${x + r} -14Z`, M, 6);
+    const cheeks = mood === 'out' ? '' : `<g fill="${CORAL}" opacity=".7"><ellipse cx="-43" cy="14" rx="9" ry="6.5"/><ellipse cx="42" cy="14" rx="9" ry="6.5"/></g>`;
+    return cheeks + eye(-21, 19, kl, near) + eye(22, 15.5, kr, -near) + (mood === 'out' ? lid(-21, 19) + lid(22, 15.5) : '')
+      + (mood === 'nervous' ? `<path d="M53 -52 q12 15 0 21 q-12 -6 0 -21Z" fill="#79b8ff" stroke="${INK}" stroke-width="5"/>` : '');
   }
-  /* Nobody stands to attention: bodies lean, squash and stretch, limbs are noodles, and left never mirrors right.
-     Hands and knees are offsets from where the limb leaves the body: [bend x, bend y, hand x, hand y]. */
-  const POSE = {
-    idle: { body: 'rotate(-4 120 215)', arms: [[-34, 14, -8, 40], [30, 22, 34, -12]], legs: [[-10, 238, -16], [4, 238, 14]] },
-    happy: { body: 'translate(0 -10) rotate(6 120 215) translate(120 215) scale(.96 1.06) translate(-120 -215)', arms: [[-40, 8, -24, -48], [36, 16, 30, -34]], legs: [[-20, 226, -30], [16, 240, 18]] },
-    nervous: { body: 'translate(120 215) scale(1.06 .93) translate(-120 -215) rotate(2 120 215)', arms: [[-40, 26, -2, -14], [38, 30, 4, -20]], legs: [[12, 238, -4], [-12, 239, 6]] },
-    out: { body: 'translate(120 215) skewX(5) scale(1.09 .87) translate(-120 -215) rotate(-5 120 215)', arms: [[-20, 10, -14, 46], [24, 6, 12, 50]], legs: [[-4, 240, -26], [6, 239, 28]] },
-  };
-  function draw(c, mood) {
-    const P = POSE[mood], f = c.face, border = 20;
-    const A = c.arms.map(([x, y], i) => { const [bx, by, hx, hy] = P.arms[i]; return { d: `M${x} ${y} Q${x + bx} ${y + by} ${x + hx} ${y + hy}`, hx: x + hx, hy: y + hy, t: i ? -1 : 1 }; });
-    const L = c.legs.map(([x, y], i) => { const [k, fy, fx] = P.legs[i]; return { d: `M${x} ${y} Q${x + k} ${(y + fy) / 2 + 4} ${x + fx * 0.6} ${fy - 3}`, foot: `M${x + fx * 0.6 - (i ? 9 : 20)} ${fy + 5} q-1 -15 ${i ? 13 : 17} -14 q16 1 13 14 q-14 5 -30 0Z` }; });
-    const hand = (a, w) => `<path transform="translate(${a.hx} ${a.hy}) scale(${a.t} 1)" d="M-13 2 Q-15 -13 0 -13 Q6 -22 13 -15 Q12 -9 13 -2 Q14 13 0 13 Q-12 13 -13 2Z" fill="${C.white}" stroke="${w ? C.white : INK}" stroke-width="${w || 6}" stroke-linejoin="round"/>`;
-    const G = (x) => `<g transform="${P.body}">${x}</g>`;
-    return [
-      // the white edge of a cut-out sticker, so the ink line shows in a dark hall
-      G(A.map((a) => line(a.d, 9 + border, C.white) + hand(a, border + 6)).join('') + c.parts.map((p) => line(p.d, 8 + border, C.white)).join('')),
-      ...L.map((l) => line(l.d, 9 + border, C.white) + line(l.foot, border + 4, C.white)),
-      ...L.map((l) => line(l.d, 9) + `<path d="${l.foot}" fill="${INK}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`),
-      G([...A.map((a) => line(a.d, 9)),
-        ...c.parts.map((p, i) => `<path d="${p.d}" fill="${p.fill}"/><g clip-path="url(#k-${c.id}-${i})"><path d="${p.d}" fill="url(#dots)" transform="translate(${p.dots === false ? 999 : 0} 0)"/></g><path d="${p.d}" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>` + (i === (c.detailAfter ?? c.parts.length - 1) ? c.detail || '' : '')),
-        ...A.map((a) => hand(a)),
-        `<g transform="translate(${f.x} ${f.y}) scale(${f.s || 1})">${face(mood, c.mouth === false)}</g>`, c.front || ''].join('')),
-    ].join('');
+
+  const POSE = { idle: 'rotate(-3)', happy: 'translate(0 -5) rotate(5) scale(.97 1.04)', nervous: 'rotate(2) scale(1.05 .94)', out: 'rotate(-6) scale(1.08 .86)' };
+  function draw(c, mood, full) {
+    const lion = c.id === 'lion', perk = c.perk && { happy: 'translate(0 -4) scale(1 1.07)', out: 'translate(0 -5) scale(1.06 .8)' }[mood], shape = full ? BODY : HEAD, low = full ? 107 : 58;
+    const behind = full && lion ? [] : c.back, tail = full && c.tail ? [c.tail] : [], ears = (x) => (perk ? `<g transform="${perk}">${x}</g>` : x), edge = (list) => list.map(([d]) => `<path d="${d}"/>`).join('');
+    const dots = `<path d="M90 -80 L100 120 L-50 120 Q40 90 52 -60Z" fill="url(#dots)"/>`;
+    // full length, the lion's head and mane sit in front of the body
+    const small = 'translate(0 -3) scale(.88)', mane = full && lion ? `<g transform="${small}">${c.back.map(([d, f]) => fill(d, f, 8.5)).join('') + fill(HEAD, M, 8.5)}</g>` : '';
+    const over = (c.over || []).map((d) => [d]);
+    return `<g fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round">${full ? FEET.map((d) => `<path d="${d}"/>`).join('') : ''}<g transform="translate(0 ${low}) ${POSE[mood]} translate(0 ${-low})">${edge(tail) + ears(edge(behind)) + edge([[shape]]) + edge(over)}${mane ? `<path transform="${small}" d="${MANE}"/>` : ''}</g></g>`
+      + (full ? FEET.map((d) => fill(d, INK, 4)).join('') : '')
+      + `<g transform="translate(0 ${low}) ${POSE[mood]} translate(0 ${-low})">${tail.concat([]).map(([d, f]) => fill(d, f, 7.5)).join('')}${ears(behind.map(([d, f]) => fill(d, f, 7.5)).join('') + (c.inner || ''))}`
+      + `${fill(shape, M)}<g clip-path="url(#k-${full ? 'body' : 'head'})">${full ? fill(lion ? oval(1, 86, 32, 17) : oval(1, 72, 34, 26), S) : ''}${c.mark}${dots}</g>${line(shape, 7.5)}${mane}${eyes(mood)}${c.face(mood)}${over.map(([d]) => fill(d, S, 7)).join('')}</g>`;
   }
 
-  /* add({ id, name: [en, th], parts: [{ d, fill, dots }], detail, detailAfter, face: { x, y, s }, arms: [[x,y],[x,y]], legs: [[x,y],[x,y]], front, mouth })
-     parts are closed outlines, back to front. detail is drawn right after the part numbered detailAfter (default: the last).
-     front is drawn over the face, for a trunk or a beak; mouth: false leaves the shared mouth out. */
-  function add(c) { cast.push(c); }
+  /* Every drawing once; the colours come from the place that uses it. */
+  const sheet = () => `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><circle cx="5" cy="5" r="2.9" fill="${INK}" opacity=".28"/></pattern><clipPath id="k-head"><path d="${HEAD}"/></clipPath><clipPath id="k-body"><path d="${BODY}"/></clipPath></defs>${list.flatMap((c) => MOODS.flatMap((m) => [
+    `<symbol overflow="visible" id="h-${c.id}-${m}" viewBox="-120 -136 240 214"><g${c.id === 'lion' ? ' transform="translate(0 -13) scale(.9)"' : ''}>${draw(c, m, false)}</g></symbol>`, `<symbol overflow="visible" id="b-${c.id}-${m}" viewBox="-126 -136 252 280">${draw(c, m, true)}</symbol>`])).join('')}</svg>`;
 
-  /* Print dots sit in the lower right of every shape. */
-  function sheet() {
-    const clips = cast.flatMap((c) => c.parts.map((p, i) => `<clipPath id="k-${c.id}-${i}"><path d="M240 30 L240 260 L30 260 Q168 214 176 30Z"/></clipPath>`)).join('');
-    return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="dots" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><circle cx="5.5" cy="5.5" r="3.3" fill="${INK}" opacity=".34"/></pattern>${clips}</defs>${cast.map((c) => MOODS.map((m) => `<symbol id="c-${c.id}-${m}" viewBox="-28 -30 300 296">${draw(c, m)}</symbol>`).join('')).join('')}</svg>`;
-  }
-  const svg = (id, mood) => `<svg viewBox="0 0 300 296" aria-hidden="true"><use href="#c-${id}-${mood || 'idle'}"/></svg>`;
-  root.Cast = { add, svg, sheet, list: cast, C, INK, MOODS };
-
-  add({
-    id: 'durian', name: ['Durian', 'ทุเรียน'],
-    parts: [
-      { d: 'M106 48 Q110 28 98 15 Q112 3 128 10 Q124 28 135 48Z', fill: C.brown },
-      { d: 'M108 52 Q116 47 122 30 Q126 47 133 52 Q141 50 149 40 Q150 54 156 62 Q167 65 183 56 Q174 73 175 81 Q183 84 194 83 Q188 94 187 106 Q194 115 210 120 Q195 126 190 133 Q194 141 206 150 Q191 151 184 157 Q184 165 191 175 Q178 173 168 177 Q163 187 167 204 Q154 192 146 190 Q140 197 138 210 Q130 199 121 195 Q110 199 101 213 Q100 197 95 190 Q87 192 78 198 Q78 187 73 177 Q63 174 47 178 Q57 166 57 157 Q50 150 33 149 Q47 140 51 133 Q46 126 35 120 Q47 115 54 106 Q53 94 41 79 Q58 84 66 81 Q67 72 63 61 Q75 65 85 62 Q90 54 90 37 Q100 50 108 52Z', fill: '#b9cf4a' },
-    ],
-    detail: line('M80 82 l7 -17 l8 16 M112 70 l7 -16 l8 16 M146 80 l8 -16 l7 17 M62 146 l7 -16 l7 16 M70 176 l8 -17 l8 16 M108 188 l8 -17 l8 17 M146 178 l8 -17 l8 16 M166 146 l7 -16 l7 16', 6),
-    face: { x: 121, y: 116, s: 1.05 }, arms: [[52, 142], [192, 140]], legs: [[100, 196], [144, 196]],
-  });
-  add({
-    id: 'boba', name: ['Bubble tea', 'ชานมไข่มุก'],
-    parts: [
-      { d: 'M124 62 Q140 40 138 18 Q148 5 161 13 Q162 42 146 66Z', fill: C.mint, dots: false },
-      { d: 'M58 76 Q56 30 114 31 Q180 28 183 72Z', fill: C.cream, dots: false },
-      { d: 'M57 80 Q120 70 186 76 Q190 142 172 194 Q166 215 142 214 Q112 218 90 212 Q71 208 68 190 Q50 130 57 80Z', fill: '#e2a46b' },
-      { d: 'M54 70 Q120 56 188 65 Q202 74 189 86 Q120 80 55 92 Q41 82 54 70Z', fill: C.coral, dots: false },
-    ],
-    detailAfter: 2,
-    detail: dot(92, 198, 9, C.bark) + dot(113, 201, 9, C.bark) + dot(135, 199, 9, C.bark) + dot(153, 194, 8, C.bark) + dot(101, 181, 8, C.bark) + dot(125, 183, 9, C.bark) + dot(145, 179, 8, C.bark),
-    face: { x: 120, y: 124, s: 1 }, arms: [[62, 146], [180, 143]], legs: [[100, 208], [142, 208]],
-  });
+  /* Who is who: dealt like cards from a pack that is always shuffled the same way, so a guest looks the same on every screen.
+     Ten guests in a row are ten animals. The first 100 guests of one animal all differ in main colour; 200 guests differ in something. */
+  let seed = 2027;
+  const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const mix = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const paint = list.map(() => { const p = mix(PAINT).map(([m, a, b]) => (next() < 0.5 ? [m, a, b] : [m, b, a])); return [...p.map(([m, a]) => [m, a]), ...p.map(([m, , b]) => [m, b])]; });
+  const pack = Array.from({ length: 20 }, (_, r) => mix(list.map((_, i) => i)).map((i) => ({ id: list[i].id, m: paint[i][r][0], s: paint[i][r][1] }))).flat();
+  const of = (guest) => pack[(guest - 1) % pack.length];
+  const svg = (guest, mood, full) => { const c = of(guest); return `<svg viewBox="0 0 ${full ? '252 280' : '240 214'}" style="--m:${c.m};--s:${c.s}" aria-hidden="true"><use href="#${full ? 'b' : 'h'}-${c.id}-${mood || 'idle'}"/></svg>`; };
+  root.Cast = { sheet, svg, of, list, pack, PAINT, MOODS };
 })(globalThis);

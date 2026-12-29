@@ -53,16 +53,16 @@
     if (who !== id && pressed) pressed = false;
     id = who;
     const m = mine(s, who); if (!m.p) return;
-    const o = screen(m), c = root.Cast.list[(who - 1) % root.Cast.list.length].id, now = [T.lang, who, m.p.name, o.mood, o.tone, o.html].join('|');
+    const o = screen(m), now = [T.lang, who, m.p.name, o.mood, o.tone, o.html].join('|');
     const left = m.v.left, bar = el.querySelector('.bar i'); 
     if (now !== key) {
       const was = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.a + (document.activeElement.dataset.c || '') : null;
       key = now; el.dataset.tone = o.tone || '';
       const hold = pressed && el.querySelector('.hold');
       if (hold && o.html.includes('data-a="hold"')) {                 // keep the pressed button in place, or the finger loses it
-        el.querySelector('h2').textContent = t('dontLet'); hold.classList.add('down'); hold.textContent = t('holdingMe'); el.querySelector('.me').innerHTML = root.Cast.svg(c, o.mood);
+        el.querySelector('h2').textContent = t('dontLet'); hold.classList.add('down'); hold.textContent = t('holdingMe'); el.querySelector('.me').innerHTML = root.Cast.svg(who, o.mood, true);
       } else {
-        el.innerHTML = `<header><b>${esc(m.p.name)}</b><span class="bar"><i></i></span></header><div class="me ${o.mood}">${root.Cast.svg(c, o.mood)}</div><div class="talk">${o.html}</div>`;
+        el.innerHTML = `<header><b>${esc(m.p.name)}</b><span class="bar"><i></i></span></header><div class="me ${o.mood}">${root.Cast.svg(who, o.mood, true)}</div><div class="talk">${o.html}</div>`;
         if (was) { const b = [...el.querySelectorAll('button')].find((x) => x.dataset.a + (x.dataset.c || '') === was); if (b) b.focus(); }
       }
     }

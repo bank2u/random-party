@@ -18,7 +18,7 @@ Musical chairs and the team race are agreed as reserves and are not built.
 |---|---|
 | `js/engine.js` | The rules. Plain JSON state, no DOM, no clock. Meant to move to a server as it is |
 | `js/text.js` | All words in English and Thai, and the questions |
-| `js/cast.js`, `js/gang.js` | The characters. Read `CAST.md` before drawing |
+| `js/cast.js` | The characters and who gets which. Read `CAST.md` before drawing |
 | `js/sample.js` | Made-up guests and prizes, and how the made-up guests play |
 | `js/screen.js`, `js/phone.js`, `js/host.js` | The three views |
 | `js/fx.js` | Paper bits and sound |

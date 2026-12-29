@@ -44,11 +44,14 @@ const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'ind
       for (let i = 0; i < 14 && (await p.evaluate(() => Trial.state.r)) < 1; i++) {
         const ph = await phase(p);
         if (ph === 'pick') await skip(p, 12000); if (ph === 'ready') await skip(p, 3000); if (ph === 'offer') await skip(p, 4000);
+        if (ph === 'offer') await p.evaluate(() => { const w = Engine.view(Trial.state).winners.find((x) => x.risk == null); if (w) Trial.look(w.id); });
         await p.waitForTimeout(130);
         const found = await p.evaluate(() => {
           const out = [], ph = document.getElementById('phone');
           if (document.documentElement.scrollWidth > innerWidth + 1) out.push('page is wider than the window');
-          if (ph.offsetParent) { const r = ph.getBoundingClientRect(); for (const b of ph.querySelectorAll('button,h2,p')) { const q = b.getBoundingClientRect(); if (q.left < r.left || q.right > r.right || q.bottom > r.bottom + 1) out.push('off the phone: ' + b.textContent); } if (ph.scrollHeight > ph.clientHeight + 1) out.push('phone scrolls'); }
+          if (ph.offsetParent) { const r = ph.getBoundingClientRect(); for (const b of ph.querySelectorAll('button,h2,p')) { const q = b.getBoundingClientRect(); if (q.left < r.left || q.right > r.right || q.bottom > r.bottom + 1) out.push('off the phone: ' + b.textContent); } if (ph.scrollHeight > ph.clientHeight + 1) out.push('phone scrolls');
+            const box = [...ph.querySelectorAll('.me svg,.talk button,.talk h2,.talk p')].filter((e) => e.matches('svg') || e.textContent).map((e) => [e, e.getBoundingClientRect()]);
+            box.forEach(([a, q], i) => box.slice(i + 1).forEach(([c, w]) => { if (Math.min(q.right, w.right) - Math.max(q.left, w.left) > 14 && Math.min(q.bottom, w.bottom) - Math.max(q.top, w.top) > 14) out.push(`overlap on the phone: ${a.textContent || 'character'} / ${c.textContent}`); })); }
           const k = document.querySelector('.screen').getBoundingClientRect(), s = k.width / 1920;
           for (const e of document.querySelectorAll('.scene h1,.scene h2,.scene b,.scene p,.scene span,.scene small')) { if (!e.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(); if (q.left < k.left - 2 || q.right > k.left + 1920 * s + 2 || q.bottom > k.top + 1080 * s + 2) out.push('off the screen: ' + e.textContent); }
           return out;
