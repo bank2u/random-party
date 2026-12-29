@@ -1,0 +1,66 @@
+/* Plays the trial in a real browser: phone, host, reload, and layout at four sizes. node game/tests/browser.js [folder for pictures] */
+const { chromium } = require('playwright'), assert = require('node:assert'), path = require('node:path');
+const shots = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'index.html');
+(async () => {
+  const browser = await chromium.launch(), errors = [], asked = [];
+  const open = async (width, height, more) => {
+    const p = await (await browser.newContext({ viewport: { width, height }, ...more })).newPage();
+    p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text())); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) asked.push(r.url()); });
+    await p.goto(url); return p;
+  };
+  const skip = (p, ms) => p.evaluate((n) => { for (let t = 0; t < n; t += 100) { Engine.tick(Trial.state, 100, Math.random); Sample.play(Trial.state, (a) => Engine.act(Trial.state, a, Math.random, 10), 1); } }, ms);
+  const phase = (p) => p.evaluate(() => Trial.state.phase), go = (p) => p.click('#go');
+
+  const playing = async () => {
+    const p = await open(1440, 900);
+    await go(p); await go(p);
+    await p.click('#phone .k.s1'); assert.equal(await p.evaluate(() => Trial.state.g.picks[1]), 1);
+    await p.click('#phone .k.s0'); assert.equal(await p.evaluate(() => Trial.state.g.picks[1]), 0);
+    assert.equal(await p.locator('#phone .k.s0').getAttribute('aria-pressed'), 'true');
+    await p.click('#pause'); assert.ok(await p.evaluate(() => Trial.state.paused)); assert.ok(await p.locator('#go').isDisabled()); await p.click('#pause');
+    const before = await p.evaluate(() => JSON.stringify([Trial.state.phase, Trial.state.g.q, Trial.state.g.picks[1]]));
+    await p.reload(); assert.equal(await p.evaluate(() => JSON.stringify([Trial.state.phase, Trial.state.g.q, Trial.state.g.picks[1]])), before, 'a reload keeps the round');
+    await p.click('#over'); assert.equal(await phase(p), 'pick', 'one press erases nothing'); await p.click('#over'); assert.equal(await phase(p), 'lobby');
+    // the balloon, by finger and by key
+    await p.selectOption('[data-round="1"]', 'balloon'); await p.evaluate(() => { Trial.state.rounds[0].game = 'balloon'; });
+    await go(p); await go(p); assert.equal(await phase(p), 'ready');
+    const b = await p.locator('#phone .hold').boundingBox();
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down();
+    await p.waitForTimeout(400); assert.ok(await p.evaluate(() => Trial.state.g.hold[1]), 'still held after a redraw');
+    await p.evaluate(() => Trial.act({ type: 'next' }));
+    await p.waitForTimeout(300); await p.mouse.up(); await p.waitForTimeout(150);
+    assert.ok(await p.evaluate(() => Trial.state.g.rel.some((x) => x.id === 1)), 'letting go counts');
+    // check in a guest who was late
+    await p.click('.people .absent'); await p.click('[data-do=here]'); assert.equal(await p.evaluate(() => Trial.state.guests.filter((x) => x.here).length), 71);
+    await p.fill('#newname', '<b>Zed</b>'); await p.press('#newname', 'Enter'); assert.equal(await p.locator('.people b b').count(), 0, 'names are text');
+  };
+
+  const layout = async (width, height, name, lang) => {
+    const p = await open(width, height);
+    if (lang) await p.click('#lang');
+    const bad = [];
+    for (const game of ['minority', 'doors', 'balloon']) {
+      await p.evaluate((g) => { const s = Engine.create(Sample.make()); s.rounds[0].game = g; Trial.state = s; }, game);
+      for (let i = 0; i < 14 && (await p.evaluate(() => Trial.state.r)) < 1; i++) {
+        const ph = await phase(p);
+        if (ph === 'pick') await skip(p, 12000); if (ph === 'ready') await skip(p, 3000); if (ph === 'offer') await skip(p, 4000);
+        await p.waitForTimeout(130);
+        const found = await p.evaluate(() => {
+          const out = [], ph = document.getElementById('phone');
+          if (document.documentElement.scrollWidth > innerWidth + 1) out.push('page is wider than the window');
+          if (ph.offsetParent) { const r = ph.getBoundingClientRect(); for (const b of ph.querySelectorAll('button,h2,p')) { const q = b.getBoundingClientRect(); if (q.left < r.left || q.right > r.right || q.bottom > r.bottom + 1) out.push('off the phone: ' + b.textContent); } if (ph.scrollHeight > ph.clientHeight + 1) out.push('phone scrolls'); }
+          const k = document.querySelector('.screen').getBoundingClientRect(), s = k.width / 1920;
+          for (const e of document.querySelectorAll('.scene h1,.scene h2,.scene b,.scene p,.scene span,.scene small')) { if (!e.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(); if (q.left < k.left - 2 || q.right > k.left + 1920 * s + 2 || q.bottom > k.top + 1080 * s + 2) out.push('off the screen: ' + e.textContent); }
+          return out;
+        });
+        found.forEach((f) => bad.push(`${name} ${game} ${ph}: ${f}`));
+        if (shots && ['pick', 'ready', 'offer', 'closing', 'cut'].includes(ph)) { await p.waitForTimeout(900); await p.screenshot({ path: path.join(shots, `${name}-${game}-${ph}.png`) }); }
+        if (ph === 'blow') await skip(p, 40000); else if (ph === 'cut') { await skip(p, 9000); await p.evaluate(() => Trial.act({ type: 'next' })); } else await p.evaluate(() => Trial.act({ type: 'next' }));
+      }
+    }
+    assert.deepEqual([...new Set(bad)], []);
+  };
+  await Promise.all([playing(), layout(1440, 900, 'laptop'), layout(1920, 1080, 'desk', true), layout(390, 844, 'mobile', true), layout(844, 390, 'sideways')]);
+  assert.deepEqual(errors, []); assert.deepEqual(asked, []);
+  await browser.close(); console.log('All good.');
+})().catch((e) => { console.error(e.message || e); process.exit(1); });

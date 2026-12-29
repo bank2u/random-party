@@ -28,6 +28,10 @@ npm install --no-save --no-package-lock playwright && npx playwright install chr
 
 `node tests/browser.js shots` also saves every screen, at projector, laptop and phone size, to a temporary folder and prints its path. Look at them after any visual change.
 
+## Two separate apps
+
+The gift board is the root of the repository. The lucky draw game is `game/`, with its own page, styles, scripts, fonts and tests, and its own guide in `game/README.md`. They share nothing. Everything below is about the gift board.
+
 ## Files
 
 | File | Holds |

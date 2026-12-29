@@ -1,0 +1,42 @@
+# Lucky draw
+
+A party lucky draw that guests play on their phones. This is a trial: the big screen, one phone and the host's desk on one page, with 78 made-up guests, 70 of them checked in. Nothing goes online. Open `index.html`.
+
+## The games
+
+- **Odd ones in.** Two choices. The smaller side stays in. Once no more than twice the number of prizes are left, the lights go out one by one until the winners remain. If everyone agrees, nobody is out. If the smaller side has fewer guests than prizes, all of it wins and the rest are drawn from the side that just went out.
+- **Hold on.** Hold the button while the balloon grows. The last to let go before it pops win.
+- **Pick a door.** Four doors, live counts, minds may change. Doors shut one at a time and each is equally likely to be the last. Then the lights go out until the winners remain.
+
+After a round winners may keep the prize or give it back for a bigger one. Not in the last round. A prize given back goes to the next guest in the saved order.
+
+Musical chairs and the team race are agreed as reserves and are not built.
+
+## Files
+
+| File | Holds |
+|---|---|
+| `js/engine.js` | The rules. Plain JSON state, no DOM, no clock. Meant to move to a server as it is |
+| `js/text.js` | All words in English and Thai, and the questions |
+| `js/cast.js`, `js/gang.js` | The characters. Read `CAST.md` before drawing |
+| `js/sample.js` | Made-up guests and prizes, and how the made-up guests play |
+| `js/screen.js`, `js/phone.js`, `js/host.js` | The three views |
+| `js/fx.js` | Paper bits and sound |
+| `js/main.js` | Holds the state, runs the clock, saves to localStorage under `lucky-draw-trial-v1` |
+
+## Rules that must hold
+
+- A result is settled and saved before anything about it shows. The balloon's moment is set when it starts to grow.
+- `Engine.view` is all the big screen and phones may know. It never hints at a saved result. A test checks this.
+- The host cannot see a result early or choose a winner. Drawing again for an absent winner is written in the history.
+- A guest wins at most once. Whoever has no phone, or does not answer in time, is played by the board.
+
+## Test
+
+```bash
+node --test game/tests/engine.test.js
+```
+
+```bash
+node game/tests/browser.js
+```
