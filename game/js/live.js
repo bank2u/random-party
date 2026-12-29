@@ -66,18 +66,17 @@
       if (last && last.m.v.light === 'stop') flush(); else if (!due) due = setTimeout(flush, 500);   // half a second of taps in one message: the free plan counts messages
       return true;
     };
-    root.Phone.attach($('phone'), play);
     const solo = root.Solo.make($('solo'), play);
     const draw = () => {
       const left = last.m.v.left, m = left == null || last.m.v.paused ? last.m : { ...last.m, v: { ...last.m.v, left: Math.max(0, left - (performance.now() - at)) } };
-      $('phone').hidden = m.phones; $('solo').hidden = !m.phones; $('mute').hidden = !m.phones;
+      $('solo').hidden = false; $('mute').hidden = !m.phones;
       foot.hidden = !CALM.includes(m.v.phase);                       // nothing to hit by mistake next to the game's button
-      if (m.phones) solo.render(m, { ...last.v, names }); else root.Phone.render(m);
+      solo.render(m, m.phones ? { ...last.v, names } : null);
     };
     show = () => { if (last.names) names = last.names; $('leave').hidden = false; draw(); };
-    hide = () => { $('phone').hidden = $('solo').hidden = $('leave').hidden = $('mute').hidden = true; foot.hidden = false; };
+    hide = () => { $('solo').hidden = $('leave').hidden = $('mute').hidden = true; foot.hidden = false; };
     const hear = () => { $('mute').textContent = t(loud ? 'soundOn' : 'soundOff'); $('mute').setAttribute('aria-pressed', loud); };
-    relang = () => { root.Phone.relang(); solo.relang(); hear(); }; hear();
+    relang = () => { solo.relang(); hear(); }; hear();
     $('mute').onclick = () => { loud = !loud; store('quiet', loud ? null : '1'); Fx.sound.set(loud); hear(); };
     setInterval(() => { if (last) draw(); }, 100);
     $('leave').onclick = () => { const w = ws; ws = null; cred = null; store(CRED, null); last = null; if (w) w.close(); gate(); };

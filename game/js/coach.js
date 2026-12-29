@@ -73,7 +73,7 @@
     if (now === key) return;
     key = now;
     const had = el.contains(document.activeElement) && document.activeElement.dataset.c;
-    el.innerHTML = `<div><h2>${esc(head)}</h2><p>${esc(more)}</p></div><div class="moves">${end ? `<button class="btn main" data-c="again">${t('c_again')}</button><button class="btn" data-c="other">${t('c_nextGame', t(after(v.game)))}</button>` : go ? `<button class="btn main" data-c="next">${esc(go)}</button>` : ''}<button class="btn" data-c="leave">${t('c_leave')}</button></div>`;
+    el.innerHTML = `<div><h2>${esc(head)}</h2><p>${esc(more)}</p></div><div class="moves">${end ? `<button class="btn main" data-c="again">${t('c_again')}</button><button class="btn" data-c="other">${t('c_nextGame')}<span>: ${t(after(v.game))}</span></button>` : go ? `<button class="btn main" data-c="next">${esc(go)}</button>` : ''}<button class="btn" data-c="leave">${t('c_leave')}</button></div>`;
     if (had) { const b = el.querySelector('.main'); if (b) b.focus(); }
   }
   function attach(node, does) {

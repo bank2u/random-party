@@ -67,8 +67,9 @@ Musical chairs is agreed as a reserve and is not built. Games are chosen round b
 | `js/text.js` | All words in English and Thai, and the questions |
 | `js/cast.js` | The characters and who gets which. Read `CAST.md` before drawing |
 | `js/sample.js` | Made-up guests and prizes, and how the made-up guests play |
-| `js/screen.js`, `js/phone.js`, `js/host.js` | The three views |
-| `js/solo.js` | A phone when there is no big screen: the stage and the button in one |
+| `js/screen.js`, `js/host.js` | The big screen and the host's desk |
+| `js/solo.js` | A guest's phone, with or without a big screen. Each moment has one of four shapes: `full` (the whole display is the button), `act` (one large button), `hero` (about this guest), `watch` (about everyone) |
+| `js/phone.js` | The phone of the draft games, in the trial only |
 | `js/fx.js` | Paper bits and sound |
 | `js/coach.js` | Trying one game: says what to do now and why you won or lost |
 | `js/main.js` | The trial: holds the state, runs the clock, saves to localStorage under `lucky-draw-trial-v1` |
