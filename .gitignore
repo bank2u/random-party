@@ -3,3 +3,5 @@
 .claude/skills/
 .agents/skills/
 node_modules/
+.dev.vars
+.wrangler/
