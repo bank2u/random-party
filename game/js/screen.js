@@ -186,7 +186,7 @@
   function render(v) {
     const lift = v.game === 'lift', doorish = (v.game === 'doors' || lift) && ['pick', 'locked', 'closing'].includes(v.phase), airy = ['ready', 'blow'].includes(v.phase);
     const now = [root.Text.lang, v.r, doorish ? 'doors' : v.phase, v.q, v.winners && JSON.stringify([v.winners, v.swaps]), v.phase === 'lobby' && v.here, v.stock, v.ask].join('/');
-    if (now !== key) { key = now; el.dataset.phase = v.phase; scene.innerHTML = build(v); sounds(v, true); } else sounds(v, false);
+    if (now !== key) { key = now; el.dataset.phase = v.phase; scene.innerHTML = build(v); }
     el.dataset.phase = v.phase; el.classList.toggle('paused', v.paused);
     const over = el.children[2]; if (v.paused !== was.paused || over.dataset.l !== root.Text.lang) { over.dataset.l = root.Text.lang; over.innerHTML = v.paused ? `<h1>${t('paused')}</h1>` : ''; }
     clock(v);
@@ -232,11 +232,12 @@
     }
     if (!airy) el.classList.remove('danger');
     folk(v);
+    sounds(v);                                                     // last: a picture that fails must never set off paper again and again
     was = { phase: v.phase, r: v.r, paused: v.paused, sec: v.left == null ? null : secs(v.left), shut: (v.shut || []).length, out: (v.out || []).length, rel: (v.released || []).length, cutDone: v.cutDone, beat: was.beat || 0, up: v.phase === 'run' ? tip(v) > 0 : null, sold: v.phase === 'trade' ? v.sales.length : 0, light: v.light, slipped: (v.slipped || []).length, twice: v.twice, open: v.winners ? v.winners.filter((w) => w.prize).length : 0 };
   }
 
-  function sounds(v, fresh) {
-    const S = root.Fx.sound, B = root.Fx.burst, entered = v.phase !== was.phase || v.r !== was.r;
+  function sounds(v) {
+    const S = root.Fx.sound, B = root.Fx.burst, entered = was.phase && (v.phase !== was.phase || v.r !== was.r);   // opening the page is not a moment to celebrate
     if (v.left != null && was.sec != null && secs(v.left) !== was.sec && secs(v.left) <= 5) S.tick();
     if ((v.shut || []).length > (was.shut || 0)) S.slam();
     if ((v.out || []).length > (was.out || 0)) S.off();

@@ -5,7 +5,7 @@
   const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
   let s, me = 1, saved = 0, last = performance.now(), sure = 0, loud = false, kept = null;   // kept: the whole party, set aside while one game is tried
 
-  const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.s && d.s.v === 1) { s = d.s; me = d.me || 1; kept = d.kept || null; T.lang = d.lang === 'th' ? 'th' : 'en'; } } catch (e) { /* start fresh */ } };
+  const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) T.lang = d.lang === 'th' ? 'th' : 'en'; if (d && d.s && d.s.v === E.VERSION && (!d.kept || d.kept.s.v === E.VERSION)) { s = d.s; me = d.me || 1; kept = d.kept || null; } } catch (e) { /* start fresh */ } };
   const save = () => { saved = performance.now(); try { localStorage.setItem(KEY, JSON.stringify({ s, me, kept, lang: T.lang })); } catch (e) { /* a private window still plays */ } };
   const act = (a) => { const ok = E.act(s, a, rng, T.questions.length); if (ok) { if (a.type !== 'tap') save(); draw(); } return ok; };
   const look = (id) => { if (id !== me && s.g && s.g.hold && s.g.hold[me]) E.act(s, { type: 'release', id: me }, rng, T.questions.length); me = id; save(); draw(); };
@@ -21,7 +21,7 @@
     $('lang').textContent = T.lang === 'th' ? 'English' : 'ไทย'; $('over').textContent = T.t('over');
   }
   $('cast').innerHTML = root.Cast.sheet();
-  load(); if (!s) s = E.create(Sample.make()); for (const x of [s, kept && kept.s]) if (x && !x.quiz) x.quiz = Sample.make().quiz;   // saved before the newer games
+  load(); if (!s) s = E.create(Sample.make());
   words(); Screen.attach($('screen')); Phone.attach($('phone'), act); Host.attach($('host'), act, look);
   Coach.attach($('coach'), (what) => { if (what === 'next') act({ type: 'next' }); else if (what === 'leave') leave(); else { const g = s.rounds[0].game; tryOne(what === 'again' ? g : Coach.after(g)); } });
   $('try').onchange = (e) => { const g = e.target.value; e.target.value = ''; e.target.blur(); if (g) tryOne(g); };
@@ -47,6 +47,7 @@
     if (s.phase !== before || now - saved > 1500) save();
     draw();
   }, 100);
-  draw(); if (document.fonts) document.fonts.ready.then(() => { Screen.relang(); draw(); });
+  try { draw(); } catch (e) { console.warn('The saved game could not be shown. Starting a new one.', e); s = E.create(Sample.make()); me = 1; kept = null; Screen.reset(); mode(); save(); draw(); }
+  if (document.fonts) document.fonts.ready.then(() => { Screen.relang(); draw(); });
   root.Trial = { get state() { return s; }, set state(x) { s = x; Screen.reset(); draw(); }, act, look };
 })(globalThis);

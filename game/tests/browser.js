@@ -89,6 +89,19 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2], part = process.arg
     await light('go'); await skip(p, 1500); await p.waitForTimeout(400); await shot('go'); await p.locator('#phone .tap').focus(); const was = (await taps())[0]; await p.keyboard.press('Enter'); assert.equal((await taps())[0], was + 1, 'keys work');
     await skip(p, 45000); await p.waitForTimeout(900); assert.equal(await phase(p), 'rushed'); await shot('end');
   };
+  /* what an earlier visit left behind must never spoil the page */
+  const leftovers = async () => {
+    const p = await open(1440, 900);
+    const visit = async (change) => {
+      await p.evaluate((change) => { const s = Engine.create(Sample.make()); s.rounds[0].game = 'balloon'; const go = () => Engine.act(s, { type: 'next' }, Math.random, 10); go(); go(); while (s.phase !== 'popped') { Engine.tick(s, 200, Math.random); Sample.play(s, (a) => Engine.act(s, a, Math.random, 10), 0); }
+        if (change === 'old') { s.v = 1; delete s.quiz; delete s.g.skip; } if (change === 'broken') delete s.g.skip; if (change === 'winners') go();
+        addEventListener('pagehide', () => localStorage.setItem('lucky-draw-trial-v1', JSON.stringify({ s, me: 1, kept: null, lang: 'th' }))); }, change);
+      await p.addInitScript(() => { window.shots = 0; addEventListener('DOMContentLoaded', () => 0); let fx; Object.defineProperty(window, 'Fx', { configurable: true, get: () => fx, set: (x) => { const b = x.burst; x.burst = (...a) => { window.shots++; b(...a); }; fx = x; } }); });
+      await p.reload(); await p.waitForTimeout(700); return p.evaluate(() => [Trial.state.phase, window.shots, Text.lang]);
+    };
+    assert.deepEqual(await visit('old'), ['lobby', 0, 'th']); assert.deepEqual(await visit('broken'), ['lobby', 0, 'th']); assert.deepEqual(await visit('winners'), ['winners', 0, 'th']);
+    await p.evaluate(() => { while (Trial.state.phase !== 'intro') Trial.act({ type: 'next' }); while (Trial.state.phase !== 'winners') { Trial.act({ type: 'next' }); Engine.tick(Trial.state, 500, Math.random); } }); await p.waitForTimeout(300); assert.ok(await p.evaluate(() => window.shots) > 0, 'real winners still get paper');
+  };
   const desk = async () => {
     const p = await open(1440, 900); await p.click('#lang'); await p.click('[data-tab=prizes]');
     await p.fill('.quiz [name=ask]', 'กาแฟกี่แก้ว?'); await p.fill('.quiz [name=answer]', '1,250'); await p.press('.quiz [name=answer]', 'Tab');
@@ -132,7 +145,7 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2], part = process.arg
     await p.click('[data-c=leave]'); assert.equal(await phase(p), 'intro', 'the party is still there'); assert.ok(await p.evaluate(() => Trial.state.t) < whole + 5000);
   };
   const go2 = (p) => p.evaluate(() => Trial.act({ type: 'next' }));
-  if (part !== '2') await Promise.all([rushing(1440, 900, 'laptop'), rushing(390, 844, 'mobile'), ...[[1440, 900, 'laptop', false], [390, 844, 'mobile', true], [844, 390, 'sideways', false]].map((a) => layout(...a, RUSH)), desk(), newer(1440, 900, 'laptop'), newer(390, 844, 'mobile')]);   // in two lots: too many pages at once slow each other's clocks
+  if (part !== '2') await Promise.all([leftovers(), rushing(1440, 900, 'laptop'), rushing(390, 844, 'mobile'), ...[[1440, 900, 'laptop', false], [390, 844, 'mobile', true], [844, 390, 'sideways', false]].map((a) => layout(...a, RUSH)), desk(), newer(1440, 900, 'laptop'), newer(390, 844, 'mobile')]);   // in two lots: too many pages at once slow each other's clocks
   if (part !== '1') await Promise.all([questions(1440, 900), questions(390, 844), trying(1440, 900, 'laptop'), trying(390, 844, 'mobile'), playing(), layout(1440, 900, 'laptop', false, OLD), layout(1440, 900, 'laptop', false, NEW), layout(1920, 1080, 'desk', true, OLD), layout(1920, 1080, 'desk', true, NEW), layout(390, 844, 'mobile', true, OLD), layout(390, 844, 'mobile', true, NEW), layout(844, 390, 'sideways', false, OLD), layout(844, 390, 'sideways', false, NEW)]);
   assert.deepEqual(errors, []); assert.deepEqual(asked, []);
   await browser.close(); console.log('All good.');

@@ -2,6 +2,7 @@
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
+  const VERSION = 2;                        // raise it whenever the saved state changes shape: an older save cannot be played on
   const DOORS = 4;
   const TIME = { pick: 20000, ready: 10000, offer: 10000, cut: 650, more: 10000, popMin: 10000, popMax: 35000, run: 12000, bell: 5000, trade: 40000, guess: 30000, roll: 9000, huddle: 9000, rush: 45000, grace: 500, twice: 10000 };
   const BEAT = { run: 100, trade: 250, rush: 250 };   // one point on the chart every so many ms
@@ -20,7 +21,7 @@
 
   function create({ guests, rounds, risk, quiz }) {
     return {
-      v: 1, t: 0, paused: false, phase: 'lobby', r: -1, risk: risk !== false, asked: [], seen: 0, log: [], g: null, quiz: quiz || { ask: '', unit: '', answer: 0 },
+      v: VERSION, t: 0, paused: false, phase: 'lobby', r: -1, risk: risk !== false, asked: [], seen: 0, log: [], g: null, quiz: quiz || { ask: '', unit: '', answer: 0 },
       rounds: rounds.map((r) => ({ game: r.game, prizes: r.prizes.slice(), slow: !!r.slow })),
       guests: guests.map((p, i) => ({ id: i + 1, name: p.name, here: p.here !== false, phone: p.phone || 'on', won: null, got: false })),
     };
@@ -432,5 +433,5 @@
     return v;
   }
 
-  root.Engine = { create, act, tick, view, step, waiting, guest, choices, shuffle, DOORS, TIME, GAMES };
+  root.Engine = { VERSION, create, act, tick, view, step, waiting, guest, choices, shuffle, DOORS, TIME, GAMES };
 })(globalThis);
