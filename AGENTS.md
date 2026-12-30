@@ -62,6 +62,18 @@ After a visual change, also look at the pictures: `node game/tests/browser.js <f
 
 Format with `npx prettier@3.6.2 --write .` from the root. CSS is not formatted by it: write one rule per line.
 
+## When a test fails
+
+Do not guess, and do not start with a longer wait. That guess was wrong here before: the wait was 3 seconds, the step took 0.06, and the real reason was a file saved during the run.
+
+1. Say what you know and what you only suspect. "Probably" is not a cause.
+2. Change one thing at a time, and make the failure come back on purpose. If you cannot, say so.
+3. Fix that cause, then run the same experiment again. A test that passes the second time by itself proves nothing.
+
+`tools/test.js` takes away the usual reasons: it runs on a copy, so you may edit files meanwhile; the system gives each server its own ports; and it stops everything it started. Run tests through it.
+
+When you write a test, wait for what should happen (`until`, `waitForFunction`) and not for a number of milliseconds. A fixed pause is only for showing that nothing happens, for a picture, or for playing time.
+
 ## Design skill
 
 `skills-lock.json` records the design skill used here. It is optional, about 120 MB, and stays out of git. To restore it: `npx skills install`.

@@ -41,3 +41,4 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **No React, no TypeScript, no build.** Both apps must open from `file://` at the venue with no internet, and the pages are small.
 - **Each lucky draw game has its own folder**, and the shared code names no game. Before this, one game was spread over 13 files.
 - **Docs are split by task**, so an agent reads one or two short pages. Claude and Gemini read the same `AGENTS.md`.
+- **Tests run on a copy of the project.** Saving a file during a run used to restart the test server, which looked like a wait that was too short. The owner asked for a lasting answer: find the cause before touching a time limit. The steps are in `AGENTS.md`.

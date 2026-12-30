@@ -10,12 +10,34 @@ const { spawn, execSync } = require('child_process'),
   fs = require('fs'),
   os = require('os'),
   path = require('path');
-const root = path.join(__dirname, '..'),
-  games = require('../game/games/order.json'),
+/* Everything runs on a copy, taken now. Files may then change while the tests run: without this, one save makes the
+   server start again and cuts off every phone, which looks like a test that waited too short a time. */
+const here = path.join(__dirname, '..'),
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'party-test-')),
+  root = path.join(home, 'copy'),
+  servers = new Set(),
+  tests = new Set();
+for (const f of execSync('git ls-files -coz --exclude-standard', { cwd: here }).toString().split('\0'))
+  if (f && fs.existsSync(path.join(here, f))) fs.cpSync(path.join(here, f), path.join(root, f));
+/* however this ends, no server and no copy stay behind */
+process.on('exit', () => {
+  for (const t of tests) t.kill();
+  for (const s of servers)
+    try {
+      process.kill(-s.pid, 'SIGKILL');
+    } catch (e) {
+      /* it had stopped */
+    }
+  fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+});
+for (const sign of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sign, () => process.exit(1));
+const games = require('../game/games/order.json'),
   [what, only] = process.argv.slice(2);
 const env = {
   ...process.env,
-  NODE_PATH: [process.env.NODE_PATH, execSync('npm root -g').toString().trim()].filter(Boolean).join(path.delimiter),
+  NODE_PATH: [process.env.NODE_PATH, path.join(here, 'node_modules'), execSync('npm root -g').toString().trim()]
+    .filter(Boolean)
+    .join(path.delimiter),
 };
 
 let failed = 0;
@@ -24,8 +46,10 @@ const run = (name, cmd, args) =>
     const began = Date.now(),
       p = spawn(cmd, args, { cwd: root, env });
     let out = '';
+    tests.add(p);
     for (const s of [p.stdout, p.stderr]) s.on('data', (x) => (out += x));
     p.on('close', (code) => {
+      tests.delete(p);
       console.log(`${code ? 'FAILED' : 'ok    '} ${name} (${Math.round((Date.now() - began) / 1000)} s)`);
       if (code) {
         failed++;
@@ -34,7 +58,7 @@ const run = (name, cmd, args) =>
           .filter((l) => !/^\s*(# Subtest|ok \d|duration_ms|type:|---|\.\.\.|1\.\.)/.test(l));
         console.log(lines.slice(-40).join('\n'));
       }
-      done();
+      done(!code);
     });
   });
 
@@ -69,7 +93,8 @@ async function ports() {
 
 async function online(names) {
   const [port, inspector] = await ports(),
-    home = fs.mkdtempSync(path.join(os.tmpdir(), 'lucky-draw-')),
+    data = path.join(home, names.join('-')),
+    log = data + '.log',
     url = `http://127.0.0.1:${port}`;
   const server = spawn(
     'npx',
@@ -82,12 +107,18 @@ async function online(names) {
       '--inspector-port',
       inspector,
       '--persist-to',
-      home,
+      data,
       '--var',
       'HOST_KEY:test-key',
     ],
-    { cwd: path.join(root, 'game'), env, detached: true, stdio: 'ignore' },
+    {
+      cwd: path.join(root, 'game'),
+      env,
+      detached: true,
+      stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')],
+    },
   );
+  servers.add(server);
   const up = async () => {
     for (let i = 0; i < 120; i++) {
       if ((await fetch(url + '/play').catch(() => ({}))).ok) return true;
@@ -96,8 +127,8 @@ async function online(names) {
   };
   try {
     if (!(await up())) throw new Error('The server did not start. Try it by hand: cd game && npx wrangler dev');
-    for (const mode of ['', 'phones'])
-      await run(`online ${names.join(', ')} ${mode}`, 'node', [
+    for (const mode of ['', 'phones']) {
+      const ok = await run(`online ${names.join(', ')} ${mode}`, 'node', [
         'game/tests/online.js',
         url,
         'test-key',
@@ -105,9 +136,15 @@ async function online(names) {
         names.join(),
         mode,
       ]);
+      if (!ok)
+        console.log('The end of the server log:\n' + fs.readFileSync(log, 'utf8').split('\n').slice(-15).join('\n'));
+    }
   } finally {
-    process.kill(-server.pid);
-    fs.rmSync(home, { recursive: true, force: true });
+    try {
+      process.kill(-server.pid);
+    } catch (e) {
+      /* it had stopped */
+    }
   }
 }
 

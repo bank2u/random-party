@@ -23,9 +23,14 @@ const join = (hello, on, origin = url) => {
   w.onerror = () => {};
   return w;
 };
-const until = async (f, what, ms = 20000) => {
-  const end = Date.now() + ms;
+/* One limit for every wait, and a long one: it costs nothing until something is broken. If a wait fails, the thing never
+   happened, so look for the reason and not for a longer limit. */
+const LIMIT = 45000;
+let gone = null; // set when the server cuts off the host: then nothing that follows means anything
+const until = async (f, what) => {
+  const end = Date.now() + LIMIT;
   while (!(await f())) {
+    if (gone) throw new Error(`${gone}, while waiting for ${what}`);
     if (Date.now() > end) throw new Error('Waited too long: ' + what);
     await nap(60);
   }
@@ -162,6 +167,7 @@ function bot(code, seen) {
   await until(async () => !(await host.isVisible('#qr')), 'the QR to close once the guest is in');
   await shot(phone, 'phone-lobby');
   const boss = join({ hello: 'host', key }, () => {});
+  boss.onclose = () => (gone = 'The server went away');
   await nap(300);
   const order = (a) => boss.send(JSON.stringify({ a }));
   for (let id = 2; id <= N; id++) order({ type: 'here', id, on: true });
@@ -176,7 +182,7 @@ function bot(code, seen) {
         leaks++;
     }),
   );
-  await until(() => desk.d.guests.filter((p) => p.phone === 'on').length === N, 'all phones', 30000);
+  await until(() => desk.d.guests.filter((p) => p.phone === 'on').length === N, 'all phones');
   log(N + ' phones on');
   const screen = await page(1920, 1080);
   await screen.goto(url + '/screen');
@@ -197,6 +203,7 @@ function bot(code, seen) {
   const turn = desk.turn;
   order({ type: 'next', turn });
   order({ type: 'next', turn });
+  await until(() => desk.d.phase !== 'lobby', 'the first round');
   await nap(400);
   assert.equal(desk.d.phase, 'intro', 'a double press counts once');
 
@@ -204,6 +211,7 @@ function bot(code, seen) {
     seen = {};
   let stopped = false;
   for (const end = Date.now() + 260000; desk.d.phase !== 'end'; ) {
+    assert.ok(!gone, gone);
     assert.ok(Date.now() < end, 'the party never ended at ' + desk.d.phase);
     const d = desk.d,
       demo = d.view.demo ? 'demo-' : '',
@@ -221,12 +229,8 @@ function bot(code, seen) {
     if (d.phase === 'intro' && !seen.practice) {
       seen.practice = 1;
       order({ type: 'next', demo: true, turn: desk.turn });
-      await until(() => desk.d.view.demo, 'the practice', 15000);
-      await until(
-        () => phone.locator('header i', { hasText: /./ }).isVisible(),
-        'the word practice on the phone',
-        15000,
-      );
+      await until(() => desk.d.view.demo, 'the practice');
+      await until(() => phone.locator('header i', { hasText: /./ }).isVisible(), 'the word practice on the phone');
       continue;
     }
     if (d.phase === 'intro' && !seen.real) {
@@ -239,7 +243,7 @@ function bot(code, seen) {
       seen['hand ' + demo + d.r] = 1;
       if (late) await nap(5000);
       await press(phone.locator(hand));
-      await until(() => did(desk.d.g), 'the phone to reach the desk', 15000);
+      await until(() => did(desk.d.g), 'the phone to reach the desk');
     }
     // everyone is answering: give them time before the host moves on
     if (d.view.left != null && d.todo && d.phase !== 'offer') {
@@ -256,12 +260,12 @@ function bot(code, seen) {
       await nap(1500);
       lost.slice(0, 2).forEach((b) => b.open());
       await nap(5200); // two come back in time, three do not
-      assert.equal(desk.d.guests.filter((p) => p.phone === 'off').length, 3);
+      const off = () => desk.d.guests.filter((p) => p.phone === 'off').length;
+      await until(() => off() === 3, 'three phones to be lost');
       lost.slice(2).forEach((b) => b.open());
-      await nap(800);
-      assert.equal(desk.d.guests.filter((p) => p.phone === 'off').length, 0);
+      await until(() => off() === 0, 'them to come back');
       order({ type: 'pause' });
-      await nap(500);
+      await until(() => desk.d.paused, 'the pause');
       const left = desk.d.view.left;
       await nap(1200);
       assert.equal(desk.d.view.left, left, 'a pause holds the clock');
@@ -271,9 +275,9 @@ function bot(code, seen) {
       // the projector may come or go in the middle of a party
       seen.flip = 1;
       order({ type: 'mode', phones: false });
-      await until(() => phone.isVisible('#solo.lean'), 'the plain phone', 3000);
+      await until(() => phone.isVisible('#solo.lean'), 'the plain phone');
       order({ type: 'mode', phones: true });
-      await until(() => phone.isVisible('#solo:not(.lean)'), 'the whole game on the phone', 3000);
+      await until(() => phone.isVisible('#solo:not(.lean)'), 'the whole game on the phone');
     }
     if (d.phase === 'offer') {
       await nap(1800);
