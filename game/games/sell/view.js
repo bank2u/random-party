@@ -50,13 +50,17 @@
     build: (v, { head, board }) =>
       head(
         v,
-        v.phase === 'bell' ? t('bellSoon') : v.phase === 'closed' ? t('marketEnd', T.baht(Math.max(...v.chart))) : ' ',
+        v.phase === 'bell'
+          ? t('sell_screen_opensSoon')
+          : v.phase === 'closed'
+            ? t('sell_all_closedAtTop', T.baht(Math.max(...v.chart)))
+            : ' ',
       ) +
       `<div class="plot low">${chart(v)}</div>` +
-      board(t('bestSales')),
+      board(t('sell_screen_bestSales')),
     live(v, { $, text }) {
       if (v.phase === 'trade') {
-        text('header h1', t('priceNow', T.baht(now(v))));
+        text('header h1', t('sell_screen_price', T.baht(now(v))));
         $('header h1').style.fontSize = '112px';
       }
       draw(v, $);
@@ -93,9 +97,9 @@
     live(v, m, { $, put, shape }) {
       const p = v.phase,
         price = v.chart ? now(v) : m.v.price;
-      put('.px', m.v.price != null ? t('atPrice', T.baht(m.v.price)) : '');
+      put('.px', m.v.price != null ? t('sell_phone_buttonPrice', T.baht(m.v.price)) : '');
       if ($('.price') && price != null) {
-        put('.price', p === 'closed' ? t('marketEnd', T.baht(Math.max(...v.chart))) : T.baht(price));
+        put('.price', p === 'closed' ? t('sell_all_closedAtTop', T.baht(Math.max(...v.chart))) : T.baht(price));
         $('.price').classList.toggle('long', p === 'closed');
       }
       if (!$('.ln')) return;
@@ -132,10 +136,17 @@
         g.innerHTML = dots;
       }
       const best = v.board && v.board[0];
-      put('.now2', best ? t('bestNow', v.names[best.id], T.baht(best.n), v.sold) : p === 'trade' ? t('noSales') : '');
+      put(
+        '.now2',
+        best
+          ? t('sell_phone_bestSoFar', v.names[best.id], T.baht(best.n), v.sold)
+          : p === 'trade'
+            ? t('sell_all_nobodySold')
+            : '',
+      );
     },
     you(v, m, { more }) {
-      if (v.phase === 'bell') return ['idle', '', t('oneShare'), t('sellOnce')];
+      if (v.phase === 'bell') return ['idle', '', t('sell_phone_youHaveOneShare'), t('sell_phone_onlyOnce')];
       if (!m.sale)
         return m.auto
           ? ['nervous', '', t('boardPlays')]
@@ -144,16 +155,22 @@
               '',
               '',
               '',
-              `<button data-a="sell" class="k sell"><b>${t('sellNow')}</b><span class="px"></span></button>`,
+              `<button data-a="sell" class="k sell"><b>${t('sell_all_sellNow')}</b><span class="px"></span></button>`,
             ];
-      const at = t('soldAt', T.baht(m.sale.p));
+      const at = t('sell_all_youSoldAt', T.baht(m.sale.p));
       if (v.phase === 'closed')
-        return m.top ? ['happy', 'gold', t('youWin'), at] : ['out', '', at, t('outNow') + (more ? '. ' + more : '')];
+        return m.top
+          ? ['happy', 'gold', t('youWin'), at]
+          : ['out', '', at, t('outThisRound') + (more ? '. ' + more : '')];
       return [
         m.top ? 'happy' : 'out',
         m.top ? 'gold' : '',
         at,
-        m.rank ? t('rankNow', m.rank, v.sold) : m.top ? t('soldTop') : t('soldLow'),
+        m.rank
+          ? t('sell_phone_yourRank', m.rank, v.sold)
+          : m.top
+            ? t('sell_phone_youAreAmongBest')
+            : t('sell_all_othersSoldHigher'),
       ];
     },
     does: { sell: (b, m) => ({ type: 'sell', beat: m.v.beat }) },
@@ -164,27 +181,31 @@
     then: { bell: 'trade', trade: 'closed' },
     acted: (v) => (v.phase === 'trade' ? v.sales.length : null),
     status(id, v, g) {
-      if (v.phase !== 'bell') return g.sold[id] ? ['done', T.baht(g.sold[id].p)] : ['todo', t('st_todo')];
+      if (v.phase !== 'bell') return g.sold[id] ? ['done', T.baht(g.sold[id].p)] : ['todo', t('status_todo')];
     },
     playFor: (id, v, g, { button }) =>
-      v.phase === 'trade' && g.pool.includes(id) && !g.sold[id] ? button('sell', t('sellNow')) : '',
+      v.phase === 'trade' && g.pool.includes(id) && !g.sold[id] ? button('sell', t('sell_all_sellNow')) : '',
     does: { sell: () => ({ type: 'sell' }) },
   };
 
   /* ---- the trial ---- */
   const coach = {
-    goal: ['c_sGoal', 'c_sMore'],
+    goal: ['sell_coach_goal', 'sell_coach_goalMore'],
     say(v, g, me, go) {
       const mine = g.sold && g.sold[me],
         top = v.board.some((x) => x.id === me);
-      if (v.phase === 'bell') return [t('c_sBell'), t('c_sMore', v.n)];
+      if (v.phase === 'bell') return [t('sell_coach_getReady'), t('sell_coach_goalMore', v.n)];
       if (v.phase === 'closed')
-        return [t(top ? 'c_sWon' : 'c_lost'), t('c_sEnd', T.baht(mine.p), T.baht(v.board[v.board.length - 1].n)), go];
+        return [
+          t(top ? 'sell_coach_won' : 'coach_lost'),
+          t('sell_coach_result', T.baht(mine.p), T.baht(v.board[v.board.length - 1].n)),
+          go,
+        ];
       return !mine
-        ? [t('c_sGo'), t('c_sGoMore')]
+        ? [t('sell_coach_sellOnce'), t('sell_coach_sellOnceMore')]
         : top
-          ? [t('c_sTop', v.n), t('c_sTopMore')]
-          : [t('soldLow'), t('soldAt', T.baht(mine.p))];
+          ? [t('sell_coach_amongBest', v.n), t('sell_coach_amongBestMore')]
+          : [t('sell_all_othersSoldHigher'), t('sell_all_youSoldAt', T.baht(mine.p))];
     },
   };
   const bot = {
@@ -203,6 +224,6 @@
     coach,
     bot,
     value: (n) => T.baht(n),
-    empty: (v, small) => (small && v.phase === 'bell' ? '' : t('noSales')),
+    empty: (v, small) => (small && v.phase === 'bell' ? '' : t('sell_all_nobodySold')),
   });
 })(globalThis);

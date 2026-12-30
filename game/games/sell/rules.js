@@ -51,7 +51,7 @@
     for (const id of held) g.sold[id] = { p: g.path[beat(s)], at: s.t }; // the bell sells whatever is left
     g.line = dearest(s).map((x) => x.id);
     s.phase = 'closed';
-    note(s, 'closed', held.length);
+    note(s, 'sell_log_closed', held.length);
   }
   const allSold = (s) => s.g.alive.every((id) => s.g.sold[id]);
   /* which point of the chart a sale belongs to */

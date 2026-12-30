@@ -42,3 +42,4 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **Each lucky draw game has its own folder**, and the shared code names no game. Before this, one game was spread over 13 files.
 - **Docs are split by task**, so an agent reads one or two short pages. Claude and Gemini read the same `AGENTS.md`.
 - **Tests run on a copy of the project.** Saving a file during a run used to restart the test server, which looked like a wait that was too short. The owner asked for a lasting answer: find the cause before touching a time limit. The steps are in `AGENTS.md`.
+- **A word of a game is named `<game>_<where>_<what>`**, such as `sell_phone_onlyOnce`. The owner chose this so that new games follow the same way. The list of places is in `game/docs/new-game.md`, and a test checks the shape and finds words nobody uses.

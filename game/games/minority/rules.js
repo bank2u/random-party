@@ -49,7 +49,7 @@
     }
     g.endsAt = null;
     s.phase = 'locked';
-    note(s, 'locked', Object.keys(g.auto).length);
+    note(s, 'log_locked', Object.keys(g.auto).length);
   }
 
   function reveal(s) {
