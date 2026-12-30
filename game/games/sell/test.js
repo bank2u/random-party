@@ -38,3 +38,18 @@ test('sell: the chart never runs ahead of the clock', () => {
   });
   assert.equal(s.phase, 'end');
 });
+
+test('sell: the market stays open to the bell when all have sold, so the chart never jumps to its end', () => {
+  const rng = seeded(7),
+    s = party(30, ['sell'], [5]);
+  start(s, rng);
+  E.tick(s, 5000, rng);
+  for (const id of s.g.alive) E.act(s, { type: 'sell', id }, rng);
+  let shown = 1;
+  while (s.phase === 'trade') {
+    shown = E.view(s).chart.length;
+    E.tick(s, 250, rng);
+  }
+  assert.equal(s.t - s.g.openAt, 40000);
+  assert.equal(E.view(s).chart.length - shown, 1);
+});

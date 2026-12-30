@@ -53,7 +53,6 @@
     s.phase = 'closed';
     note(s, 'sell_log_closed', held.length);
   }
-  const allSold = (s) => s.g.alive.every((id) => s.g.sold[id]);
   /* which point of the chart a sale belongs to */
   const spotOf = (v, at) => Math.max(0, Math.min(v.beats, Math.round((at - v.opened) / BEAT)));
 
@@ -72,14 +71,13 @@
       if (s.phase === 'bell' && s.t >= g.endsAt) open(s, rng);
       else if (s.phase === 'trade') {
         for (const id of g.alive) if (!g.sold[id] && g.autoAt[id] <= s.t) sell(s, id);
-        if (s.t - g.openAt >= TIME.trade || allSold(s)) close(s);
+        if (s.t - g.openAt >= TIME.trade) close(s); // never sooner, even when all have sold: the chart would jump to its end
       }
     },
     moves: {
       sell(s, a) {
         if (s.phase !== 'trade' || s.g.sold[a.id]) return false;
         sell(s, a.id, a.beat);
-        if (allSold(s)) close(s);
         return true;
       },
     },
