@@ -1,8 +1,14 @@
 # The same command as on your own machine: node tools/test.js
 name: test
+# On every push to a branch, not on the pull request: the result is then ready when the owner says "pub"
 on:
-  pull_request:
+  push:
+    branches-ignore: [main]
   workflow_dispatch:
+# a newer push makes the older run useless
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -19,5 +25,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
+      - run: npm install --no-save --no-package-lock playwright && npx playwright install --only-shell chromium # GitHub's machine has the libraries already
       - run: node tools/test.js ${{ matrix.part }}

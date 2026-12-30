@@ -26,7 +26,7 @@ They share nothing. A change to one never touches the other.
 ## Working with the owner
 
 - The repository is public. Never commit guest lists, real names or Excel files. Never ask for a password or key in chat, and never commit one.
-- `main` is live at https://bank2u.github.io/random-party/ about a minute after a merge. Work on a branch, and merge only when the owner asks. "pub" means open a pull request, merge it, then check the live site.
+- `main` is live at https://bank2u.github.io/random-party/ about a minute after a merge. Work on a branch, and merge only when the owner asks. "pub" means open a pull request, merge it, then check the live site. Merge only when the checks of that very commit are green and the branch holds the latest `main`.
 - Do not bring back a game or an idea that `docs/decisions.md` lists as dropped.
 
 ## Language and tokens
@@ -56,7 +56,7 @@ Good for one game, one bug or one set of words. Keep work that touches everythin
 node tools/test.js
 ```
 
-Runs everything except the server, in about half a minute, and prints details only for what failed. For one part: `node tools/test.js rules`, `board`, `trial`, a game such as `sell`, or `online` for 70 phones on the real server code (`online sell phones` for one game in one mode). GitHub runs the same on every pull request.
+Runs everything except the server, in about half a minute, and prints details only for what failed. For one part: `node tools/test.js rules`, `board`, `trial`, a game such as `sell`, or `online` for 70 phones on the real server code (`online sell phones` for one game in one mode). GitHub runs the same on every push to a branch, so push as soon as the work is done.
 
 After a visual change, also look at the pictures: `node game/tests/browser.js <folder> <game>` or `node tests/browser.js shots`.
 
