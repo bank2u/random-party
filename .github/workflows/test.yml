@@ -1,23 +1,30 @@
-# The same command as on your own machine: node tools/test.js
+# Temporary experiment, to be replaced by the real file: does installing wrangler four times at once fail?
 name: test
 on:
   pull_request:
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  test:
+  lab:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        part: ['', online]
-    name: ${{ matrix.part || 'rules and browser' }}
+        way: [together, first]
+        n: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
-      - run: node tools/test.js ${{ matrix.part }}
+      - working-directory: game
+        shell: bash {0}
+        run: |
+          npm --version
+          [ ${{ matrix.way }} = first ] && npx --yes wrangler --version
+          for i in 1 2 3 4; do (npx --yes wrangler dev --port $((9100+i)) --inspector-port $((9200+i)) --persist-to /tmp/d$i --var HOST_KEY:t > /tmp/$i.log 2>&1 < /dev/null; echo "ended $?" >> /tmp/$i.log) & done
+          sleep 40
+          up=0; for i in 1 2 3 4; do curl -sf -o /dev/null http://127.0.0.1:$((9100+i))/play && up=$((up+1)) || { echo "=== $i is down"; cat /tmp/$i.log; }; done
+          echo "RESULT ${{ matrix.way }} up=$up"
+          [ $up = 4 ] || { for f in ~/.npm/_logs/*; do echo "--- $f"; grep -iE "error|warn|exit|code|lock" $f | tail -25; done; exit 1; }
