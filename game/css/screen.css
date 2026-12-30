@@ -1,33 +1,70 @@
 /* The big screen in the same cut paper as the phones. Every number is a pixel of 1920 x 1080. */
 #screen,.screen{--bg:var(--ink);--fg:#fff;--panel:var(--night)}
 #screen[data-ground=red] .screen,#screen[data-ground=red]{--bg:var(--red);--panel:var(--ink)}
-#screen[data-ground=sky],#screen[data-ground=sky] .screen{--bg:var(--sky);--fg:var(--ink);--panel:var(--ink)}#screen[data-ground=pink],#screen[data-ground=pink] .screen{--bg:var(--pink);--fg:var(--ink);--panel:var(--ink)}#screen[data-ground=win],#screen[data-ground=win] .screen{--bg:var(--butter);--fg:var(--ink);--panel:var(--ink)}
+#screen[data-ground=sky],#screen[data-ground=sky] .screen{--bg:var(--sky);--fg:var(--ink);--panel:var(--ink)}
+#screen[data-ground=pink],#screen[data-ground=pink] .screen{--bg:var(--pink);--fg:var(--ink);--panel:var(--ink)}
+#screen[data-ground=win],#screen[data-ground=win] .screen{--bg:var(--butter);--fg:var(--ink);--panel:var(--ink)}
 
 #screen,.screen{background:var(--bg);color:var(--fg);font-family:Mitr,Tahoma,sans-serif}
 .screen::before,.screen::after{display:none}
 .scene header p,.scene header h2,.board h3,.intro p,.intro h2,.lobby .count,.rolling strong,.entry span{color:var(--fg)}
-.scene header p{font-size:34px}.scene header h2{font-size:36px;font-weight:500}
-.clock{width:128px;min-width:0;height:128px;padding:0;border-radius:50%;background:var(--panel);color:#fff;font:600 68px/128px Mitr,sans-serif}.clock.hot{background:var(--panel);color:var(--butter)}
+.scene header p{font-size:34px}
+.scene header h2{font-size:36px;font-weight:500}
+.clock{width:128px;min-width:0;height:128px;padding:0;border-radius:50%;background:var(--panel);color:#fff;font:600 68px/128px Mitr,sans-serif}
+.clock.hot{background:var(--panel);color:var(--butter)}
 
 /* everyone stands on a sheet of sky */
-[data-phase=lobby] .scene::before{content:"";position:absolute;inset:292px -960px -40px;background:var(--sky);clip-path:polygon(0 80px,100% 0,100% 100%,0 100%)}[data-phase=lobby] .folk{color:var(--ink)}
-.lobby{inset:58px 80px auto}.lobby h1{font-size:170px}.lobby p{font-size:44px;align-items:baseline}.lobby .count{font-size:170px;font-weight:600}
-.intro p{font-size:40px}.intro h2{font-size:50px;font-weight:500;line-height:1.35}.intro ul{background:#fff;border-radius:14px;font-weight:600}.intro li:first-child{color:var(--mute)}
+[data-phase=lobby] .scene::before{content:"";position:absolute;inset:292px -960px -40px;background:var(--sky);clip-path:polygon(0 80px,100% 0,100% 100%,0 100%)}
+[data-phase=lobby] .folk{color:var(--ink)}
+.lobby{inset:58px 80px auto}
+.lobby h1{font-size:170px}
+.lobby p{font-size:44px;align-items:baseline}
+.lobby .count{font-size:170px;font-weight:600}
+.intro p{font-size:40px}
+.intro h2{font-size:50px;font-weight:500;line-height:1.35}
+.intro ul{background:#fff;border-radius:14px;font-weight:600}
+.intro li:first-child{color:var(--mute)}
 
 /* two sheets, cut on a slant */
-.sides{inset:206px 0 292px;gap:0;z-index:0}.side{--cut:80px;border:0;border-radius:0;box-shadow:none}#screen .s0{margin-right:-40px;clip-path:polygon(0 0,100% 0,calc(100% - var(--cut)) 100%,0 100%)}#screen .s1{margin-left:-40px;background:var(--red);color:#fff;clip-path:polygon(var(--cut) 0,100% 0,100% 100%,0 100%)}
-.sides.shown{bottom:0}.shown .side{padding:26px 110px 0 80px}.shown .s1{padding:26px 80px 0 130px}.shown .side strong{font-weight:600}
-#screen .s0.lose{background:#6990aa;color:var(--ink)}#screen .s1.lose{background:#7d2414}
+.sides{inset:206px 0 292px;gap:0;z-index:0}
+.side{--cut:80px;border:0;border-radius:0;box-shadow:none}
+#screen .s0{margin-right:-40px;clip-path:polygon(0 0,100% 0,calc(100% - var(--cut)) 100%,0 100%)}
+#screen .s1{margin-left:-40px;background:var(--red);color:#fff;clip-path:polygon(var(--cut) 0,100% 0,100% 100%,0 100%)}
+.sides.shown{bottom:0}
+.shown .side{padding:26px 110px 0 80px}
+.shown .s1{padding:26px 80px 0 130px}
+.shown .side strong{font-weight:600}
+#screen .s0.lose{background:#6990aa;color:var(--ink)}
+#screen .s1.lose{background:#7d2414}
 /* on a screen wider than 16 to 9 the two sheets run on to the edges */
-.sides{--l:var(--sky);--r:var(--red)}.sides:has(.s0.lose){--l:#6990aa}.sides:has(.s1.lose){--r:#7d2414}.sides::before,.sides::after{content:"";position:absolute;top:0;bottom:0;width:961px;right:calc(100% - 1px);background:var(--l)}.sides::after{right:auto;left:calc(100% - 1px);background:var(--r)}
+.sides{--l:var(--sky);--r:var(--red)}
+.sides:has(.s0.lose){--l:#6990aa}
+.sides:has(.s1.lose){--r:#7d2414}
+.sides::before,.sides::after{content:"";position:absolute;top:0;bottom:0;width:961px;right:calc(100% - 1px);background:var(--l)}
+.sides::after{right:auto;left:calc(100% - 1px);background:var(--r)}
 [data-phase=reveal] .who.inky b{color:inherit}
 [data-phase=reveal] .who b{padding:0 6px;border-radius:8px;background:var(--ink);color:#fff!important;width:max-content;max-width:none;margin:auto}
 .tally{background:var(--panel);color:#fff;font-weight:500;border-radius:14px;bottom:310px}
 
 /* the market */
-.chart text{font:500 28px Mitr,sans-serif;fill:currentColor}.chart .rule{stroke:currentColor}.hill{fill:var(--leaf)}.plot.low .ln{stroke:var(--ink);stroke-width:7}.plot.low .tip{fill:var(--butter);stroke:var(--ink)}.dots circle{fill:#fff;stroke:var(--ink)}
-.board li{border-radius:12px}.board li:nth-child(odd){background:color-mix(in srgb,currentColor 12%,transparent)}.board .none{background:none!important;color:inherit}.board b,.board strong{font-weight:600}
+.chart text{font:500 28px Mitr,sans-serif;fill:currentColor}
+.chart .rule{stroke:currentColor}
+.hill{fill:var(--leaf)}
+.plot.low .ln{stroke:var(--ink);stroke-width:7}
+.plot.low .tip{fill:var(--butter);stroke:var(--ink)}
+.dots circle{fill:#fff;stroke:var(--ink)}
+.board li{border-radius:12px}
+.board li:nth-child(odd){background:color-mix(in srgb,currentColor 12%,transparent)}
+.board .none{background:none!important;color:inherit}
+.board b,.board strong{font-weight:600}
 
 /* prizes */
-.card{border-radius:14px;background:var(--ink);color:#fff}.card p{font-weight:600}.card.open{background:#fff}.card.open small{color:var(--mute)}.card.risk{background:var(--red);color:#fff}.card.risk small{color:#fff}.who.star b{border-radius:8px;color:#fff}
-.ending h1{font-size:92px}.entry span{font-weight:500}
+.card{border-radius:14px;background:var(--ink);color:#fff}
+.card p{font-weight:600}
+.card.open{background:#fff}
+.card.open small{color:var(--mute)}
+.card.risk{background:var(--red);color:#fff}
+.card.risk small{color:#fff}
+.who.star b{border-radius:8px;color:#fff}
+.ending h1{font-size:92px}
+.entry span{font-weight:500}

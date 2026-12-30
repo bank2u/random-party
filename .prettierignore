@@ -1,0 +1,10 @@
+# someone else's file, and files where one short line per rule reads better
+game/js/qrcode.js
+*.css
+*.html
+*.md
+*.woff2
+.claude/
+.agents/
+.taste-skill/
+game/.wrangler/

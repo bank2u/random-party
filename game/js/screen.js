@@ -1,20 +1,58 @@
 /* The big screen: a 1920 x 1080 picture, scaled to fit. Every guest is one character that walks from scene to scene. */
 (function (root) {
   'use strict';
-  const { t, two, side: label, num, baht } = new Proxy({}, { get: (_, k) => (...a) => root.Text[k](...a) });
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const {
+    t,
+    two,
+    side: label,
+    num,
+    baht,
+  } = new Proxy(
+    {},
+    {
+      get:
+        (_, k) =>
+        (...a) =>
+          root.Text[k](...a),
+    },
+  );
+  const esc = (s) =>
+    String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const pen = document.createElement('canvas').getContext('2d');
-  const fit = (text, size, width, weight) => { pen.font = `${weight || 700} 100px Mitr, Tahoma, sans-serif`; return Math.floor(Math.min(size, (width / pen.measureText(text).width) * 98)); };
+  const fit = (text, size, width, weight) => {
+    pen.font = `${weight || 700} 100px Mitr, Tahoma, sans-serif`;
+    return Math.floor(Math.min(size, (width / pen.measureText(text).width) * 98));
+  };
   /* the paper every page stands on, so a phone and the big screen are the same colour in the same moment */
-  const ground = (v) => (['lobby', 'end'].includes(v.phase) ? 'red' : v.winners ? 'win' : v.phase === 'cut' || (v.game === 'minority' && v.phase !== 'intro') ? 'ink' : { minority: 'red', sell: 'sky', guess: 'pink' }[v.game] || 'ink');
-  let el, art, scene, host, key = '', was = {}, tokens = new Map(), mine = 0, W = 116, H = 150;
+  const ground = (v) =>
+    ['lobby', 'end'].includes(v.phase)
+      ? 'red'
+      : v.winners
+        ? 'win'
+        : v.phase === 'cut' || (v.game === 'minority' && v.phase !== 'intro')
+          ? 'ink'
+          : { minority: 'red', sell: 'sky', guess: 'pink' }[v.game] || 'ink';
+  let el,
+    art,
+    scene,
+    host,
+    key = '',
+    was = {},
+    tokens = new Map(),
+    mine = 0,
+    W = 116,
+    H = 150;
 
   function attach(node) {
     host = node;
-    host.innerHTML = '<div class="screen"><div class="scene"></div><div class="folk"></div><div class="over"></div><canvas class="paper" aria-hidden="true"></canvas></div>';
-    el = host.firstChild; scene = el.children[0]; art = el.children[1];
+    host.innerHTML =
+      '<div class="screen"><div class="scene"></div><div class="folk"></div><div class="over"></div><canvas class="paper" aria-hidden="true"></canvas></div>';
+    el = host.firstChild;
+    scene = el.children[0];
+    art = el.children[1];
     root.Fx.attach(el.querySelector('canvas'));
-    new ResizeObserver(size).observe(host); size();
+    new ResizeObserver(size).observe(host);
+    size();
   }
   function size() {
     const k = Math.min(host.clientWidth / 1920, host.clientHeight / 1080) || 0.1;
@@ -23,41 +61,120 @@
 
   /* ---- places for characters: { x, y, s, mood, cls }. x and y are the middle of the feet. ---- */
   function grid(ids, box, max, extra) {
-    const out = {}, n = ids.length;
+    const out = {},
+      n = ids.length;
     if (!n) return out;
-    let s = max, cols = 1;
-    for (; s > 0.3; s -= 0.02) { cols = Math.max(1, Math.floor(box.w / (W * s))); if (Math.ceil(n / cols) * H * s <= box.h) break; }
-    let rows = Math.ceil(n / cols); cols = Math.ceil(n / rows);
-    const gapX = Math.min(box.w / cols, W * s * 1.35), gapY = Math.min(box.h / rows, H * s * 1.25), top = box.end ? box.y + box.h - rows * gapY : box.y + (box.h - rows * gapY) / 2;
+    let s = max,
+      cols = 1;
+    for (; s > 0.3; s -= 0.02) {
+      cols = Math.max(1, Math.floor(box.w / (W * s)));
+      if (Math.ceil(n / cols) * H * s <= box.h) break;
+    }
+    let rows = Math.ceil(n / cols);
+    cols = Math.ceil(n / rows);
+    const gapX = Math.min(box.w / cols, W * s * 1.35),
+      gapY = Math.min(box.h / rows, H * s * 1.25),
+      top = box.end ? box.y + box.h - rows * gapY : box.y + (box.h - rows * gapY) / 2;
     ids.forEach((id, i) => {
-      const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols;
-      out[id] = Object.assign({ x: box.x + box.w / 2 + ((i % cols) - (inRow - 1) / 2) * gapX, y: top + (r + 1) * gapY - 6, s }, extra);
+      const r = Math.floor(i / cols),
+        inRow = r === rows - 1 ? n - r * cols : cols;
+      out[id] = Object.assign(
+        { x: box.x + box.w / 2 + ((i % cols) - (inRow - 1) / 2) * gapX, y: top + (r + 1) * gapY - 6, s },
+        extra,
+      );
     });
     return out;
   }
   const crowd = (ids, extra) => grid(ids, { x: 50, y: 800, w: 1820, h: 260 }, 0.72, extra);
 
   function place(v) {
-    const all = {}, put = (o) => Object.assign(all, o), has = (list, id) => list && list.includes(id);
+    const all = {},
+      put = (o) => Object.assign(all, o),
+      has = (list, id) => list && list.includes(id);
     if (v.phase === 'lobby') put(grid(v.pool, { x: 60, y: 330, w: 1800, h: 720 }, 1.15));
     else if (v.phase === 'intro') put(crowd(v.alive));
-    else if ((v.game === 'minority' && ['pick', 'locked'].includes(v.phase)) || (v.game === 'guess' && ['guess', 'locked'].includes(v.phase))) for (const [id, p] of Object.entries(crowd(v.alive))) all[id] = { ...p, mood: v.phase === 'locked' ? 'nervous' : has(v.done, +id) ? 'happy' : 'idle' };
-    else if (v.phase === 'reveal') [0, 1].forEach((side) => put(grid(v.pool.filter((id) => v.picks[id] === side && (v.stay == null ? true : has(v.alive, id) || side !== v.stay)), { x: side ? 990 : 70, y: 480, w: 860, h: 560 }, 1.1, v.stay == null ? { cls: 'inky' } : side === v.stay ? { mood: 'happy', cls: 'inky' } : { mood: 'out', cls: 'gone' })));
+    else if (
+      (v.game === 'minority' && ['pick', 'locked'].includes(v.phase)) ||
+      (v.game === 'guess' && ['guess', 'locked'].includes(v.phase))
+    )
+      for (const [id, p] of Object.entries(crowd(v.alive)))
+        all[id] = { ...p, mood: v.phase === 'locked' ? 'nervous' : has(v.done, +id) ? 'happy' : 'idle' };
+    else if (v.phase === 'reveal')
+      [0, 1].forEach((side) =>
+        put(
+          grid(
+            v.pool.filter(
+              (id) => v.picks[id] === side && (v.stay == null ? true : has(v.alive, id) || side !== v.stay),
+            ),
+            { x: side ? 990 : 70, y: 480, w: 860, h: 560 },
+            1.1,
+            v.stay == null
+              ? { cls: 'inky' }
+              : side === v.stay
+                ? { mood: 'happy', cls: 'inky' }
+                : { mood: 'out', cls: 'gone' },
+          ),
+        ),
+      );
     else if (v.board || v.phase === 'bell') {
-      const board = (v.board || []).map((x) => x.id), sold = v.sales && v.phase !== 'bell' ? v.sales.map((x) => x.id) : null, over = v.phase === 'closed' || v.phase === 'answer';
-      for (const [id, p] of Object.entries(crowd(v.pool))) all[id] = over || has(sold, +id) ? { ...p, mood: 'out', cls: 'gone' } : { ...p, mood: v.phase === 'bell' ? 'idle' : 'nervous' };
-      board.forEach((id, i) => { all[id] = { x: 1440, y: 268 + (i + 1) * ROW + 8, s: 0.56, mood: 'happy', cls: 'bare quick' }; });
-    } else if (v.phase === 'cut') for (const [id, p] of Object.entries(grid(v.final, { x: 90, y: 300, w: 1740, h: 740 }, 1.75))) all[id] = has(v.out, +id) ? { ...p, mood: 'out', cls: 'dark' } : { ...p, mood: v.cutDone ? 'happy' : 'nervous' };
+      const board = (v.board || []).map((x) => x.id),
+        sold = v.sales && v.phase !== 'bell' ? v.sales.map((x) => x.id) : null,
+        over = v.phase === 'closed' || v.phase === 'answer';
+      for (const [id, p] of Object.entries(crowd(v.pool)))
+        all[id] =
+          over || has(sold, +id)
+            ? { ...p, mood: 'out', cls: 'gone' }
+            : { ...p, mood: v.phase === 'bell' ? 'idle' : 'nervous' };
+      board.forEach((id, i) => {
+        all[id] = { x: 1440, y: 268 + (i + 1) * ROW + 8, s: 0.56, mood: 'happy', cls: 'bare quick' };
+      });
+    } else if (v.phase === 'cut')
+      for (const [id, p] of Object.entries(grid(v.final, { x: 90, y: 300, w: 1740, h: 740 }, 1.75)))
+        all[id] = has(v.out, +id)
+          ? { ...p, mood: 'out', cls: 'dark' }
+          : { ...p, mood: v.cutDone ? 'happy' : 'nervous' };
     else if (v.winners) {
-      cards(v).forEach((c) => { const w = v.winners[c.i]; all[w.id] = { x: c.x + c.w / 2, y: c.y + c.h * (c.big > 2 ? 0.68 : 0.6), s: c.big, mood: w.risk ? 'nervous' : 'happy', cls: 'star' }; });
-    } else if (v.phase === 'end') v.taken.forEach((w, i) => { const c = endSpot(i, v.taken.length); all[w.id] = { x: c.x + 45, y: c.y + 108, s: 0.66, mood: 'happy', cls: 'bare' }; });
+      cards(v).forEach((c) => {
+        const w = v.winners[c.i];
+        all[w.id] = {
+          x: c.x + c.w / 2,
+          y: c.y + c.h * (c.big > 2 ? 0.68 : 0.6),
+          s: c.big,
+          mood: w.risk ? 'nervous' : 'happy',
+          cls: 'star',
+        };
+      });
+    } else if (v.phase === 'end')
+      v.taken.forEach((w, i) => {
+        const c = endSpot(i, v.taken.length);
+        all[w.id] = { x: c.x + 45, y: c.y + 108, s: 0.66, mood: 'happy', cls: 'bare' };
+      });
     return all;
   }
   function cards(v) {
-    const n = v.winners.length, top = n > 5 ? Math.ceil(n / 2) : n, rows = n > top ? 2 : 1, w = rows === 2 ? 420 : Math.min(420, 1780 / n - 20), h = rows === 2 ? 400 : 560;
-    return v.winners.map((_, i) => { const r = i < top ? 0 : 1, inRow = r ? n - top : top, c = r ? i - top : i; return { i, w, h, x: 960 + (c - inRow / 2) * (w + 24) + 12, y: (rows === 2 ? 210 : 300) + r * (h + 22), big: rows === 2 ? 1.65 : 2.5 }; });
+    const n = v.winners.length,
+      top = n > 5 ? Math.ceil(n / 2) : n,
+      rows = n > top ? 2 : 1,
+      w = rows === 2 ? 420 : Math.min(420, 1780 / n - 20),
+      h = rows === 2 ? 400 : 560;
+    return v.winners.map((_, i) => {
+      const r = i < top ? 0 : 1,
+        inRow = r ? n - top : top,
+        c = r ? i - top : i;
+      return {
+        i,
+        w,
+        h,
+        x: 960 + (c - inRow / 2) * (w + 24) + 12,
+        y: (rows === 2 ? 210 : 300) + r * (h + 22),
+        big: rows === 2 ? 1.65 : 2.5,
+      };
+    });
   }
-  const endSpot = (i, n) => { const rows = Math.ceil(n / 5); return { x: 60 + Math.floor(i / rows) * 364, y: 220 + (i % rows) * Math.min(134, 820 / rows) }; };
+  const endSpot = (i, n) => {
+    const rows = Math.ceil(n / 5);
+    return { x: 60 + Math.floor(i / rows) * 364, y: 220 + (i % rows) * Math.min(134, 820 / rows) };
+  };
 
   function folk(v) {
     const want = place(v);
@@ -66,118 +183,329 @@
       const p = want[id];
       if (!k) {
         if (!p) continue;
-        const d = document.createElement('div'); d.className = 'who';
+        const d = document.createElement('div');
+        d.className = 'who';
         d.innerHTML = `<div class="body"></div><b></b>`;
-        d.style.setProperty('--beat', (1.3 + (id * 37 % 60) / 100) + 's'); d.style.setProperty('--off', -(id * 53 % 200) / 100 + 's'); d.style.setProperty('--walk', (id * 29 % 30) / 100 + 's');
+        d.style.setProperty('--beat', 1.3 + ((id * 37) % 60) / 100 + 's');
+        d.style.setProperty('--off', -((id * 53) % 200) / 100 + 's');
+        d.style.setProperty('--walk', ((id * 29) % 30) / 100 + 's');
         d.style.transform = `translate(${p.x}px,1250px) scale(${p.s})`;
-        art.append(d); tokens.set(id, k = { d, sig: '' }); d.offsetWidth;
+        art.append(d);
+        tokens.set(id, (k = { d, sig: '' }));
+        d.offsetWidth;
       }
       const sig = p ? [Math.round(p.x), Math.round(p.y), p.s.toFixed(2), p.mood, p.cls, name].join() : 'none';
       if (sig === k.sig) continue;
       k.sig = sig;
-      if (!p) { k.d.className = 'who hide'; continue; }
+      if (!p) {
+        k.d.className = 'who hide';
+        continue;
+      }
       const mood = p.mood || 'idle';
-      const look = mood + (p.cls === 'star' ? '-full' : '');   // in the crowd only heads; a winner shows from head to foot
-      if (k.look !== look) { k.look = look; k.d.firstChild.innerHTML = root.Cast.svg(+id, mood, p.cls === 'star'); }
-      if (k.name !== name) { k.name = name; k.d.lastChild.textContent = name; k.d.lastChild.style.fontSize = fit(name, 25, 104, 700) + 'px'; }
-      k.d.className = `who ${mood} ${p.cls || ''} ${+id === mine ? 'mine' : ''}`; if (+id === mine) k.d.dataset.you = t('you');
+      const look = mood + (p.cls === 'star' ? '-full' : ''); // in the crowd only heads; a winner shows from head to foot
+      if (k.look !== look) {
+        k.look = look;
+        k.d.firstChild.innerHTML = root.Cast.svg(+id, mood, p.cls === 'star');
+      }
+      if (k.name !== name) {
+        k.name = name;
+        k.d.lastChild.textContent = name;
+        k.d.lastChild.style.fontSize = fit(name, 25, 104, 700) + 'px';
+      }
+      k.d.className = `who ${mood} ${p.cls || ''} ${+id === mine ? 'mine' : ''}`;
+      if (+id === mine) k.d.dataset.you = t('you');
       k.d.style.transform = `translate(${p.x}px,${p.y}px) scale(${p.s})`;
       k.d.style.zIndex = Math.round(p.y / 10) + (p.cls === 'star' ? 200 : 0) + (+id === mine ? 100 : 0);
     }
-    for (const [id, k] of tokens) if (!(id in v.names)) { k.d.remove(); tokens.delete(id); }
+    for (const [id, k] of tokens)
+      if (!(id in v.names)) {
+        k.d.remove();
+        tokens.delete(id);
+      }
   }
 
   /* ---- scenery ---- */
   const secs = (ms) => Math.ceil(ms / 1000);
-  const head = (v, title, sub) => `<header><p>${v.r >= 0 ? t('round', v.r + 1, v.rounds) : ''}</p><h1 style="font-size:${fit(title, 96, 1240)}px">${esc(title)}</h1>${sub ? `<h2>${esc(sub)}</h2>` : ''}<i class="clock" hidden></i></header>`;
+  const head = (v, title, sub) =>
+    `<header><p>${v.r >= 0 ? t('round', v.r + 1, v.rounds) : ''}</p><h1 style="font-size:${fit(title, 96, 1240)}px">${esc(title)}</h1>${sub ? `<h2>${esc(sub)}</h2>` : ''}<i class="clock" hidden></i></header>`;
   const how = (g) => t(g + 'How');
 
   /* ---- the chart: the picture has a fixed scale, so its size never hints at what is coming ---- */
-  const ROW = 76, BOX = [1240, 520, 0, 34];
+  const ROW = 76,
+    BOX = [1240, 520, 0, 34];
   const tip = (v) => v.chart[v.chart.length - 1];
-  const spot = (v, i, n) => { const [w, h, lo, hi] = BOX; return [(i / v.beats) * (w - 90) + 70, h - ((Math.max(lo, Math.min(hi, n)) - lo) / (hi - lo)) * h]; };
+  const spot = (v, i, n) => {
+    const [w, h, lo, hi] = BOX;
+    return [(i / v.beats) * (w - 90) + 70, h - ((Math.max(lo, Math.min(hi, n)) - lo) / (hi - lo)) * h];
+  };
   const chart = (v) => {
-    const [w, h] = BOX, rule = (n) => { const y = spot(v, 0, n)[1]; return `<path d="M70 ${y} H${w}" stroke="currentColor" stroke-opacity=".3" stroke-width="2"/><text x="58" y="${y + 10}" text-anchor="end">${n}</text>`; };
+    const [w, h] = BOX,
+      rule = (n) => {
+        const y = spot(v, 0, n)[1];
+        return `<path d="M70 ${y} H${w}" stroke="currentColor" stroke-opacity=".3" stroke-width="2"/><text x="58" y="${y + 10}" text-anchor="end">${n}</text>`;
+      };
     return `<svg class="chart" viewBox="0 0 ${w} ${h}" style="width:${w}px;height:${h}px">${[10, 20, 30].map(rule).join('')}<path class="hill"/><path class="ln"/><g class="dots"></g><circle class="tip" r="13"/></svg>`;
   };
-  const board = (v) => `<div class="board"><h3>${v.game === 'sell' ? t('bestSales') : t('closest')}</h3><ol></ol></div>`;
+  const board = (v) =>
+    `<div class="board"><h3>${v.game === 'sell' ? t('bestSales') : t('closest')}</h3><ol></ol></div>`;
   function draw(v) {
-    const p = v.chart.map((n, i) => spot(v, i, n).map((x) => x.toFixed(1)).join(' ')), end = p[p.length - 1].split(' ');
-    $('.ln').setAttribute('d', 'M' + p.join(' L')); $('.hill').setAttribute('d', `M${p.join(' L')} L${end[0]} ${BOX[1]} L70 ${BOX[1]}Z`);
-    $('.tip').setAttribute('cx', end[0]); $('.tip').setAttribute('cy', end[1]);
-    if (v.sales) { const step = root.Engine.TIME.trade / v.beats, g = $('.dots'); if (g.childElementCount !== v.sales.length) g.innerHTML = v.sales.map((x) => { const at = v.chart.length ? Math.max(0, Math.min(v.beats, Math.round((x.at - v.opened) / step))) : 0, [a, b] = spot(v, at, x.n); return `<circle cx="${a}" cy="${b}" r="9"/>`; }).join(''); }
+    const p = v.chart.map((n, i) =>
+        spot(v, i, n)
+          .map((x) => x.toFixed(1))
+          .join(' '),
+      ),
+      end = p[p.length - 1].split(' ');
+    $('.ln').setAttribute('d', 'M' + p.join(' L'));
+    $('.hill').setAttribute('d', `M${p.join(' L')} L${end[0]} ${BOX[1]} L70 ${BOX[1]}Z`);
+    $('.tip').setAttribute('cx', end[0]);
+    $('.tip').setAttribute('cy', end[1]);
+    if (v.sales) {
+      const step = root.Engine.TIME.trade / v.beats,
+        g = $('.dots');
+      if (g.childElementCount !== v.sales.length)
+        g.innerHTML = v.sales
+          .map((x) => {
+            const at = v.chart.length ? Math.max(0, Math.min(v.beats, Math.round((x.at - v.opened) / step))) : 0,
+              [a, b] = spot(v, at, x.n);
+            return `<circle cx="${a}" cy="${b}" r="9"/>`;
+          })
+          .join('');
+    }
   }
 
   function build(v) {
     switch (v.phase) {
-      case 'lobby': return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('here')}</p></div>`;
+      case 'lobby':
+        return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('here')}</p></div>`;
       case 'intro': {
         const name = t(v.game);
         return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(how(v.game))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
-      case 'pick': case 'locked':
-        if (v.game === 'guess') return head(v, t('locked')) + `<div class="asked"><h2 style="font-size:${fit(two(v.ask), 92, 3000)}px">${esc(two(v.ask))}</h2></div>`;
-        return head(v, v.phase === 'pick' ? t('askMinority') : t('locked')) + `<div class="sides">${[0, 1].map((s) => `<div class="side s${s}"><b style="font-size:${fit(label(v, s), 210, 740)}px">${esc(label(v, s))}</b></div>`).join('')}</div><p class="tally"></p>`;
-      case 'bell': case 'trade': case 'closed': return head(v, v.phase === 'bell' ? t('bellSoon') : v.phase === 'closed' ? t('marketEnd', baht(Math.max(...v.chart))) : ' ') + `<div class="plot low">${chart(v)}</div>` + board(v);
-      case 'guess': return head(v, t('guess')) + `<div class="asked"><h2 style="font-size:${fit(two(v.ask), 92, 3000)}px">${esc(two(v.ask))}</h2></div><p class="tally"></p>`;
-      case 'roll': case 'answer': return head(v, v.phase === 'roll' ? t('counting') : t('theAnswer')) + `<div class="rolling"><p style="font-size:${fit(two(v.ask), 44, 2200)}px">${esc(two(v.ask))}</p><strong></strong><span>${esc(two(v.unit))}</span></div>` + board(v);
+      case 'pick':
+      case 'locked':
+        if (v.game === 'guess')
+          return (
+            head(v, t('locked')) +
+            `<div class="asked"><h2 style="font-size:${fit(two(v.ask), 92, 3000)}px">${esc(two(v.ask))}</h2></div>`
+          );
+        return (
+          head(v, v.phase === 'pick' ? t('askMinority') : t('locked')) +
+          `<div class="sides">${[0, 1].map((s) => `<div class="side s${s}"><b style="font-size:${fit(label(v, s), 210, 740)}px">${esc(label(v, s))}</b></div>`).join('')}</div><p class="tally"></p>`
+        );
+      case 'bell':
+      case 'trade':
+      case 'closed':
+        return (
+          head(
+            v,
+            v.phase === 'bell'
+              ? t('bellSoon')
+              : v.phase === 'closed'
+                ? t('marketEnd', baht(Math.max(...v.chart)))
+                : ' ',
+          ) +
+          `<div class="plot low">${chart(v)}</div>` +
+          board(v)
+        );
+      case 'guess':
+        return (
+          head(v, t('guess')) +
+          `<div class="asked"><h2 style="font-size:${fit(two(v.ask), 92, 3000)}px">${esc(two(v.ask))}</h2></div><p class="tally"></p>`
+        );
+      case 'roll':
+      case 'answer':
+        return (
+          head(v, v.phase === 'roll' ? t('counting') : t('theAnswer')) +
+          `<div class="rolling"><p style="font-size:${fit(two(v.ask), 44, 2200)}px">${esc(two(v.ask))}</p><strong></strong><span>${esc(two(v.unit))}</span></div>` +
+          board(v)
+        );
       case 'reveal': {
-        const n = [0, 1].map((s) => v.pool.filter((id) => v.picks[id] === s && (v.stay == null || v.alive.includes(id) || s !== v.stay)).length);
-        return head(v, v.stay == null ? t('allSame') : v.tie ? t('tie') : label(v, v.stay) + ' ' + t('stays')) + `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(label(v, s), 84, 600)}px">${esc(label(v, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>`;
+        const n = [0, 1].map(
+          (s) =>
+            v.pool.filter((id) => v.picks[id] === s && (v.stay == null || v.alive.includes(id) || s !== v.stay)).length,
+        );
+        return (
+          head(v, v.stay == null ? t('allSame') : v.tie ? t('tie') : label(v, v.stay) + ' ' + t('stays')) +
+          `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(label(v, s), 84, 600)}px">${esc(label(v, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>`
+        );
       }
-      case 'cut': return head(v, t('lightsOut')) + '<div class="hall"></div>';
-      case 'winners': case 'offer': case 'settled': {
+      case 'cut':
+        return head(v, t('lightsOut')) + '<div class="hall"></div>';
+      case 'winners':
+      case 'offer':
+      case 'settled': {
         const list = cards(v);
-        return head(v, v.phase === 'offer' ? t('keepOrRisk') : t('winners')) + list.map((c) => {
-          const w = v.winners[c.i], prize = w.prize ? two(w.prize) : '?', tag = v.phase === 'offer' ? (w.risk ? t('risking') : w.risk === false ? t('keeping') : t('thinking')) : v.phase === 'settled' && v.swaps.find((x) => x.to === w.id) ? t('tookOver', v.names[v.swaps.find((x) => x.to === w.id).from]) : w.extra ? t('lucky') : '';
-          return `<div class="card ${w.prize ? 'open' : ''} ${w.risk ? 'risk' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
-        }).join('');
+        return (
+          head(v, v.phase === 'offer' ? t('keepOrRisk') : t('winners')) +
+          list
+            .map((c) => {
+              const w = v.winners[c.i],
+                prize = w.prize ? two(w.prize) : '?',
+                tag =
+                  v.phase === 'offer'
+                    ? w.risk
+                      ? t('risking')
+                      : w.risk === false
+                        ? t('keeping')
+                        : t('thinking')
+                    : v.phase === 'settled' && v.swaps.find((x) => x.to === w.id)
+                      ? t('tookOver', v.names[v.swaps.find((x) => x.to === w.id).from])
+                      : w.extra
+                        ? t('lucky')
+                        : '';
+              return `<div class="card ${w.prize ? 'open' : ''} ${w.risk ? 'risk' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
+            })
+            .join('')
+        );
       }
-      case 'end': return `<div class="ending"><h1>${t('allWinners')}</h1></div>` + v.taken.map((w, i) => { const c = endSpot(i, v.taken.length), p = two(w.prize), n = v.names[w.id]; return `<div class="entry" style="left:${c.x + 92}px;top:${c.y + 16}px"><b style="font-size:${fit(n, 38, 256)}px">${esc(n)}</b><span style="font-size:${fit(p, 28, 256, 500)}px">${esc(p)}</span></div>`; }).join('');
+      case 'end':
+        return (
+          `<div class="ending"><h1>${t('allWinners')}</h1></div>` +
+          v.taken
+            .map((w, i) => {
+              const c = endSpot(i, v.taken.length),
+                p = two(w.prize),
+                n = v.names[w.id];
+              return `<div class="entry" style="left:${c.x + 92}px;top:${c.y + 16}px"><b style="font-size:${fit(n, 38, 256)}px">${esc(n)}</b><span style="font-size:${fit(p, 28, 256, 500)}px">${esc(p)}</span></div>`;
+            })
+            .join('')
+        );
     }
     return '';
   }
 
-  const $ = (q) => scene.querySelector(q), text = (q, s) => { const e = $(q); if (e && e.textContent !== String(s)) e.textContent = s; };
-  function clock(v) { const c = $('.clock'); if (c) { c.hidden = v.left == null; if (v.left != null) { text('.clock', secs(v.left)); c.classList.toggle('hot', v.left < 5500); } } }
+  const $ = (q) => scene.querySelector(q),
+    text = (q, s) => {
+      const e = $(q);
+      if (e && e.textContent !== String(s)) e.textContent = s;
+    };
+  function clock(v) {
+    const c = $('.clock');
+    if (c) {
+      c.hidden = v.left == null;
+      if (v.left != null) {
+        text('.clock', secs(v.left));
+        c.classList.toggle('hot', v.left < 5500);
+      }
+    }
+  }
 
   function render(v) {
-    const now = [root.Text.lang, v.r, v.phase, v.q, v.winners && JSON.stringify([v.winners, v.swaps]), v.phase === 'lobby' && v.here, v.ask].join('/');
-    if (now !== key) { key = now; el.dataset.phase = v.phase; scene.innerHTML = build(v); }
-    el.dataset.phase = v.phase; host.dataset.ground = ground(v); el.classList.toggle('paused', v.paused);
-    const over = el.children[2]; if (v.paused !== was.paused || over.dataset.l !== root.Text.lang) { over.dataset.l = root.Text.lang; over.innerHTML = v.paused ? `<h1>${t('paused')}</h1>` : ''; }
+    const now = [
+      root.Text.lang,
+      v.r,
+      v.phase,
+      v.q,
+      v.winners && JSON.stringify([v.winners, v.swaps]),
+      v.phase === 'lobby' && v.here,
+      v.ask,
+    ].join('/');
+    if (now !== key) {
+      key = now;
+      el.dataset.phase = v.phase;
+      scene.innerHTML = build(v);
+    }
+    el.dataset.phase = v.phase;
+    host.dataset.ground = ground(v);
+    el.classList.toggle('paused', v.paused);
+    const over = el.children[2];
+    if (v.paused !== was.paused || over.dataset.l !== root.Text.lang) {
+      over.dataset.l = root.Text.lang;
+      over.innerHTML = v.paused ? `<h1>${t('paused')}</h1>` : '';
+    }
     clock(v);
     if (v.phase === 'guess') text('.tally', t('sent', v.done.length, v.alive.length));
     if ($('.chart')) {
-      if (v.phase === 'trade') { text('header h1', t('priceNow', baht(tip(v)))); $('header h1').style.fontSize = '112px'; }
+      if (v.phase === 'trade') {
+        text('header h1', t('priceNow', baht(tip(v))));
+        $('header h1').style.fontSize = '112px';
+      }
       draw(v);
     }
-    if (v.count != null) { text('.rolling strong', num(v.count)); $('.rolling strong').style.fontSize = Math.min(330, 2100 / num(v.count).length) + 'px'; }
+    if (v.count != null) {
+      text('.rolling strong', num(v.count));
+      $('.rolling strong').style.fontSize = Math.min(330, 2100 / num(v.count).length) + 'px';
+    }
     if ($('.board')) {
-      const o = $('.board ol'), rows = (v.board || []).map((x) => { const name = v.names[x.id]; return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(v.game === 'sell' ? baht(x.n) : num(x.n), 44, 170)}px">${v.game === 'sell' ? baht(x.n) : num(x.n)}</strong></li>`; }).join('') || `<li class="none">${v.game === 'sell' ? t('noSales') : ''}</li>`;
-      if (o.dataset.now !== rows) { o.dataset.now = rows; o.innerHTML = rows; }
+      const o = $('.board ol'),
+        rows =
+          (v.board || [])
+            .map((x) => {
+              const name = v.names[x.id];
+              return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(v.game === 'sell' ? baht(x.n) : num(x.n), 44, 170)}px">${v.game === 'sell' ? baht(x.n) : num(x.n)}</strong></li>`;
+            })
+            .join('') || `<li class="none">${v.game === 'sell' ? t('noSales') : ''}</li>`;
+      if (o.dataset.now !== rows) {
+        o.dataset.now = rows;
+        o.innerHTML = rows;
+      }
     }
     if (v.phase === 'pick') text('.tally', t('answered', v.done.length, v.alive.length));
     folk(v);
-    sounds(v);                                                     // last: a picture that fails must never set off paper again and again
-    was = { phase: v.phase, r: v.r, paused: v.paused, sec: v.left == null ? null : secs(v.left), out: (v.out || []).length, cutDone: v.cutDone, sold: v.phase === 'trade' ? v.sales.length : 0, open: v.winners ? v.winners.filter((w) => w.prize).length : 0 };
+    sounds(v); // last: a picture that fails must never set off paper again and again
+    was = {
+      phase: v.phase,
+      r: v.r,
+      paused: v.paused,
+      sec: v.left == null ? null : secs(v.left),
+      out: (v.out || []).length,
+      cutDone: v.cutDone,
+      sold: v.phase === 'trade' ? v.sales.length : 0,
+      open: v.winners ? v.winners.filter((w) => w.prize).length : 0,
+    };
   }
 
   function sounds(v) {
-    const S = root.Fx.sound, B = root.Fx.burst, entered = was.phase && (v.phase !== was.phase || v.r !== was.r);   // opening the page is not a moment to celebrate
+    const S = root.Fx.sound,
+      B = root.Fx.burst,
+      entered = was.phase && (v.phase !== was.phase || v.r !== was.r); // opening the page is not a moment to celebrate
     if (v.left != null && was.sec != null && secs(v.left) !== was.sec && secs(v.left) <= 5) S.tick();
     if ((v.out || []).length > (was.out || 0)) S.off();
     if (v.phase === 'trade' && v.sales.length > (was.sold || 0)) S.tap();
-    if (v.phase === 'cut' && v.cutDone && !was.cutDone) { S.good(); B(960, 900, 120, 1500, 2.4); }
+    if (v.phase === 'cut' && v.cutDone && !was.cutDone) {
+      S.good();
+      B(960, 900, 120, 1500, 2.4);
+    }
     if (entered) {
       if (v.phase === 'locked') S.lock();
       if (['reveal', 'closed', 'answer'].includes(v.phase)) S.good();
       if (v.phase === 'trade') S.open();
-      if (v.phase === 'winners' && !v.slow) { S.grand(); B(260, 1080, 110, 1900, 0.9); B(1660, 1080, 110, 1900, 0.9); }
-      if (v.phase === 'end') { S.grand(); B(260, 1080, 160, 2000, 1); B(1660, 1080, 160, 2000, 1); }
+      if (v.phase === 'winners' && !v.slow) {
+        S.grand();
+        B(260, 1080, 110, 1900, 0.9);
+        B(1660, 1080, 110, 1900, 0.9);
+      }
+      if (v.phase === 'end') {
+        S.grand();
+        B(260, 1080, 160, 2000, 1);
+        B(1660, 1080, 160, 2000, 1);
+      }
     }
     const open = v.winners ? v.winners.filter((w) => w.prize).length : 0;
-    if (v.phase === 'winners' && v.slow && was.phase === 'winners' && open > (was.open || 0)) { const c = cards(v)[open - 1]; open === v.winners.length && v.last ? S.grand() : S.open(); B(c.x + c.w / 2, c.y + c.h * 0.6, open === v.winners.length ? 200 : 80, 1500, 3); }
+    if (v.phase === 'winners' && v.slow && was.phase === 'winners' && open > (was.open || 0)) {
+      const c = cards(v)[open - 1];
+      open === v.winners.length && v.last ? S.grand() : S.open();
+      B(c.x + c.w / 2, c.y + c.h * 0.6, open === v.winners.length ? 200 : 80, 1500, 3);
+    }
   }
-  root.Screen = { attach, render, mark(id) { mine = id; }, reset() { key = ''; was = {}; tokens.clear(); art.replaceChildren(); root.Fx.sweep(); }, relang() { key = ''; }, esc, fit, ground };
+  root.Screen = {
+    attach,
+    render,
+    mark(id) {
+      mine = id;
+    },
+    reset() {
+      key = '';
+      was = {};
+      tokens.clear();
+      art.replaceChildren();
+      root.Fx.sweep();
+    },
+    relang() {
+      key = '';
+    },
+    esc,
+    fit,
+    ground,
+  };
 })(globalThis);
