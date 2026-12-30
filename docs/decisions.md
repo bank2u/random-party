@@ -1,0 +1,42 @@
+# Decisions
+
+What the owner chose, and why. Newest last in each part. Do not suggest a dropped idea again.
+
+## Lucky draw: which games
+
+| Game | Decision | Why |
+|---|---|---|
+| Odd ones in (`minority`) | Kept | Easy, everyone plays, and the crowd shrinks in front of everyone. The first question is always Floor 7 or Floor 8 |
+| Sell at the top (`sell`) | Kept | Fits a fund company, and one press is enough |
+| Closest guess (`guess`) | Kept, for the last round | One question about the people in the room |
+| Stop the clock (`stop`) | Chosen next | One press, timed on each phone, so a slow signal does not matter. The owner set 8 to 13 seconds with milliseconds |
+| Find your other half | Kept as an idea, not built | The owner likes it, for some other time |
+| Balloon | Dropped | Guests did not understand the rules |
+| Push the chart, a tapping race | Dropped | "Does not work", and tapping again and again gets tiring |
+| Doors, Bull or bear, Lift, Musical chairs, Horse race, Hot stock, Build a portfolio, Ring the bell | Dropped | The owner cleared all reserves |
+| The boss is coming | Explained, not chosen | A test of reaction, so the fastest network would win |
+
+## Lucky draw: how it works
+
+- **Everyone plays on their own phone, and the host runs it from one desk.** About 70 guests, at most 100, 30 prizes, 4 to 7 a round, larger prizes later.
+- **Two modes.** With a big screen the phones are only buttons. Without one, every phone is the button and the stage. The projector may fail, so the host can switch at any time.
+- **Free and steady.** One Cloudflare Worker with one Durable Object. No database to look after, no account for guests: a QR code from the check-in desk.
+- **Keep or risk.** A winner may give a prize back for a bigger one later, except in the last round.
+- **Words** are simple. Finance jokes are gentle, and any guest must get them.
+
+## Lucky draw: look
+
+- **Cut paper**: flat colour, slanted cuts, one large character. The first design was plain, and the owner asked for a real look. Red, sky, pink, black and yellow, no gradients or glow.
+- **Ten animals, coloured so that no two guests match.** Shapes that were hard to name were dropped, among them food and the frog. The faces are not random.
+- **The guest's page is for phones only. The host's desk is for a computer first**, and works on a phone.
+
+## Gift board
+
+- Its decisions are in `docs/board.md`, under Design decisions.
+- The lucky draw lives apart from it, at the owner's request.
+
+## Project
+
+- **No React, no TypeScript, no build.** Both apps must open from `file://` at the venue with no internet, and the pages are small.
+- **Each lucky draw game has its own folder**, and the shared code names no game. Before this, one game was spread over 13 files.
+- **Docs are split by task**, so an agent reads one or two short pages. Claude and Gemini read the same `AGENTS.md`.

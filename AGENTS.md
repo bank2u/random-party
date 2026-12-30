@@ -1,94 +1,71 @@
-# Guide for AI agents and developers
+# Guide for AI agents
 
-New Year Gift Board: a static web app that draws who gives a gift to whom at a company party of 80 to 100 people, on a projector. `README.md` covers using it. This file covers changing it.
+Two separate apps in one repository. Both are plain HTML, CSS and JavaScript: no framework, no build step, and they open from `file://` without a network.
+
+| App | Where | What it does |
+|---|---|---|
+| Gift board | the root: `index.html`, `js/`, `css/`, `tests/` | Draws who gives a gift to whom, on a projector |
+| Lucky draw | `game/` | Prizes, won by playing small games on guests' phones |
+
+They share nothing. A change to one never touches the other.
+
+## Open only what the task needs
+
+| Task | Read | Then change |
+|---|---|---|
+| Fix or tune one lucky draw game | `game/AGENTS.md` | `game/games/<name>/` |
+| Add a lucky draw game | `game/docs/new-game.md` | a new folder in `game/games/` |
+| Lucky draw: rounds, prizes, phones, host, server | `game/AGENTS.md` | the file its map names |
+| Draw or change a character | `game/CAST.md` | `game/js/cast.js` |
+| Gift board, anything | `docs/board.md` | the file its map names |
+| Suggest an idea, or change how something works | `docs/decisions.md` | |
+| See what is open, untested or only an idea | `docs/status.md` | |
+
+`README.md` and `game/README.md` are for people who use the apps. Skip `game/js/qrcode.js`: 56 KB of someone else's code.
 
 ## Working with the owner
 
-- The owner writes in Thai. Reply in Thai. The app's own text stays in English.
-- The repository is public. Never commit guest lists, real names or Excel files.
+- The repository is public. Never commit guest lists, real names or Excel files. Never ask for a password or key in chat, and never commit one.
 - `main` is live at https://bank2u.github.io/random-party/ about a minute after a merge. Work on a branch, and merge only when the owner asks. "pub" means open a pull request, merge it, then check the live site.
+- Do not bring back a game or an idea that `docs/decisions.md` lists as dropped.
 
-## Run and test
+## Language and tokens
 
-There is no build and nothing to install to run it: open `index.html`.
+- Docs, code comments, commits and sub-agent prompts: English.
+- Replies to the owner: Thai, short, result first. Always say what is unfinished, untested, or needs a decision.
+- Keep the owner's own wording and all in-app Thai text as written.
+- Open only the files the task map names. Search before reading whole files.
+- Use a sub-agent only for large, separate work. Ask for a short summary back.
+- Show only failures from test output.
+
+## Giving work to a sub-agent
+
+Give it these five things, and it needs nothing else from the project:
+
+1. **Goal**: one job, and how to know it is done.
+2. **Files**: the exact ones to open and the ones it may change, such as `game/games/sell/`.
+3. **Contract**: the page that says what the shared code expects, such as `game/docs/new-game.md`.
+4. **Test**: the one command that proves it, such as `node tools/test.js sell`.
+5. **Report**: what changed, whether the test passed, what is unsure. Ten lines at most.
+
+Good for one game, one bug or one set of words. Keep work that touches everything, such as a new look or how prizes are given, with the main agent.
+
+## Test
 
 ```bash
-node --test tests/draw.test.js
+node tools/test.js
 ```
 
-```bash
-node tests/browser.js
-```
+Runs everything except the server, in about half a minute, and prints details only for what failed. For one part: `node tools/test.js rules`, `board`, `trial`, a game such as `sell`, or `online` for 70 phones on the real server code. GitHub runs the same on every pull request.
 
-The second needs Playwright. If it is missing:
+After a visual change, also look at the pictures: `node game/tests/browser.js <folder> <game>` or `node tests/browser.js shots`.
 
-```bash
-npm install --no-save --no-package-lock playwright && npx playwright install chromium
-```
-
-`node tests/browser.js shots` also saves every screen, at projector, laptop and phone size, to a temporary folder and prints its path. Look at them after any visual change.
-
-## Two separate apps
-
-The gift board is the root of the repository. The lucky draw game is `game/`, with its own page, styles, scripts, fonts and tests, and its own guide in `game/README.md`. They share nothing. On this site `game/` is only the trial with made-up guests. The real party runs on Cloudflare from the same folder, and a merge to `main` updates it too once it is connected. Everything below is about the gift board.
-
-## Files
-
-| File | Holds |
-|---|---|
-| `js/draw.js` | The rules: reading names, set sizes, the draw. No DOM, so Node can test it. `window.Draw` |
-| `js/xlsx.js` | A small `.xlsx` reader and writer. `window.Xlsx` |
-| `js/stage.js` | Flaps, lamps, confetti, sound, text fitting. `window.Stage` |
-| `js/app.js` | State, views, timing, keys, search, export |
-| `css/app.css` | All styles. The last large block is for phones and tall windows |
-
-The scripts are classic scripts loaded in that order. ES modules would not load from `file://`.
-
-Views are the `<main>` elements in `index.html`: `setup`, `check`, `stage`, `swap`.
-
-State is saved in localStorage under `gift-board-v1`:
-
-```js
-{ people, notes, fileName, sets, shown, sound }
-```
-
-`sets[k]` is a list of indexes into `people`. Each person gives to the next, and the last gives to the first. `shown` is how many sets have been revealed. To test a late stage quickly, change `shown` and reload.
-
-## Rules that must hold
-
-- The guest list has no heading row. Column A is the number, D the full name, E the department. B and C are ignored. The columns are set in `readPeople` in `draw.js`, and `xlsx.js` drops everything past E.
-- Sets have at most 10 people, and each set is a closed circle. Everyone gives once and receives once.
-- Gifts within a department are the fewest possible: `max(0, 2 * largest department - everyone)`.
-- The whole draw is made and saved before the first name shows. Animation only reveals it. A refresh never changes it.
-- Nothing hints at a pair early. Board rows are shuffled, because circle order would give away the next receiver. The swap list and the export hold revealed sets only.
-- Erasing a draw needs `RESET` typed. No single key may erase anything.
-- It works offline from `file://` and makes no network requests. The content security policy enforces this with `connect-src 'none'`.
-- 100 people take under 10 minutes. The timing is in `pace` in `app.js`.
-
-## Design decisions
-
-- Made for a projector in a dim hall. Size things on the board with `--u`, which is one pixel of a 1920 by 1080 screen.
-- Brand colours are purple `#462279`, gold `#F2B21B` and white. They are a flavour, tuned for the screen, and need not match exactly.
-- Giver is purple on the left, receiver is cream on the right, with "gives to" between. This must be clear from the back of the room.
-- Whole names flip, never single letters, because Thai vowels and tone marks break apart.
-- Keep on-screen text short. The party is held after New Year, so no midnight or countdown theme.
-- The closing words are "Cheers to all of us / and a great year ahead".
-- Pace is slow for the first set, quick in the middle and slow for the last. The last three names of a set land together.
-- The check screen must show well over 13 departments and still be easy to read.
-- Honour `prefers-reduced-motion`.
-
-## Not tested yet
-
-A real projector, a presentation clicker, sound in the room, Safari, Firefox, and a file saved by Excel itself.
-
-## Idea under discussion, not agreed
-
-Guests follow along live on their phones. The suggested shape is one Cloudflare Durable Object per party with WebSockets and its built-in SQLite. Phones only watch, receive only revealed pairs, and see short names. The board keeps working if the network fails. It needs a change to the content security policy, and the owner's approval to put names on a server.
+Format with `npx prettier@3.6.2 --write .` from the root. CSS is not formatted by it: write one rule per line.
 
 ## Design skill
 
-`skills-lock.json` records the design skill used here. It is optional, about 120 MB, and stays out of git. To restore it:
+`skills-lock.json` records the design skill used here. It is optional, about 120 MB, and stays out of git. To restore it: `npx skills install`.
 
-```bash
-npx skills install
-```
+## When you finish
+
+Update `docs/status.md`. Add a line to `docs/decisions.md` when the owner chose or dropped something. Change a map or a contract page in the same commit as the code it describes.

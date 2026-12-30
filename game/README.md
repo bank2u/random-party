@@ -11,8 +11,6 @@ A party lucky draw that guests play on their phones. There are two ways to run i
 | `/host` | The host and the check-in desk. Several people may have it open. Needs the host password |
 | `/screen` | The projector. Needs the host password. A clicker or the right arrow goes on |
 
-There are three games: Odd ones in, Sell at the top and Closest guess. The list is `GAMES` in `js/engine.js`.
-
 ## With or without a big screen
 
 The host chooses under Set up, and can switch at any moment at the desk. If the projector fails in the middle of a round, tick No big screen and the party goes on.
@@ -53,75 +51,12 @@ After a round winners may keep the prize or give it back for a bigger one. Not i
 
 Games are chosen round by round at the host's desk.
 
-One idea is kept for later and is not built: **find your other half**. Each phone shows half of a word, the two halves look for each other in the room, and the fastest pairs win.
+At the desk, Space goes on, P pauses and T adds 10 seconds. The phone in the middle shows what the selected guest sees.
 
-## Look
+## Before the night
 
-Cut paper: flat sheets, slanted cuts, one large character. The guest's page is for phones only. The host's desk is for a computer first and works on a phone.
+It has not been tried on real phones on the venue's network, on a real projector, or in Safari and Firefox. An iPhone does not shake for a web page. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.
 
-- Each colour has a job. Yellow is you: still in, a winner, or the button to press. Black is out, and the panel behind small text. Red, sky and pink are the ground of a game, the same on the phone and the big screen (`ground` in `js/screen.js`).
-- Words on a phone come in five sizes, 15, 18, 24, 34 and 60, set at the top of `css/solo.css`. Only the one thing that matters in that moment is larger.
-- Mitr is for the game, with digits from Kanit because Mitr's zero has a stroke through it. IBM Plex Sans Thai is for the host.
-- At the desk, Space goes on, P pauses and T adds 10 seconds. The phone in the middle shows what the selected guest sees.
+## Change it
 
-## Files
-
-| File | Holds |
-|---|---|
-| `js/engine.js` | The rules. Plain JSON state, no DOM, no clock. The server runs this very file. `view` is for the big screen, `show` for the stage on every phone, `mine` for one phone, `desk` for the host |
-| `js/text.js` | All words in English and Thai, and the questions |
-| `js/cast.js` | The characters and who gets which. Read `CAST.md` before drawing |
-| `js/sample.js` | Made-up guests and prizes, and how the made-up guests play |
-| `js/screen.js`, `js/host.js` | The big screen and the host's desk |
-| `js/solo.js` | A guest's phone, with or without a big screen. Each moment has one of four shapes: `full` (the whole display is the button), `act` (one large button), `hero` (about this guest), `watch` (about everyone) |
-| `css/game.css`, `css/screen.css`, `css/solo.css`, `css/host.css` | Colours and the trial; the big screen; a guest's phone; the host's desk |
-| `js/fx.js` | Paper bits and sound |
-| `js/coach.js` | Trying one game: says what to do now and why you won or lost |
-| `js/main.js` | The trial: holds the state, runs the clock, saves to localStorage under `lucky-draw-trial-v1` |
-| `play.html`, `host.html`, `screen.html` | The pages of the real party |
-| `js/live.js` | Those pages' line to the server: signing in, joining again after a lost signal |
-| `js/setup.js` | The host's Set up page |
-| `js/qrcode.js` | QR codes. From qrcode-generator by Kazuhiko Arase, MIT licence, unchanged |
-| `server/worker.js` | The server. One Durable Object holds the party, saves it and decides everything |
-| `wrangler.jsonc`, `.assetsignore` | How Cloudflare runs it, and which files it serves |
-
-## Rules that must hold
-
-- A result is settled and saved before anything about it shows.
-- `Engine.view` is all the big screen and phones may know. It never hints at a saved result. A test checks this.
-- The host cannot see a result early or choose a winner, except that whoever writes the closest guess question knows its answer and must not play that round. Drawing again for an absent winner is written in the history.
-- A guest wins at most once. Whoever has no phone, or lost the signal, is played by the board. So is a late pick or guess; a missing guess is copied from near someone else's.
-
-- A phone can act only for its own guest. With a big screen it is sent nothing about others. The desk is not sent anything that is settled but not yet shown. `tests/online.js` checks both.
-- A slow signal costs nobody a price: a sale says which price the phone was showing, and sells at that. A phone that drops has 5 seconds to come back before the board plays for it, and joins again whenever it returns.
-- Raise `VERSION` in `js/engine.js` when the saved state changes shape. A running party then starts its draw over, with guests, codes and check-ins kept, so never merge such a change on the day.
-
-## Test
-
-```bash
-node --test game/tests/engine.test.js
-```
-
-```bash
-node game/tests/browser.js
-```
-
-The browser test takes a folder for pictures, or `-`, and then `1`, `2` or `3` to run only one part. Part 3 is the party with no big screen.
-
-The real party needs its server running first. The password is only for this computer, in a file git ignores:
-
-```bash
-cd game && echo HOST_KEY=test-key > .dev.vars && npx wrangler dev --port 8799
-```
-
-Then 70 simulated phones, the desk and the big screen play a whole party, which takes about two minutes:
-
-```bash
-node game/tests/online.js http://127.0.0.1:8799 test-key
-```
-
-Add `- minority,sell,guess phones` to play it with no big screen.
-
-## Not tested yet
-
-Real phones on the venue's network, sound and shaking on many phones at once (an iPhone does not shake for a web page), a real projector and its sound, a clicker, Safari and Firefox. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.
+Start with `AGENTS.md`. To add a game, read `docs/new-game.md`.
