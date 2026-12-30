@@ -9,7 +9,7 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 | Odd ones in (`minority`) | Kept | Easy, everyone plays, and the crowd shrinks in front of everyone. The first question is always Floor 7 or Floor 8 |
 | Sell at the top (`sell`) | Kept | Fits a fund company, and one press is enough |
 | Closest guess (`guess`) | Kept, for the last round | One question about the people in the room |
-| Stop the clock (`stop`) | Chosen next | One press, timed on each phone, so a slow signal does not matter. The owner set 8 to 13 seconds with milliseconds |
+| Stop the clock (`stop`) | Kept | One press, timed on each phone, so a slow signal does not matter. The owner set 8 to 13 seconds with milliseconds |
 | Find your other half | Kept as an idea, not built | The owner likes it, for some other time |
 | Balloon | Dropped | Guests did not understand the rules |
 | Push the chart, a tapping race | Dropped | "Does not work", and tapping again and again gets tiring |

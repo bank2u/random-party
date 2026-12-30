@@ -152,7 +152,7 @@ test('every game folder is complete and on every page', () => {
 test('the shared code names no game', () => {
   const shared = ['engine', 'screen', 'solo', 'host', 'coach', 'main', 'live', 'fx', 'cast'].map((f) => `js/${f}.js`);
   for (const f of shared)
-    for (const g of E.GAMES) assert.ok(!new RegExp(`['"\`.]${g}\\b`).test(read(f)), `${f} names ${g}`);
+    for (const g of E.GAMES) assert.ok(!new RegExp(`['"\`.]${g}\\b(?!\\()`).test(read(f)), `${f} names ${g}`);
 });
 
 test('every word is there in both languages, once', () => {

@@ -11,7 +11,7 @@
       .map((l) => l.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
   const blank = () =>
-    ['minority', 'sell', 'minority', 'sell', 'guess'].map((game, i) => ({ game, slow: i > 2, prizes: [] }));
+    ['minority', 'sell', 'minority', 'stop', 'guess'].map((game, i) => ({ game, slow: i > 2, prizes: [] }));
   let el,
     send,
     done,

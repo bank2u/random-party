@@ -57,7 +57,7 @@
         ],
       },
       {
-        game: 'sell',
+        game: 'stop',
         slow: true,
         prizes: [
           'Rice cooker|หม้อหุงข้าว',

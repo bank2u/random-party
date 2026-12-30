@@ -7,6 +7,7 @@ import '../js/engine.js';
 import '../games/minority/rules.js';
 import '../games/sell/rules.js';
 import '../games/guess/rules.js';
+import '../games/stop/rules.js';
 /* end games */
 const E = globalThis.Engine,
   MOVES = Object.values(globalThis.Games.rules).flatMap((g) => Object.keys(g.moves)),
@@ -320,7 +321,7 @@ export class Party extends DurableObject {
         const id = this.idOf(code);
         if (!id) continue;
         const m = E.mine(d.s, id, v);
-        same = JSON.stringify({ ...m, v: { ...m.v, left: 0 } }) + stage + names;
+        same = JSON.stringify({ ...m, v: { ...m.v, left: 0, ran: 0 } }) + stage + names;
         if (this.sent.get(ws) === same) continue; // the phone counts down by itself
         out = `{"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${stage && this.named.get(ws) !== names ? `,"names":${names}` : ''}}`; // no big screen: the stage goes along, and the names only when they change
         if (stage) this.named.set(ws, names);
