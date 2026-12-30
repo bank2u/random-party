@@ -453,7 +453,8 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       await p.evaluate((ph) => Trial.state.phase === ph && Trial.act({ type: 'next' }), ph);
     }
     assert.equal(await phase(p), 'intro', 'the practice ends where it began');
-    assert.ok(seen.size > 2 && !seen.has('winners'));
+    for (const k of Object.keys(PLAY[g].hand)) assert.ok(seen.has(k), 'the practice never showed ' + k);
+    assert.ok(!seen.has('winners'));
     assert.equal(await p.evaluate(() => Trial.state.guests.filter((x) => x.won).length), 0);
     await p.waitForTimeout(150);
     assert.equal(await p.locator(at + ' header i').textContent(), '');
