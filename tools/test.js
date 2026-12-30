@@ -119,14 +119,18 @@ async function online(names) {
     },
   );
   servers.add(server);
+  const tail = () => 'The end of its log:\n' + fs.readFileSync(log, 'utf8').split('\n').slice(-30).join('\n');
   const up = async () => {
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 120 && server.exitCode == null; i++) {
       if ((await fetch(url + '/play').catch(() => ({}))).ok) return true;
       await new Promise((r) => setTimeout(r, 500));
     }
   };
   try {
-    if (!(await up())) throw new Error('The server did not start. Try it by hand: cd game && npx wrangler dev');
+    if (!(await up()))
+      throw new Error(
+        `The server for ${names} did not start${server.exitCode == null ? '' : ', it ended with ' + server.exitCode}. ${tail()}`,
+      );
     for (const mode of ['', 'phones']) {
       const ok = await run(`online ${names.join(', ')} ${mode}`, 'node', [
         'game/tests/online.js',
@@ -136,8 +140,7 @@ async function online(names) {
         names.join(),
         mode,
       ]);
-      if (!ok)
-        console.log('The end of the server log:\n' + fs.readFileSync(log, 'utf8').split('\n').slice(-15).join('\n'));
+      if (!ok) console.log(tail());
     }
   } finally {
     try {
