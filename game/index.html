@@ -2,19 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Lucky draw</title>
-<meta name="claude:search" content="A trial of a party lucky draw with three games: odd ones in, a balloon that pops, and pick a door. It shows the big screen, one guest's phone and the host's desk side by side, with made-up guests drawn as ten animals in many colours. In English and Thai.">
-<meta name="theme-color" content="#3b2170">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233b2170'/%3E%3Cpath d='M16 4c12 0 11 16 1 20h-2C5 20 4 4 16 4z' fill='%23ff6b4a'/%3E%3Cpath d='M16 24q-3 3 0 6' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<meta name="claude:search" content="A trial of a party lucky draw with three games: odd ones in, sell at the top, and closest guess. It shows the big screen, one guest's phone and the host's desk side by side, with made-up guests drawn as ten animals in many colours. In English and Thai.">
+<meta name="theme-color" content="#d93a1e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b1a1e'/%3E%3Cpath d='M16 4c12 0 11 16 1 20h-2C5 20 4 4 16 4z' fill='%23ffd23f'/%3E%3Cpath d='M16 24q-3 3 0 6' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/screen.css">
+<link rel="stylesheet" href="css/host.css">
+<link rel="stylesheet" href="css/solo.css">
+<!-- games: written by tools/games.js styles -->
+<link rel="stylesheet" href="games/minority/style.css">
+<link rel="stylesheet" href="games/sell/style.css">
+<link rel="stylesheet" href="games/guess/style.css">
+<link rel="stylesheet" href="games/stop/style.css">
+<!-- end games styles -->
 </head>
 <body data-tab="phone">
 <div id="cast"></div>
-<div class="top">
+<div class="top" id="tools">
   <h1 data-t="title">Lucky draw</h1><p data-t="demo"></p>
+  <div class="which" role="group"><button type="button" data-mode="screen" data-t="mode_screen"></button><button type="button" data-mode="phones" data-t="mode_phones"></button></div>
   <label class="try"><span data-t="tryOne"></span><select id="try"></select></label>
+  <div class="games"></div>
   <button class="btn" id="sound" type="button" aria-pressed="false" data-t="sound"></button>
   <button class="btn" id="full" type="button" data-t="full"></button>
   <button class="btn" id="lang" type="button"></button>
@@ -22,18 +33,36 @@
 </div>
 <main>
   <section id="screen" aria-label="Big screen"></section>
+  <section id="trio" hidden><div><p data-t="w_you"></p><div class="one"></div></div><div><p data-t="w_in"></p><div class="two"></div></div><div><p data-t="w_out"></p><div class="three"></div></div></section>
   <section id="coach" aria-live="polite" hidden></section>
   <nav class="flip"><button type="button" data-show="phone" aria-pressed="true" data-t="phoneTab"></button><button type="button" data-show="host" aria-pressed="false" data-t="host"></button></nav>
-  <section class="hand"><div id="phone"></div></section>
+  <section class="hand"><div id="pad"></div></section>
   <section id="host"></section>
+  <nav class="thumb"><button id="menu" type="button" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" width="24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span data-t="menu"></span></button><button id="step" type="button"><small data-t="hostSays"></small><b></b></button><button id="swap" type="button"></button></nav>
 </main>
+<div id="scrim" hidden></div>
+<script src="js/games.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/text.js"></script>
 <script src="js/cast.js"></script>
 <script src="js/sample.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/screen.js"></script>
-<script src="js/phone.js"></script>
+<!-- games: written by tools/games.js scripts -->
+<script src="games/minority/rules.js"></script>
+<script src="games/sell/rules.js"></script>
+<script src="games/guess/rules.js"></script>
+<script src="games/stop/rules.js"></script>
+<script src="games/minority/words.js"></script>
+<script src="games/sell/words.js"></script>
+<script src="games/guess/words.js"></script>
+<script src="games/stop/words.js"></script>
+<script src="games/minority/view.js"></script>
+<script src="games/sell/view.js"></script>
+<script src="games/guess/view.js"></script>
+<script src="games/stop/view.js"></script>
+<!-- end games scripts -->
+<script src="js/solo.js"></script>
 <script src="js/host.js"></script>
 <script src="js/coach.js"></script>
 <script src="js/main.js"></script>

@@ -5,9 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss:; base-uri 'none'; form-action 'none'">
 <title>Lucky draw, big screen</title>
-<meta name="theme-color" content="#3b2170">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233b2170'/%3E%3Cpath d='M16 4c12 0 11 16 1 20h-2C5 20 4 4 16 4z' fill='%23ff6b4a'/%3E%3Cpath d='M16 24q-3 3 0 6' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#d93a1e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b1a1e'/%3E%3Cpath d='M16 4c12 0 11 16 1 20h-2C5 20 4 4 16 4z' fill='%23ffd23f'/%3E%3Cpath d='M16 24q-3 3 0 6' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/screen.css">
+<!-- games: written by tools/games.js styles -->
+<link rel="stylesheet" href="games/minority/style.css">
+<link rel="stylesheet" href="games/sell/style.css">
+<link rel="stylesheet" href="games/guess/style.css">
+<link rel="stylesheet" href="games/stop/style.css">
+<!-- end games styles -->
 </head>
 <body class="live" data-page="screen">
 <div id="cast"></div>
@@ -17,11 +24,26 @@
 <p id="empty" data-t="noParty" hidden></p>
 <button id="begin" class="btn main" type="button" data-t="tapStart" hidden></button>
 <button class="btn" id="lang" type="button"></button>
+<script src="js/games.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/text.js"></script>
 <script src="js/cast.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/screen.js"></script>
+<!-- games: written by tools/games.js scripts -->
+<script src="games/minority/rules.js"></script>
+<script src="games/sell/rules.js"></script>
+<script src="games/guess/rules.js"></script>
+<script src="games/stop/rules.js"></script>
+<script src="games/minority/words.js"></script>
+<script src="games/sell/words.js"></script>
+<script src="games/guess/words.js"></script>
+<script src="games/stop/words.js"></script>
+<script src="games/minority/view.js"></script>
+<script src="games/sell/view.js"></script>
+<script src="games/guess/view.js"></script>
+<script src="games/stop/view.js"></script>
+<!-- end games scripts -->
 <script src="js/live.js"></script>
 </body>
 </html>

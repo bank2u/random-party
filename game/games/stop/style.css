@@ -1,0 +1,33 @@
+/* Stop the clock. Loaded after the shared styles, so the same strength wins here. */
+/* ---- the big screen ---- */
+.goal{position:absolute;inset:210px 0 auto;display:grid;justify-items:center;line-height:1}
+.goal b{font-size:300px;font-weight:600;font-variant-numeric:tabular-nums}
+.goal span{font-size:48px}
+.scene:has(.goal) .clock{display:none}
+.goal.won{right:560px;top:250px}
+.goal.won b{font-size:270px}
+.watch{position:absolute;inset:600px 0 auto;margin:auto;width:620px;padding:14px 0;border-radius:14px;background:var(--ink);color:var(--butter);font-size:120px;font-weight:600;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums}
+.latest{position:absolute;inset:206px 0 auto;margin:auto;width:max-content;max-width:1700px;padding:10px 36px;border-radius:14px;background:var(--ink);font-size:56px;font-weight:600;white-space:nowrap}
+.latest:empty{display:none}
+
+/* ---- a phone: --u is one pixel of 390 x 620 ---- */
+.solo:has(.halt) .stage{padding:0}
+.solo:has(.halt) header strong{display:none}
+.solo .halt{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*6);padding:0 var(--side) var(--foot);border:0;background:none;color:inherit;touch-action:none}
+.solo .halt span{font-size:var(--t3)}
+.solo .halt b{font-size:calc(var(--u)*104);line-height:1;font-variant-numeric:tabular-nums}
+.solo .watch2{align-self:stretch;margin-top:calc(var(--u)*18);padding:calc(var(--u)*50) 0;border-radius:calc(var(--u)*28);background:var(--butter);color:var(--ink);font-style:normal;font-weight:600;font-size:calc(var(--u)*76);line-height:1.1;font-variant-numeric:tabular-nums}
+.solo .halt:disabled .watch2{background:var(--ink);color:#fff}
+.solo .halt:active .watch2{transform:scale(.97)}
+.solo .halt strong{margin-top:calc(var(--u)*14);min-height:1.4em;font-size:var(--t3);line-height:1.4}
+.solo .goal2 b{font-variant-numeric:tabular-nums}
+.solo .latest2{display:grid;grid-template-columns:calc(var(--u)*56) minmax(0,1fr);gap:0 calc(var(--u)*12);align-items:center;min-height:calc(var(--u)*56);text-align:left}
+.solo .latest2 svg{grid-row:span 2;width:100%;overflow:visible}
+.solo .latest2 b{font-size:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.solo .latest2 span{font-size:var(--t2)}
+.solo .dial{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 calc(var(--u)*12);padding:calc(var(--u)*14) calc(var(--u)*20);border-radius:calc(var(--u)*14);background:var(--ink);color:#fff;font-variant-numeric:tabular-nums}
+.dial b{font-size:calc(var(--u)*46);line-height:1.15}
+.dial i{font-style:normal;font-size:calc(var(--u)*46);line-height:1.15;font-weight:600;color:var(--butter)}
+.dial u{text-decoration:none;opacity:.55}
+.dial span{grid-area:1/2/3/3}
+.dial svg{width:calc(var(--u)*110)}

@@ -1,71 +1,158 @@
 /* Paper bits on the big screen, and sound made in the browser. */
 (function (root) {
   'use strict';
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), PAPER = ['#ffc53d', '#ffffff', '#ff6b4a', '#58cfae', '#79b8ff'];
-  let g, cv, bits = [], frame = 0, before = 0;
-  function attach(canvas) { cv = canvas; cv.width = 1920; cv.height = 1080; g = cv.getContext('2d'); }
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'),
+    PAPER = ['#ffd23f', '#ffffff', '#d93a1e', '#1f7a5a', '#8fc8f4'];
+  let g,
+    cv,
+    bits = [],
+    frame = 0,
+    before = 0;
+  function attach(canvas) {
+    cv = canvas;
+    cv.width = 1920;
+    cv.height = 1080;
+    g = cv.getContext('2d');
+  }
   function draw(now) {
     frame = 0;
-    const dt = Math.min((now - before) / 1000 || 0, 0.05); before = now;
+    const dt = Math.min((now - before) / 1000 || 0, 0.05);
+    before = now;
     g.clearRect(0, 0, 1920, 1080);
     bits = bits.filter((b) => b.y < 1120 && (b.life -= dt) > 0);
     for (const b of bits) {
-      b.vy += 900 * dt; b.vx *= 1 - 1.4 * dt; b.vy *= 1 - 1.4 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt; b.f += b.vf * dt;
-      g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.scale(1, Math.cos(b.f)); g.fillStyle = b.c; g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); g.restore();
+      b.vy += 900 * dt;
+      b.vx *= 1 - 1.4 * dt;
+      b.vy *= 1 - 1.4 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.r += b.vr * dt;
+      b.f += b.vf * dt;
+      g.save();
+      g.translate(b.x, b.y);
+      g.rotate(b.r);
+      g.scale(1, Math.cos(b.f));
+      g.fillStyle = b.c;
+      g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+      g.restore();
     }
     if (bits.length) frame = requestAnimationFrame(draw);
   }
-  function burst(x, y, count, power, spread, colour) {
+  function burst(x, y, count, power, spread) {
     if (calm.matches || !g) return;
     for (let i = 0; i < count && bits.length < 700; i++) {
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * spread, v = power * (0.3 + Math.random());
-      bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - 0.5) * 12, f: Math.random() * 6, vf: 4 + Math.random() * 9, w: 12 + Math.random() * 16, h: 9 + Math.random() * 10, c: colour || PAPER[i % 5], life: 4.5 });
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * spread,
+        v = power * (0.3 + Math.random());
+      bits.push({
+        x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        r: Math.random() * 6,
+        vr: (Math.random() - 0.5) * 12,
+        f: Math.random() * 6,
+        vf: 4 + Math.random() * 9,
+        w: 12 + Math.random() * 16,
+        h: 9 + Math.random() * 10,
+        c: PAPER[i % 5],
+        life: 4.5,
+      });
     }
-    if (!frame) { before = performance.now(); frame = requestAnimationFrame(draw); }
+    if (!frame) {
+      before = performance.now();
+      frame = requestAnimationFrame(draw);
+    }
   }
-  function sweep() { bits = []; }
+  function sweep() {
+    bits = [];
+  }
 
-  let ac, out, noise, on = false;
+  let ac,
+    out,
+    noise,
+    on = false;
   function set(v) {
     on = v;
     try {
-      if (!v) { if (ac) ac.suspend(); return; }
+      if (!v) {
+        if (ac) ac.suspend();
+        return;
+      }
       if (!ac) {
         ac = new (root.AudioContext || root.webkitAudioContext)();
-        out = ac.createDynamicsCompressor(); out.connect(ac.destination);
+        out = ac.createDynamicsCompressor();
+        out.connect(ac.destination);
         noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-        const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const d = noise.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
       ac.resume();
-    } catch (e) { ac = null; }
+    } catch (e) {
+      ac = null;
+    }
   }
   const ready = () => on && ac && ac.state === 'running';
   function tone(freq, at, len, vol, type, to) {
-    const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime + at;
-    o.type = type || 'triangle'; o.frequency.setValueAtTime(freq, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
-    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + 0.008); v.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(v).connect(out); o.start(t); o.stop(t + len);
+    const o = ac.createOscillator(),
+      v = ac.createGain(),
+      t = ac.currentTime + at;
+    o.type = type || 'triangle';
+    o.frequency.setValueAtTime(freq, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+    v.gain.setValueAtTime(0, t);
+    v.gain.linearRampToValueAtTime(vol, t + 0.008);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(v).connect(out);
+    o.start(t);
+    o.stop(t + len);
   }
   function hiss(at, len, vol, freq) {
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(), t = ac.currentTime + at;
-    s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.9;
-    v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    s.connect(f).connect(v).connect(out); s.start(t, Math.random() * 0.5, len);
+    const s = ac.createBufferSource(),
+      f = ac.createBiquadFilter(),
+      v = ac.createGain(),
+      t = ac.currentTime + at;
+    s.buffer = noise;
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = 0.9;
+    v.gain.setValueAtTime(vol, t);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(f).connect(v).connect(out);
+    s.start(t, Math.random() * 0.5, len);
   }
   const S = {
-    tick: () => { hiss(0, 0.04, 0.4, 2400); tone(880, 0, 0.06, 0.12, 'square'); },
+    tick: () => {
+      hiss(0, 0.04, 0.4, 2400);
+      tone(880, 0, 0.06, 0.12, 'square');
+    },
     tap: () => tone(620 + Math.random() * 200, 0, 0.07, 0.07),
-    lock: () => { hiss(0, 0.15, 0.8, 800); tone(196, 0, 0.4, 0.4); },
-    slam: () => { hiss(0, 0.4, 1, 260); tone(74, 0, 0.5, 0.9, 'sine'); },
+    lock: () => {
+      hiss(0, 0.15, 0.8, 800);
+      tone(196, 0, 0.4, 0.4);
+    },
+    slam: () => {
+      hiss(0, 0.4, 1, 260);
+      tone(74, 0, 0.5, 0.9, 'sine');
+    },
     off: () => tone(330, 0, 0.16, 0.18, 'triangle', 150),
-    heart: () => { tone(62, 0, 0.22, 0.9, 'sine'); tone(55, 0.2, 0.24, 0.6, 'sine'); },
-    puff: () => hiss(0, 0.32, 0.35, 900),
-    squeak: () => tone(420 + Math.random() * 260, 0, 0.13, 0.08, 'sine', 900),
-    pop: () => { hiss(0, 0.22, 1, 1500); hiss(0, 0.5, 0.8, 400); tone(140, 0, 0.3, 0.8, 'sine', 40); },
     good: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(f, k * 0.07, 0.9, 0.2)),
-    open: () => { hiss(0, 0.3, 0.5, 3000); [392, 523.25, 783.99].forEach((f, k) => tone(f, 0.05 + k * 0.09, 0.8, 0.22)); },
-    grand: () => { [0, 0.2, 0.4, 0.6, 1].forEach((t, k) => [1, 1.25, 1.5].forEach((m) => tone([392, 392, 392, 523.25, 783.99][k] * m, t, k === 4 ? 2.2 : 0.3, 0.13, 'sawtooth'))); hiss(0, 1.4, 0.5, 3200); },
+    open: () => {
+      hiss(0, 0.3, 0.5, 3000);
+      [392, 523.25, 783.99].forEach((f, k) => tone(f, 0.05 + k * 0.09, 0.8, 0.22));
+    },
+    grand: () => {
+      [0, 0.2, 0.4, 0.6, 1].forEach((t, k) =>
+        [1, 1.25, 1.5].forEach((m) =>
+          tone([392, 392, 392, 523.25, 783.99][k] * m, t, k === 4 ? 2.2 : 0.3, 0.13, 'sawtooth'),
+        ),
+      );
+      hiss(0, 1.4, 0.5, 3200);
+    },
   };
-  const sound = { set }; for (const k in S) sound[k] = () => { if (ready()) S[k](); };
+  const sound = { set };
+  for (const k in S)
+    sound[k] = () => {
+      if (ready()) S[k]();
+    };
   root.Fx = { attach, burst, sweep, sound, calm };
 })(globalThis);

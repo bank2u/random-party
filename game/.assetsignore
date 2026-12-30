@@ -5,9 +5,14 @@
 !fonts/**
 !js
 !js/**
+!games
+!games/**
 !play.html
 !host.html
 !screen.html
 js/main.js
 js/coach.js
 js/sample.js
+games/**/test.js
+games/**/play.js
+games/order.json

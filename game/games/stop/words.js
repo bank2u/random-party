@@ -1,0 +1,46 @@
+/* Stop the clock: every word, [English, Thai]. A key may exist only once in the whole project. */
+(function (root) {
+  'use strict';
+  root.Text.add({
+    stop: ['Stop the clock', 'หยุดให้ตรงเวลา'],
+    stopHow: [
+      'Count in your head and press once. The closest to the time wins.',
+      'นับในใจ แล้วกดหยุดครั้งเดียว ใครตรงเวลาที่สุดชนะ',
+    ],
+    do_ready: ['Start the clock', 'เริ่มจับเวลา'],
+    do_misses: ['Show who missed', 'เฉลยเวลา'],
+    stopAt: ['Stop at', 'หยุดที่'],
+    seconds: ['seconds', 'วินาที'],
+    stopReady: ['Get ready...', 'เตรียมตัว...'],
+    stopHidden: ['Keep counting in your head', 'นับในใจต่อเลย'],
+    stopTap: ['Tap anywhere to stop', 'แตะตรงไหนก็ได้เพื่อหยุด'],
+    stopOne: ['Stop for them', 'กดหยุดแทน'],
+    stopDone: ['Stopped!', 'กดแล้ว!'],
+    stopWait: ['How close were you?', 'จะตรงแค่ไหน รอลุ้น'],
+    stopIn: ['Still in!', 'ยังอยู่!'],
+    stopEarly: ['{0} seconds too early', 'เร็วไป {0} วินาที'],
+    stopLate: ['{0} seconds too late', 'ช้าไป {0} วินาที'],
+    stopExact: ['Exactly on time!', 'ตรงเวลาเป๊ะ!'],
+    stopMissed: ['Missed by {0} seconds', 'พลาดไป {0} วินาที'],
+    stopNobody: ['Who is furthest away?', 'ใครพลาดเยอะสุด?'],
+    stopBoard: ['Closest, in seconds', 'พลาดน้อยสุด (วินาที)'],
+    stopOver: ['The closest to {0}', 'ใกล้ {0} ที่สุด'],
+    l_stopped: ['The clock stopped. {0} gave up', 'หมดเวลา สละสิทธิ์ {0} คน'],
+    q_ready: ['Stop at {0} seconds. Ready?', 'หยุดที่ {0} วินาที พร้อมนะ?'],
+    q_run: ['Count in your head... no peeking!', 'นับในใจนะ ห้ามแอบดูนาฬิกา!'],
+    q_run_: ['Try to throw them off their count', 'ชวนคุยให้เสียจังหวะได้เต็มที่'],
+    q_stop_locked: ['Time is up! Who was closest?', 'หมดเวลา! ใครตรงที่สุด?'],
+    q_misses: ['The furthest miss goes out first', 'ใครพลาดเยอะ ออกก่อน'],
+    q_misses_: ['The gold phones go dark one by one', 'จอสีทองจะดับทีละเครื่อง'],
+    q_stop_over: ['Here are the closest!', 'คนที่ตรงที่สุดมาแล้ว!'],
+    c_tGoal: ['Stop the clock as close to the time as you can', 'กดหยุดให้ใกล้เวลาที่กำหนดที่สุด'],
+    c_tMore: [
+      'The clock hides after 3 seconds, so count in your head. The {0} closest win. One press only.',
+      'นาฬิกาจะหายไปหลัง 3 วินาที ต้องนับในใจ {0} คนที่ใกล้สุดได้ของ กดได้ครั้งเดียว',
+    ],
+    c_tGo: ['Press on the phone when you think it is {0}', 'กดบนมือถือเมื่อคิดว่าถึง {0} วินาที'],
+    c_tGoMore: ['No press means you give up the round.', 'ถ้าไม่กดเลย ถือว่าสละสิทธิ์'],
+    c_tWait: ['You stopped. The others are still counting', 'กดแล้ว รอคนอื่นก่อน'],
+    c_tWon: ['Right on time!', 'แม่นมาก!'],
+  });
+})(globalThis);

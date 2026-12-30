@@ -1,0 +1,360 @@
+/* A guest's phone. The whole display is the game, and each moment has its own shape under the thumb:
+   "full" the display itself is the button, "act" one large button below the picture, "hero" the moment is about this guest, "watch" it is about everyone.
+   With no big screen it also carries the show, from Engine.show. With one (shown is null, `lean` below) it is only the hand.
+   What happens inside a round is drawn by games/<name>/view.js, with the helpers in `kit`.
+   The colour of the whole phone tells how that guest stands, so phones held up in the air can take the place of a big screen. */
+(function (root) {
+  'use strict';
+  const T = root.Text,
+    t = (...a) => T.t(...a),
+    { esc, fit, ground } = root.Screen,
+    SHARED = ['lobby', 'intro', 'winners', 'offer', 'settled', 'end'],
+    { calm } = root.Fx;
+  const OVER = ['winners', 'offer', 'settled'];
+  const BURST = `<svg class="burst" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M${Array.from(
+    { length: 32 },
+    (_, i) => {
+      const a = (i * Math.PI) / 16,
+        k = i % 2 ? 66 : 92 + ((i * 7) % 5) * 2;
+      return `${(Math.sin(a) * k).toFixed(1)} ${(-Math.cos(a) * k).toFixed(1)}`;
+    },
+  ).join(' L')}Z"/></svg>`; // the paper star behind a winner
+  function make(el, act, own) {
+    // own: false for a phone that is only watched
+    let key = '',
+      low = '',
+      m = null,
+      v = null,
+      was = null,
+      since = 0,
+      late = true,
+      tickAt = 0,
+      shape = '';
+    const $ = (q) => el.querySelector(q),
+      put = (q, x) => {
+        const e = $(q);
+        if (e && e.textContent !== String(x)) e.textContent = x;
+      };
+    el.classList.add('solo');
+    el.innerHTML =
+      '<header><b></b><i></i><strong></strong></header><div class="star"></div><section class="stage"></section><section class="dock" aria-live="polite"></section><div class="hush"></div><div class="bits" aria-hidden="true"></div>';
+    const stage = $('.stage'),
+      dock = $('.dock');
+
+    /* ---- pieces ---- */
+    const view = () => root.Games.views[v.game];
+    const playing = () => (SHARED.includes(v.phase) ? null : view().phone);
+    const name = (id) => esc(v.names[id] || '');
+    const heads = (ids, mood) => {
+      const n = ids.length,
+        cols = n === 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : n <= 30 ? 6 : n <= 56 ? 8 : 10;
+      return `<ul class="heads ${n > 16 ? 'tiny' : ''}" style="--n:${cols};--rows:${Math.ceil(n / cols)}">${ids.map((id) => `<li data-id="${id}" class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, mood || 'idle')}<b>${name(id)}</b></li>`).join('')}</ul>`;
+    };
+    const first = (ids) => (ids.includes(m.id) ? [m.id, ...ids.filter((x) => x !== m.id)] : ids);
+    const board = (f) =>
+      (v.board || [])
+        .map(
+          (x, i) =>
+            `<li class="${x.id === m.id ? 'mine' : ''}"><i>${i + 1}</i>${root.Cast.svg(x.id, 'happy')}<b>${name(x.id)}</b><strong>${f(x.n)}</strong></li>`,
+        )
+        .join('');
+    const gift = (x) => esc(T.two(x));
+    const got = (x, small) =>
+      `<div class="prize"><b style="--fs:${Math.max(24, fit(T.two(x), 44, 600, 600))}">${gift(x)}</b>${small ? `<span>${small}</span>` : ''}</div>`;
+    /* how to play, without reading */
+    const few = (list) => list.map((id) => root.Cast.svg(id, 'idle')).join('');
+    /* ---- the stage: one idea at a time ---- */
+    const swarm = (ids) =>
+      `<div class="swarm">${ids.map((id) => `<i class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, 'idle')}</i>`).join('')}</div>`;
+    const row = (id, right, small, cls) =>
+      `<li class="${id === m.id ? 'mine' : ''} ${cls || ''}">${root.Cast.svg(id, cls === 'risk' ? 'nervous' : 'happy')}<b>${name(id)}</b><span>${right}</span>${small ? `<small>${esc(small)}</small>` : ''}</li>`;
+    const kit = {
+      esc,
+      fit, // (text, largest size, width, weight): the font size that fits
+      svg: root.Cast.svg, // (guest, mood, from head to foot)
+      few, // small characters for the picture of how to play
+      first, // this guest before the others
+      heads, // everyone still in, as heads with names
+      $,
+      put, // (selector, words): writes only when the words changed
+      stage,
+      own: own !== false,
+      act: (a) => act({ ...a, id: m.id }),
+      again: () => live(1e9),
+    };
+    function scene() {
+      const p = v.phase,
+        hero = shape === 'hero';
+      if (playing()) return playing().scene(v, m, { ...kit, shape });
+      if (v.lean) return '';
+      if (p === 'lobby') return `<p class="lead"><strong class="n">${v.here}</strong> ${t('here')}</p>`;
+      if (p === 'intro')
+        return `<div class="poster"><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game), 64, 345, 600)}">${t(v.game)}</h1><p class="lead">${t(v.game + 'How')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${v.prizes.map((x) => `<li>${gift(x)}</li>`).join('')}</ul>`;
+      if (OVER.includes(p)) {
+        const open = v.winners.filter((w) => w.prize),
+          turn = v.slow && p === 'winners',
+          now = turn ? open[open.length - 1] : null,
+          rest = v.winners.filter((w) => !w.prize);
+        const list = v.winners
+          .filter((w) => w.prize && w !== now && !(hero && w.id === m.id))
+          .map((w) => {
+            const swap = v.swaps.find((x) => x.to === w.id);
+            return row(
+              w.id,
+              gift(w.prize),
+              p === 'offer'
+                ? w.risk
+                  ? t('risking')
+                  : w.risk === false
+                    ? t('keeping')
+                    : t('thinking')
+                : swap
+                  ? t('tookOver', v.names[swap.from])
+                  : w.extra
+                    ? t('lucky')
+                    : '',
+              w.risk ? 'risk' : '',
+            );
+          })
+          .join('');
+        return (
+          (hero ? '' : `<h2>${p === 'offer' ? t('keepOrRisk') : t('winners')}</h2>`) +
+          (turn && !(hero && now && now.id === m.id)
+            ? `<div class="spot" data-at="${open.length}">${now ? `${root.Cast.svg(now.id, 'happy', true)}<b>${name(now.id)}</b><strong>${gift(now.prize)}</strong>` : '<strong class="ask1">?</strong>'}</div>`
+            : '') +
+          (turn && rest.length
+            ? `<p class="lead">${t('stillShut', rest.length)}</p>${swarm(rest.map((w) => w.id))}`
+            : '') +
+          (list ? `<ul class="luck">${list}</ul>` : '')
+        );
+      }
+      return `<h2>${t('allWinners')}</h2><ul class="luck">${v.taken
+        .filter((w) => !(hero && w.id === m.id))
+        .map((w) => row(w.id, gift(w.prize)))
+        .join('')}</ul>`;
+    }
+    /* which of the four shapes this moment has for this guest */
+    function form() {
+      const p = v.phase,
+        own = playing() && playing().shape(v, m);
+      if (own) return own;
+      return v.lean || p === 'lobby' || (OVER.includes(p) && m.w) || (p === 'end' && m.won) ? 'hero' : 'watch';
+    }
+
+    /* what changes without building the stage again */
+    function live(age) {
+      if (playing()) playing().live(v, m, { ...kit, shape, age });
+      const top = $('.top');
+      if (top) {
+        const rows = board(view().value) || `<li class="none">${view().empty(v, true)}</li>`;
+        if (top.dataset.now !== rows) {
+          top.dataset.now = rows;
+          top.innerHTML = rows;
+        }
+      }
+    }
+
+    /* ---- you: [mood, colour, headline, small print, a button] ---- */
+    function you(age) {
+      const p = v.phase,
+        more = m.v.demo ? t('realNext') : v.last ? '' : t('backNext'),
+        look = t('lookUp'),
+        left = v.lean ? '' : t('leftFor', v.in, v.n);
+      if (!m.p.here && !m.won) return ['idle', '', t('notHere')];
+      if (OVER.includes(p) && m.w) {
+        const prize = m.w.prize && gift(m.w.prize);
+        if (p === 'offer')
+          return m.w.risk == null
+            ? [
+                'happy',
+                'gold',
+                t('gotIt'),
+                '',
+                got(m.w.prize, t('riskNote')) +
+                  `<div class="keys two"><button data-a="keep" class="k ink">${t('keep')}</button><button data-a="risk" class="k line">${t('risk')}</button></div>`,
+              ]
+            : [
+                m.w.risk ? 'nervous' : 'happy',
+                m.w.risk ? 'coral' : 'gold',
+                m.w.risk ? t('risking') : t('keeping'),
+                t('change'),
+                `<div class="keys two"><button data-a="keep" class="k ink">${t('keep')}</button><button data-a="risk" class="k line">${t('risk')}</button></div>`,
+              ];
+        return prize
+          ? [
+              'happy',
+              'gold',
+              t('gotIt'),
+              '',
+              got(m.w.prize, p === 'settled' ? t('collect') : v.lean ? '' : t('holdUp')),
+            ]
+          : ['happy', 'gold', t('youWin'), v.lean ? t('boxOpens') : t('boxSoon')];
+      }
+      if (m.won && (p === 'end' || p === 'settled')) return ['happy', 'gold', t('gotIt'), '', got(m.won, t('collect'))];
+      if (m.won) return ['happy', '', `${t('youWon')} ${gift(m.won)}`, p === 'lobby' ? t('collect') : t('cheer')];
+      if (p === 'lobby') return ['happy', '', t('ready2'), v.lean ? look : t('ready2How')];
+      if (p === 'end') return ['idle', '', t('outEnd')];
+      if (m.risked) return ['nervous', '', t('riskedMe'), t('backNext')];
+      if (OVER.includes(p)) return ['out', '', t('outNow'), more];
+      if (!m.pool) return ['idle', '', t('joinNext')];
+      if (p === 'intro')
+        return v.lean ? ['idle', '', t(v.game), t(v.game + 'How')] : ['idle', '', t('getSet'), t('hostStarts')];
+      const own = playing().you(v, m, { ...kit, age, more, left, look });
+      if (m.v.demo && own[2] === t('youWin')) own[2] = t('youWinDemo'); // nobody may think they have a prize
+      return own;
+    }
+
+    /* Only this guest's own moments sound and shake: in the room, the ringing phones are the winners. */
+    function feel(tone, drum) {
+      if (own === false || !was) return;
+      const sound = v.lean ? new Proxy({}, { get: () => () => {} }) : root.Fx.sound; // the hall has its own loudspeakers
+      const shake = (x) => {
+        try {
+          if (navigator.vibrate && !calm.matches) navigator.vibrate(x);
+        } catch (e) {
+          /* not on this phone */
+        }
+      };
+      if (tone === 'gold' && was.tone !== 'gold' && !(m.w && was.won)) {
+        const big = m.w && m.w.prize;
+        (big ? sound.grand : sound.good)();
+        shake(big ? [120, 60, 120, 60, 300] : 80);
+        if (m.w || (playing() && playing().cheer && playing().cheer(v))) bits();
+      } else if (m.w && m.w.prize && !was.won) {
+        sound.grand();
+        shake([120, 60, 120, 60, 300]);
+        bits();
+      }
+      if (tone === 'dark' && was.tone !== 'dark') {
+        sound.off();
+        shake(200);
+      }
+      const s = m.v.left == null ? 9 : Math.ceil(m.v.left / 1000),
+        todo = playing() && playing().todo && playing().todo(v, m);
+      if (todo && s <= 3 && s > 0 && s !== tickAt) {
+        tickAt = s;
+        sound.tick();
+        shake(20);
+      }
+      if (!todo) tickAt = 0;
+    }
+    function bits() {
+      if (calm.matches) return;
+      $('.bits').innerHTML = Array.from(
+        { length: 34 },
+        (_, i) =>
+          `<i style="left:${Math.random() * 100}%;--c:${['#d93a1e', '#fff', '#1f7a5a', '#8fc8f4', '#1b1a1e'][i % 5]};--d:${(Math.random() * 0.7).toFixed(2)}s;--t:${(1.8 + Math.random() * 1.6).toFixed(2)}s;--x:${Math.round(Math.random() * 120 - 60)}px"></i>`,
+      ).join('');
+      setTimeout(() => {
+        $('.bits').innerHTML = '';
+      }, 4500);
+    }
+
+    function render(mine, shown) {
+      if (!mine) return;
+      if (m && m.id !== mine.id) {
+        was = null;
+        key = '';
+      }
+      m = { ...mine, alive: mine.v.alive.length > 0 };
+      v = shown || { ...mine.v, lean: true, names: {}, final: [], out: [], swaps: [] };
+      shape = form();
+      if (el.dataset.l !== shape) el.dataset.l = shape;
+      el.classList.toggle('lean', !!v.lean);
+      const step = [v.r, v.phase, v.q, m.id].join('/');
+      if (el.dataset.step !== step) {
+        late = !el.dataset.step || !was;
+        el.dataset.step = step;
+        since = performance.now();
+      }
+      const age = late || calm.matches || v.lean ? 1e9 : performance.now() - since; // a page that opens in the middle gets the result at once
+      const now = [
+        T.lang,
+        step,
+        shape,
+        !!v.lean,
+        v.phase === 'lobby' && !v.lean && v.pool.join(),
+        v.winners && !v.lean && JSON.stringify([v.winners, v.swaps]),
+      ].join('|');
+      if (now !== key) {
+        key = now;
+        stage.dataset.p = v.phase;
+        stage.dataset.g = v.game || '';
+        stage.innerHTML = scene();
+        stage.scrollTop = 0;
+        stage.hidden = !stage.firstChild;
+      }
+      const [mood, tone, big, small, button] = you(age),
+        html = `<div class="me2 ${mood}">${root.Cast.svg(m.id, mood)}</div><div class="say">${big ? `<h2>${big}</h2>` : ''}${small ? `<p>${small}</p>` : ''}</div>${button || ''}`;
+      if (html !== low) {
+        const at =
+          document.activeElement && dock.contains(document.activeElement) ? document.activeElement.dataset.a : '';
+        low = html;
+        dock.innerHTML = html;
+        dock.classList.toggle('busy', !!button);
+        if (at) {
+          const b = dock.querySelector(`[data-a="${at}"]`);
+          if (b) b.focus();
+        }
+      }
+      {
+        const s = $('.star'),
+          k = shape === 'hero' || (v.lean && shape === 'act') ? m.id + mood : '';
+        if (s.dataset.k !== k) {
+          s.dataset.k = k;
+          s.className = 'star me2 ' + mood;
+          s.innerHTML = k ? BURST + root.Cast.svg(m.id, mood, true) : '';
+        }
+      }
+      dock.hidden = !big && !button;
+      live(age); // after the lower half, because a game may write into its own button there
+      if (el.dataset.tone !== tone) el.dataset.tone = tone;
+      {
+        const own = playing() && playing().ground && playing().ground(v),
+          g = (v.lean && mood === 'out') || OVER.includes(v.phase) ? 'ink' : own || ground(v);
+        if (el.dataset.ground !== g) el.dataset.ground = g;
+      }
+      {
+        const b = $('header b'),
+          size = v.phase === 'lobby' ? Math.max(28, fit(m.p.name, 60, 340, 600)) : 18;
+        put('header b', m.p.name);
+        if (b.dataset.s !== String(size)) {
+          b.dataset.s = size;
+          b.style.setProperty('--fs', size);
+        }
+      }
+      put('header i', m.v.demo ? t('practice') : '');
+      put(
+        'header strong',
+        v.phase !== 'lobby' && v.phase !== 'end' && m.v.left != null ? Math.ceil(m.v.left / 1000) : '',
+      );
+      el.classList.toggle('hot', m.v.left != null && m.v.left < 5500);
+      put('.hush', v.paused ? t('paused') : '');
+      $('.hush').hidden = !v.paused;
+      feel(tone);
+      was = { tone, won: !!(m.w && m.w.prize) || !!m.won };
+    }
+
+    const does = {
+      keep: () => ({ type: 'answer', risk: false }),
+      risk: () => ({ type: 'answer', risk: true }),
+    };
+    if (own !== false) {
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('button'),
+          k = b && b.dataset.a,
+          f = k && (does[k] || (playing() && playing().does && playing().does[k]));
+        if (f) act({ ...f(b, m), id: m.id });
+      });
+      for (const x of Object.values(root.Games.views)) if (x.phone.wire) x.phone.wire(el, kit);
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+    } else el.inert = true;
+    return {
+      render,
+      relang() {
+        key = low = '';
+      },
+    };
+  }
+  root.Solo = { make };
+})(globalThis);

@@ -11,7 +11,19 @@ A party lucky draw that guests play on their phones. There are two ways to run i
 | `/host` | The host and the check-in desk. Several people may have it open. Needs the host password |
 | `/screen` | The projector. Needs the host password. A clicker or the right arrow goes on |
 
-Four games are open to a real party: Odd ones in, Sell at the top, Push the chart and Closest guess. The list is `LIVE` in `js/engine.js`. The other four are drafts. They stay in the code and can be tried by opening `index.html#drafts`.
+## With or without a big screen
+
+The host chooses under Set up, and can switch at any moment at the desk. If the projector fails in the middle of a round, tick No big screen and the party goes on.
+
+- **Big screen.** Everyone watches the projector. Phones are only the buttons.
+- **Phones only.** Every phone is the button and the stage. This is how it is designed:
+  - The top is the stage: the same moment for everyone, one idea at a time. The bottom is "you": your character, how you stand and your button, always in the same place under the thumb.
+  - The colour of the whole phone is the show. Yellow means still in, black means out. Phones held up in the air take the place of the big screen.
+  - Results come with a drum roll on every phone at once. Both sides count up at one speed, and the smaller one stops first.
+  - Only a guest's own moments make a sound or shake the phone, so the phones that ring are the winners'.
+  - The host is the voice of the show. The desk says what to read aloud at each step, and works on a phone too.
+  - A guest with no phone sees nothing in this mode. Seat them with someone who has one; the board plays for them as before.
+  - Every phone is sent the names of the guests, as the big screen would show them. It is still sent nothing that is settled but not shown.
 
 ## Put the real party online
 
@@ -32,72 +44,22 @@ The guest list and prizes can change only before the first round. One guest can 
 ## The games
 
 - **Odd ones in.** Two choices. The smaller side stays in. Once no more than twice the number of prizes are left, the lights go out one by one until the winners remain. If everyone agrees, nobody is out. If the smaller side has fewer guests than prizes, all of it wins and the rest are drawn from the side that just went out.
-- **Hold on.** Hold the button while the balloon grows. The last to let go before it pops win. Everyone gets 10 seconds to start holding. Whoever has a working phone and is not holding by then gives up the round; the balloon waits for nobody. It never pops in the first 10 seconds, and the big screen says so. Its size and colour follow time alone, so they never hint at the moment.
-- **Bull or bear.** Guess whether a made-up share ends green or red. The chart runs for 12 seconds. Wrong is out. It is a fair coin, settled when picks lock, and the chart turns to it only on its last leg.
-- **Sell at the top.** One share each, one sale, 40 seconds. The highest prices win, the earlier sale on a tie. Whoever has not sold gets the closing price. It could take the place of the balloon.
-- **Full lift.** Four lifts, crowds hidden. The fullest fails first and the emptiest goes up. Close to the doors, but it is wits, not luck.
+- **Sell at the top.** One share each, one sale, 40 seconds. The highest prices win, the earlier sale on a tie. Whoever has not sold gets the closing price.
 - **Closest guess.** One question, answered with a number. The closest win, the earlier guess on a tie. The host writes the question and answer under Prizes until the question is shown. The answer in the trial is made up. Meant for the last round.
-- **Push the chart.** Up to four teams for 45 seconds. Tap on green, stop on red. Amber comes before red, and sometimes turns back to green. Five taps a second count; one slip on red costs the team 40 taps, once per red, and the first half second of red is forgiven. The last 10 seconds count double. Scores are per person. In the winning team the fewest slips come first, but whoever tapped less than half the team's average comes last. By tapping alone the top two teams end about 2% apart in simulation; with these numbers it is about 9%, and the leader with 10 seconds left still loses one time in three.
-- **Pick a door.** Four doors, live counts, minds may change. Doors shut one at a time and each is equally likely to be the last. Then the lights go out until the winners remain.
+- **Stop the clock.** Everyone gets the same time, between 8 and 13 seconds, such as 9.347. The clock can be seen for 3 seconds and then hides. One press each, and the closest win, early or late. Whoever never presses gives up the round. Each phone measures its own time, so a slow signal costs nothing. The furthest miss goes out first.
 
 After a round winners may keep the prize or give it back for a bigger one. Not in the last round. A prize given back goes to the next guest in the saved order.
 
-Musical chairs is agreed as a reserve and is not built. Games are chosen round by round at the host's desk.
+Games are chosen round by round at the host's desk.
 
-## Files
+At the desk, Space goes on, P pauses and T adds 10 seconds. The phone in the middle shows what the selected guest sees.
 
-| File | Holds |
-|---|---|
-| `js/engine.js` | The rules. Plain JSON state, no DOM, no clock. The server runs this very file. `view` is for the big screen, `mine` for one phone, `desk` for the host |
-| `js/text.js` | All words in English and Thai, and the questions |
-| `js/cast.js` | The characters and who gets which. Read `CAST.md` before drawing |
-| `js/sample.js` | Made-up guests and prizes, and how the made-up guests play |
-| `js/screen.js`, `js/phone.js`, `js/host.js` | The three views |
-| `js/fx.js` | Paper bits and sound |
-| `js/coach.js` | Trying one game: says what to do now and why you won or lost |
-| `js/main.js` | The trial: holds the state, runs the clock, saves to localStorage under `lucky-draw-trial-v1` |
-| `play.html`, `host.html`, `screen.html` | The pages of the real party |
-| `js/live.js` | Those pages' line to the server: signing in, joining again after a lost signal, taps |
-| `js/setup.js` | The host's Set up page |
-| `js/qrcode.js` | QR codes. From qrcode-generator by Kazuhiko Arase, MIT licence, unchanged |
-| `server/worker.js` | The server. One Durable Object holds the party, saves it and decides everything |
-| `wrangler.jsonc`, `.assetsignore` | How Cloudflare runs it, and which files it serves |
+**Practice first.** Before any round, the Practice first button plays that game for real, with everyone's own phone, and gives no prizes. It is marked Practice on the big screen and on every phone. End practice returns to the same round, at any moment, and it can be played as often as you like. Closest guess practises with another question, so yours stays secret. Odd ones in keeps Floor 7 or Floor 8 for the real round. There is no practice when there are enough prizes for everyone left.
 
-## Rules that must hold
+## Before the night
 
-- A result is settled and saved before anything about it shows. The balloon's moment is set when it starts to grow.
-- `Engine.view` is all the big screen and phones may know. It never hints at a saved result. A test checks this.
-- The host cannot see a result early or choose a winner, except that whoever writes the closest guess question knows its answer and must not play that round. Drawing again for an absent winner is written in the history.
-- A guest wins at most once. Whoever has no phone, or lost the signal, is played by the board. So is a late pick or guess in the other games; a missing guess is copied from near someone else's. In the balloon a late guest gives up the round, and is drawn only if prizes would be left over.
+It has not been tried on real phones on the venue's network, on a real projector, or in Safari and Firefox. An iPhone does not shake for a web page. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.
 
-- A phone can act only for its own guest, and is sent nothing about others. The desk is not sent anything that is settled but not yet shown. `tests/online.js` checks both.
-- A slow signal costs nobody a slip: a tap says which light the phone was showing, and is judged by that. A phone that drops has 5 seconds to come back before the board plays for it, and joins again whenever it returns.
-- Raise `VERSION` in `js/engine.js` when the saved state changes shape. A running party then starts its draw over, with guests, codes and check-ins kept, so never merge such a change on the day.
+## Change it
 
-## Test
-
-```bash
-node --test game/tests/engine.test.js
-```
-
-```bash
-node game/tests/browser.js
-```
-
-The browser test takes a folder for pictures, or `-`, and then `1` or `2` to run only one half.
-
-The real party needs its server running first. The password is only for this computer, in a file git ignores:
-
-```bash
-cd game && echo HOST_KEY=test-key > .dev.vars && npx wrangler dev --port 8799
-```
-
-Then 70 simulated phones, the desk and the big screen play a whole party, which takes about three minutes:
-
-```bash
-node game/tests/online.js http://127.0.0.1:8799 test-key
-```
-
-## Not tested yet
-
-Real phones on the venue's network, a real projector and its sound, a clicker, Safari and Firefox. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.
+Start with `AGENTS.md`. To add a game, read `docs/new-game.md`.
