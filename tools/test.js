@@ -157,7 +157,11 @@ async function online(names) {
   else if (what === 'rules') await rules(games);
   else if (what === 'board') await Promise.all([run('rules', 'node', ['--test', 'tests/draw.test.js']), board()]);
   else if (what === 'trial') await browser('trial');
-  else if (what === 'online') await (only ? online([only]) : Promise.all(games.map((g) => online([g]))));
+  else if (what === 'online') {
+    // fetched once, before any server: four npx at the same time install into one folder and delete each other's files
+    execSync('npx --yes wrangler --version', { cwd: path.join(root, 'game'), env, stdio: 'pipe' });
+    await (only ? online([only]) : Promise.all(games.map((g) => online([g]))));
+  }
   else if (games.includes(what)) await Promise.all([rules([what]), browser(what)]);
   else throw new Error('Say nothing, or one of: rules, board, trial, online, ' + games.join(', '));
   process.exit(failed ? 1 : 0);
