@@ -69,7 +69,7 @@ Two keys have no `<where>`: `<game>_name`, the title, and `<game>_how`, the rule
 
 `Games.view(name, { screen, phone, host, coach, bot, value, empty })`. `v` is the view, `m` one phone, `t` words.
 
-If the game has a `v.board`, `value(n)` writes its number and `empty(v, onPhone)` its words when nobody is on it.
+If the game has a `v.board`, `value(n)` writes its number (on the big screen also `value(n, entry, v)`) and `empty(v, onPhone)` its words when nobody is on it.
 
 **screen**: the big screen, 1920 x 1080.
 

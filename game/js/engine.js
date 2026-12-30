@@ -3,7 +3,7 @@
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
-  const VERSION = 4; // raise it whenever the saved state changes shape: an older save cannot be played on
+  const VERSION = 5; // raise it whenever the saved state changes shape: an older save cannot be played on
   const TIME = { offer: 10000, more: 10000 };
   const { Games } = root;
   const game = (s) => Games.rules[s.rounds[s.r].game];

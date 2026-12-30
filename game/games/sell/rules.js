@@ -1,6 +1,6 @@
 /* Sell at the top: everyone holds one share and sells it once while a made-up price moves. The highest prices win.
    Phases: bell, trade, closed. While the market is open everyone sees the best prices, but not whose they are.
-   After the bell the names come up one by one, the last place first. */
+   The best prices show without their last digits: 12.xx. After the bell the rest and the names come up one by one, the last place first. */
 (function (root) {
   'use strict';
   const { guest, need, note, spread } = root.Engine;
@@ -8,15 +8,33 @@
   const BEAT = 250; // one point of the price every so many ms
   const NAMES = { wait: 1500, each: 1000, all: 6000 }; // after the bell: the first name, then one every so often, and never longer than this
 
-  /* a made-up price: random turning points joined by curves, with a little shake */
-  function walk(turns, points, shake, rng) {
-    const out = [],
-      legs = turns.length - 1;
-    for (let i = 0; i <= points; i++) {
-      const x = (i / points) * legs,
-        k = Math.min(legs - 1, Math.floor(x)),
-        f = (1 - Math.cos((x - k) * Math.PI)) / 2;
-      out.push(turns[k] + (turns[k + 1] - turns[k]) * f + (i && i < points ? (rng() - 0.5) * shake : 0));
+  const STARTS = [10, 20, 30, 50, 100]; // the first price of the day
+
+  /* A made-up price. How high it goes and when it gets there are drawn apart, both over a wide range,
+     so that neither a number nor a time is a good guess: the top is 1.15 to 4 times the first price, at any second.
+     Between 4 and 9 more turning points at uneven times, none as high, joined by curves with a little shake. */
+  function walk(start, points, rng) {
+    const between = (a, b) => a * Math.exp(rng() * Math.log(b / a)), // as likely to double as to halve
+      top = start * between(1.15, 4),
+      other = () => between(start * 0.35, top * 0.92),
+      at = spread(rng, 0.08, 1),
+      times = [at],
+      many = 5 + Math.floor(rng() * 6);
+    for (let i = 0; i < 40 && times.length < many; i++) {
+      const x = spread(rng, 0.06, 1);
+      if (times.every((y) => Math.abs(x - y) > 0.07)) times.push(x);
+    }
+    times.sort((a, b) => a - b);
+    const turns = [[0, start], ...times.map((x) => [x, x === at ? top : other()])];
+    if (times[times.length - 1] < 1) turns.push([1, other()]);
+    const out = [];
+    for (let i = 0, k = 0; i <= points; i++) {
+      const x = i / points;
+      while (k < turns.length - 2 && x > turns[k + 1][0]) k++;
+      const [a, p] = turns[k],
+        [b, q] = turns[k + 1],
+        f = (1 - Math.cos(((x - a) / (b - a)) * Math.PI)) / 2;
+      out.push((p + (q - p) * f) * (i && i < points ? 1 + (rng() - 0.5) * 0.05 : 1));
     }
     return out.map((n) => Math.round(n * 100) / 100);
   }
@@ -28,7 +46,7 @@
     g.openAt = s.t;
     g.sold = {};
     g.autoAt = {};
-    g.path = walk([10, ...Array.from({ length: 8 }, () => spread(rng, 5, 30))], TIME.trade / BEAT, 1.2, rng);
+    g.path = walk(g.start, TIME.trade / BEAT, rng);
     for (const id of g.alive)
       if (guest(s, id).phone !== 'on') {
         g.auto[id] = true;
@@ -67,6 +85,22 @@
       ahead = ([k, b]) => b.p > a.p || (b.p === a.p && (b.at < a.at || (b.at === a.at && +k < id)));
     return a ? 1 + Object.entries(g.sold).filter(ahead).length : 0;
   };
+  /* 12.34 is shown as 12.xx, and from 100 baht 123.45 as 12x.xx */
+  const unit = (g) => (g.start >= 100 ? 10 : 1);
+  const rough = (g, n) => Math.floor(n / unit(g)) * unit(g);
+  /* What someone who has sold may know: 'in', 'out', or 'close' when only the hidden digits can tell. The first name after the bell settles it */
+  const stand = (g, id, n, known) => {
+    const place = rank(g, id);
+    if (!place) return null;
+    if (known) return place <= n ? 'in' : 'out';
+    const all = Object.values(g.sold)
+      .map((x) => x.p)
+      .sort((a, b) => b - a);
+    if (all.length <= n) return 'in';
+    const mine = rough(g, g.sold[id].p),
+      last = rough(g, all[n - 1]);
+    return mine > last ? 'in' : mine < last ? 'out' : 'close';
+  };
   /* which point of the price a sale belongs to */
   const spotOf = (v, at) => Math.max(0, Math.min(v.beats, Math.round((at - v.opened) / BEAT)));
 
@@ -75,8 +109,9 @@
 
     step: (s) => (s.phase === 'intro' ? 'bell' : s.phase === 'closed' && named(s) === need(s) ? 'winners' : null),
     go: {
-      bell(s) {
+      bell(s, rng) {
         s.phase = 'bell';
+        s.g.start = STARTS[Math.floor(rng() * STARTS.length)];
         s.g.endsAt = s.t + TIME.bell;
       },
     },
@@ -104,20 +139,21 @@
         known = s.phase === 'closed' ? named(s) : 0;
       Object.assign(v, {
         beats: TIME.trade / BEAT,
-        chart: !on ? [10] : s.phase === 'trade' ? g.path.slice(0, beat(s) + 1) : g.path,
+        unit: unit(g),
+        chart: !on ? [g.start] : s.phase === 'trade' ? g.path.slice(0, beat(s) + 1) : g.path,
         opened: g.openAt,
         sold: on ? Object.keys(g.sold).map(Number) : [], // who, in no order that tells anything
         named: known,
         board: on
           ? dearest(s)
               .slice(0, n)
-              .map((x, i) => ({ id: i >= n - known ? x.id : null, n: x.n }))
+              .map((x, i) => (i >= n - known ? { id: x.id, n: x.n } : { id: null, n: rough(g, x.n) }))
           : [],
       });
       if (s.phase === 'trade') v.left = Math.max(0, g.openAt + TIME.trade - s.t);
     },
-    rank,
-    show: () => ['beats', 'chart', 'board', 'named'],
+    stand,
+    show: () => ['beats', 'unit', 'chart', 'board', 'named'],
     shown: (v) => v.sold && { sold: v.sold.length },
     mine(s, id, v, own) {
       if (v.phase === 'trade') {
@@ -128,8 +164,7 @@
         place = v.board ? rank(s.g, id) : 0;
       return {
         sale: sale && s.phones && v.opened != null ? { ...sale, i: spotOf(v, sale.at) } : sale,
-        rank: s.phones ? place : 0,
-        top: place > 0 && place <= v.n,
+        stand: v.board ? stand(s.g, id, v.n, v.named) : null,
         told: v.phase === 'closed' && place > v.n - v.named && place <= v.n, // the name of this place is up
       };
     },

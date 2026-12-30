@@ -19,7 +19,7 @@
     sell_all_youSoldAt: ['You sold at {0} baht', 'คุณขายที่ {0} บาท'],
     sell_phone_youAreAmongBest: ['You are among the best right now', 'ตอนนี้คุณยังติดกลุ่มแพงสุด'],
     sell_all_othersSoldHigher: ['Others sold for more', 'มีคนขายได้แพงกว่า'],
-    sell_phone_yourRank: ['Number {0} of {1} sold so far', 'ตอนนี้อันดับ {0} จาก {1} คนที่ขายแล้ว'],
+    sell_all_hiddenDigitsDecide: ['So close! The hidden digits decide', 'เฉียดมาก! ลุ้นเลขที่ซ่อนอยู่'],
     sell_phone_topPrices: ['Top {0} prices. {1} sold', 'ราคาสูงสุด {0} อันดับ ขายแล้ว {1} คน'],
     sell_phone_namesComing: ['Whose are they? From last place up', 'ของใครบ้าง? เฉลยจากอันดับท้ายขึ้นไป'],
     sell_phone_theseSoldHighest: ['These sold highest', 'คนที่ขายได้แพงสุด'],

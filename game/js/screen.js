@@ -299,7 +299,7 @@
           (v.board || [])
             .map((x) => {
               const name = x.id == null ? '?' : v.names[x.id];
-              return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(value(x.n), 44, 170)}px">${value(x.n)}</strong></li>`;
+              return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(value(x.n, x, v), 44, 170)}px">${value(x.n, x, v)}</strong></li>`;
             })
             .join('') || `<li class="none">${empty(v)}</li>`;
       if (o.dataset.now !== rows) {

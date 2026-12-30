@@ -11,9 +11,9 @@
 .candles .fall{fill:var(--red)}
 .candles .now{stroke:var(--ink);stroke-width:2}
 .candles .tag{fill:var(--ink)}
-.candles .tagged{fill:var(--butter);font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.candles .tagged{fill:var(--butter);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 .chart.candles text{font-size:28px}
-.chart.candles .tagged{font-size:36px}
+.chart.candles .tagged{font-size:34px}
 .chart.candles .rise,.chart.candles .fall{stroke-width:4}
 .chart.candles .now{stroke-width:4}
 .chart.candles .rule{stroke-width:3;stroke-dasharray:4 12;stroke-opacity:.5}
