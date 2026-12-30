@@ -3,10 +3,9 @@
    The best prices show without their last digits: 12.xx. After the bell the rest and the names come up one by one, the last place first. */
 (function (root) {
   'use strict';
-  const { guest, need, note, spread } = root.Engine;
+  const { guest, named: names, need, note, spread } = root.Engine;
   const TIME = { bell: 5000, trade: 40000 };
   const BEAT = 250; // one point of the price every so many ms
-  const NAMES = { wait: 1500, each: 1000, all: 6000 }; // after the bell: the first name, then one every so often, and never longer than this
 
   const STARTS = [10, 20, 30, 50, 100]; // the first price of the day
 
@@ -74,11 +73,7 @@
     note(s, 'sell_log_closed', held.length);
   }
   /* how many places have their name by now */
-  const named = (s) => {
-    const n = need(s),
-      since = s.t - s.g.openAt - TIME.trade - NAMES.wait;
-    return since < 0 ? 0 : Math.min(n, 1 + Math.floor(since / Math.min(NAMES.each, NAMES.all / n)));
-  };
+  const named = (s) => names(need(s), s.t - s.g.openAt - TIME.trade);
   /* the place of one guest among those who have sold, or 0 */
   const rank = (g, id) => {
     const a = (g.sold || {})[id],
@@ -168,6 +163,6 @@
         told: v.phase === 'closed' && place > v.n - v.named && place <= v.n, // the name of this place is up
       };
     },
-    desk: ['sold'],
+    desk: () => ['sold'],
   });
 })(globalThis);

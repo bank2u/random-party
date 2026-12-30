@@ -1,15 +1,15 @@
 /* Closest guess: one question from the host, answered with a number. The nearest numbers win, the earlier one on a tie.
-   Phases: guess, locked, roll, answer. */
+   Phases: guess, locked, roll, answer. The list shows the best guesses at once, and whose they are after the answer, the last place first. */
 (function (root) {
   'use strict';
-  const { need, note, plain, spread } = root.Engine;
+  const { named: names, need, note, plain, spread } = root.Engine;
   /* a practice must not give the host's question away */
   const DEMO = { ask: 'How many seconds are in one day?|หนึ่งวันมีกี่วินาที?', unit: 'seconds|วินาที', answer: 86400 };
   const question = (s) => (s.g.demo ? DEMO : s.quiz);
   const TIME = { guess: 30000, roll: 9000 };
 
-  const nearest = (s, n) =>
-    Object.entries(s.g.guess)
+  const nearest = (g, n) =>
+    Object.entries(g.guess)
       .map(([id, x]) => ({ id: +id, n: x.n, at: x.at }))
       .sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n) || a.at - b.at || a.id - b.id);
 
@@ -28,19 +28,29 @@
         g.auto[id] = true;
       }
     g.goal = question(s).answer;
-    g.line = nearest(s, g.goal).map((x) => x.id);
+    g.line = nearest(g, g.goal).map((x) => x.id);
     g.endsAt = null;
     s.phase = 'locked';
     note(s, 'log_locked', Object.keys(g.auto).length);
   }
   const rolled = (s) => Math.round(s.g.goal * (1 - (1 - Math.min(1, (s.t - s.g.rollAt) / TIME.roll)) ** 3));
 
+  const named = (s) => (s.phase === 'answer' ? names(need(s), s.t - s.g.rollAt - TIME.roll) : 0);
+
   root.Games.add('guess', {
     time: TIME,
     quiz: true, // this game asks the host's own question, s.quiz
     question,
+    /* is this guest among the best n, while the number stands at count? */
+    top: (g, id, count, n) =>
+      nearest(g, count)
+        .slice(0, n)
+        .some((x) => x.id === id),
 
-    step: (s) => ({ intro: 'ask', guess: 'lock', locked: 'roll', answer: 'winners' })[s.phase],
+    step: (s) =>
+      s.phase === 'answer'
+        ? named(s) === need(s) && 'winners'
+        : { intro: 'ask', guess: 'lock', locked: 'roll' }[s.phase],
     go: {
       ask(s) {
         Object.assign(s.g, { guess: {}, endsAt: s.t + TIME.guess });
@@ -69,14 +79,24 @@
       if (!['guess', 'locked', 'roll', 'answer'].includes(s.phase)) return;
       Object.assign(v, { ask: question(s).ask, unit: question(s).unit, done: Object.keys(s.g.guess).map(Number) });
       const n = s.phase === 'roll' ? rolled(s) : s.phase === 'answer' ? s.g.goal : null;
-      if (n != null) Object.assign(v, { count: n, board: nearest(s, n).slice(0, need(s)) });
+      if (n == null) return;
+      const k = need(s),
+        known = named(s);
+      Object.assign(v, {
+        count: n,
+        named: known,
+        board: nearest(s.g, n)
+          .slice(0, k)
+          .map((x, i) => ({ id: i >= k - known ? x.id : null, n: x.n })),
+      });
     },
-    show: () => ['ask', 'unit', 'board', 'count'],
+    show: () => ['ask', 'unit', 'board', 'count', 'named'],
     own: ['ask', 'unit'],
     mine: (s, id, v) => ({
       guess: (s.g.guess || {})[id],
-      top: !!v.board && v.board.some((x) => x.id === id),
+      top: !!v.board && root.Games.rules.guess.top(s.g, id, v.count, v.n),
+      told: !!v.board && v.board.some((x) => x.id === id), // the name is up
     }),
-    desk: ['guess'],
+    desk: () => ['guess'],
   });
 })(globalThis);

@@ -307,13 +307,13 @@
     if (soon(v)) count($('.soon b'), v.left);
     if (playing(v)) playing(v).screen.live(v, kit);
     if ($('.board')) {
-      const { value, empty } = view(v),
+      const { value, diff, empty } = view(v),
         o = $('.board ol'),
         rows =
           (v.board || [])
             .map((x) => {
               const name = x.id == null ? '?' : v.names[x.id];
-              return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(value(x.n, x, v), 44, 170)}px">${value(x.n, x, v)}</strong></li>`;
+              return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(value(x.n, x, v), 44, 170)}px">${value(x.n, x, v)}${diff ? `<small>${x.id == null ? '?' : esc(diff(x, v))}</small>` : ''}</strong></li>`;
             })
             .join('') || `<li class="none">${empty(v)}</li>`;
       if (o.dataset.now !== rows) {
@@ -332,6 +332,14 @@
       B = root.Fx.burst,
       entered = was.phase && (v.phase !== was.phase || v.r !== was.r); // opening the page is not a moment to celebrate
     if (v.left != null && was.sec != null && secs(v.left) !== was.sec && secs(v.left) <= 5) S.tick();
+    if (v.named > was.named && v.phase === was.phase) {
+      // the names of the best come up one by one
+      if (v.named < v.board.length) S.tap();
+      else {
+        S.good();
+        B(1600, 420, 90, 1200, 2.4);
+      }
+    }
     if (playing(v)) playing(v).screen.sound(v, was, { sound: S, burst: B, entered });
     if (entered) {
       if (v.phase === 'winners' && !v.slow) {

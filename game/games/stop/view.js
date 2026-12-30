@@ -52,43 +52,29 @@
   const BIG = {};
   const screen = {
     ground: () => 'red',
-    place(v, { crowd, grid, beside }) {
-      if (v.over) return beside(v, () => true);
-      if (v.phase === 'misses') {
-        const all = grid(v.final, { x: 90, y: 330, w: 1740, h: 710 }, 1.5);
-        for (const id in all)
-          Object.assign(all[id], v.out.includes(+id) ? { mood: 'out', cls: 'dark' } : { mood: 'nervous' });
-        return all;
-      }
+    place(v, { crowd, beside }) {
+      if (v.phase === 'times') return beside(v, () => true);
       return crowd(v.alive, { mood: v.phase === 'ready' ? 'idle' : 'nervous' });
     },
     build(v, { head, board }) {
-      if (v.over)
+      if (v.phase === 'times')
         return (
-          head(v, t('stop_say_over')) +
+          head(v, t('stop_all_whoIsClosest')) +
           `<div class="goal won"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div>` +
           board(t('stop_screen_closestList'))
         );
-      if (v.phase === 'misses') return head(v, t('stop_all_whoIsFurthest')) + '<p class="latest"></p>';
       return (
         head(v, v.phase === 'locked' ? t('locked') : t('stop_all_stopAt')) +
         `<div class="goal"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
       );
     },
-    live(v, { $, text }) {
+    live(v, { $ }) {
       if (v.phase === 'run') run(BIG, $('.watch'), v, v.paused);
       else rest(BIG);
-      if (v.latest && !v.over)
-        text(
-          '.latest',
-          `${v.names[v.latest.id]}: ${v.latest.by == null ? t('status_skip') : t('stop_all_missedBy', secs(Math.abs(v.latest.by)))}`,
-        );
     },
     sound(v, was, { sound, entered }) {
-      if ((v.out || []).length > (was.out || []).length) sound.off();
       if (entered && v.phase === 'run') sound.open();
       if (entered && v.phase === 'locked') sound.lock();
-      if (v.over && !was.over) sound.good();
     },
   };
 
@@ -99,44 +85,33 @@
     shape(v, m) {
       if (['ready', 'run'].includes(v.phase) && m.pool && !m.auto && !m.stopped) return 'full';
       if (['run', 'locked'].includes(v.phase) && m.pool) return 'hero';
-      if (v.phase === 'misses' && m.pool && (!v.over || m.top)) return 'hero';
     },
     scene(v, m, { shape }) {
       if (shape === 'full')
         return `<button class="halt" data-halt><span>${t('stop_all_stopAt')}</span><b>${secs(v.target)}</b><i class="watch2">${HIDDEN}</i><strong></strong></button>`;
       if (v.lean) return '';
-      if (v.over && shape === 'watch')
-        return `<h2>${t('stop_phone_closestTo', secs(v.target))}</h2><ol class="top"></ol>`;
-      if (v.phase === 'misses') return '<p class="lead latest2"></p>';
+      if (v.phase === 'times')
+        return `<p class="lead">${t('stop_all_stopAt')}</p><p class="ans"><strong class="sum">${secs(v.target)}</strong> ${t('stop_all_seconds')}</p><p class="lead whose"></p><ol class="top"></ol>`;
       return `<p class="lead goal2">${t('stop_all_stopAt')} <b>${secs(v.target)}</b></p>`;
     },
-    live(v, m, { $, put, stage, svg }) {
+    live(v, m, { $, put, stage }) {
       const halt = $('.halt');
       if (v.phase === 'run') run(stage, halt && $('.watch2'), m.v, v.paused);
       else rest(stage);
       if (halt)
         put('.halt strong', read(clock(stage)) < rules.seen ? t('stop_phone_tapToStop') : t('stop_phone_keepCounting'));
-      const line = $('.latest2');
-      if (!line) return;
-      const now = v.latest && !v.over ? `${v.latest.id} ${v.in}` : '';
-      if (line.dataset.now === now) return;
-      line.dataset.now = now;
-      line.innerHTML = now ? `${svg(v.latest.id, 'out')}<b></b><span></span>` : '';
-      if (!now) return;
-      line.children[1].textContent = v.names[v.latest.id];
-      line.children[2].textContent =
-        v.latest.by == null ? t('status_skip') : t('stop_all_missedBy', secs(Math.abs(v.latest.by)));
+      if (v.board) put('.whose', t(v.named < v.board.length ? 'namesComing' : 'stop_phone_theseWereClosest'));
     },
-    you(v, m, { more, lost, left, look }) {
-      if (m.auto && v.phase !== 'misses') return ['nervous', '', t('boardPlays')];
-      if (v.phase === 'locked' && !m.stopped) return ['out', '', t('status_skip'), lost];
-      if (v.phase !== 'misses')
+    you(v, m, { lost }) {
+      if (m.auto && v.phase !== 'times') return ['nervous', '', t('boardPlays')];
+      if (['locked', 'times'].includes(v.phase) && !m.stopped) return ['out', '', t('status_skip'), lost];
+      if (v.phase !== 'times')
         return m.stopped ? ['nervous', '', t('stop_phone_youStopped'), t('stop_all_howClose')] : ['idle', '', ''];
-      if (m.top) return ['happy', 'gold', t('youWin'), missed(m.by)];
-      if (m.out) return ['out', 'dark', m.by == null ? t('status_skip') : missed(m.by), lost];
-      return ['happy', 'gold', t('stop_phone_youAreStillIn'), left || look];
+      const at = t('stop_phone_youStoppedAt', secs(m.time));
+      if (m.told) return ['happy', 'gold', t('youWin'), `${at}<br>${missed(m.by)}`];
+      if (m.stand === 'out') return ['out', '', at, `${missed(m.by)}<br>${lost}`];
+      return ['nervous', '', at, `${missed(m.by)}<br>${t(m.stand === 'in' ? 'yourNameSoon' : 'stop_phone_isItClose')}`];
     },
-    cheer: (v) => v.over,
     /* the moment of the touch counts, so not a click, which comes when the finger lifts */
     wire(el, { act, stage }) {
       const press = (e) => {
@@ -154,7 +129,7 @@
   const host = {
     say(v) {
       if (v.phase === 'ready') return ['stop_say_ready', secs(v.target)];
-      if (v.over) return ['stop_say_over'];
+      if (v.phase === 'times' && v.named === v.board.length) return ['stop_say_over'];
     },
     then: { ready: 'run', run: 'locked' },
     acted: (v) => (v.phase === 'run' ? v.done.length : null),
@@ -170,17 +145,16 @@
   /* ---- the trial ---- */
   const coach = {
     goal: ['stop_coach_goal', 'stop_coach_goalMore'],
-    go: { misses: 'stop_do_misses' },
+    go: { times: 'stop_do_times' },
     say(v, g, me, go) {
       if (v.phase === 'ready' || v.phase === 'run')
         return g.pressed[me]
           ? [t('stop_coach_waitForOthers'), t('stop_all_howClose')]
           : [t('stop_coach_press', secs(v.target)), t('stop_coach_pressMore')];
-      if (v.phase !== 'misses') return;
-      const best = (v.board || []).find((x) => x.id === me);
-      if (best) return [t('stop_coach_won'), missed(best.by), go];
-      if (me in v.missed) return [t('coach_lost'), missed(v.missed[me]), go];
-      return [t('stop_all_whoIsFurthest'), t('stop_say_misses')];
+      if (v.phase !== 'times') return;
+      const by = me in g.stops ? missed(g.stops[me] - g.target) : t('status_skip');
+      if (v.named < v.board.length) return [t('namesComing'), by];
+      return [t(v.board.some((x) => x.id === me) ? 'stop_coach_won' : 'coach_lost'), by, go];
     },
   };
   const bot = {
@@ -200,7 +174,8 @@
     host,
     coach,
     bot,
-    value: secs,
+    value: (n, x) => (x.id == null ? secs(n).replace(/\d{3}$/, 'xxx') : secs(n)),
+    diff: (x) => `${x.by > 0 ? '+' : x.by < 0 ? '\u2212' : ''}${secs(Math.abs(x.by))}`,
     empty: () => t('status_skip'),
   });
 })(globalThis);

@@ -163,6 +163,8 @@
     lookUp: ['Look at the big screen', 'ดูจอใหญ่เลย'],
     boardPlays: ['The board is playing for you', 'ระบบเล่นแทนคุณอยู่'],
     youWin: ['You win!', 'คุณชนะ!'],
+    namesComing: ['Whose are they? From last place up', 'ของใครบ้าง? เฉลยจากอันดับท้ายขึ้นไป'],
+    yourNameSoon: ['Your name is coming up...', 'ชื่อคุณกำลังจะขึ้น...'],
     prizeOpensOnScreen: ['Your prize opens on the big screen', 'รอเปิดของบนจอใหญ่'],
     keep: ['Keep it', 'รับเลย'],
     risk: ['Give it back and play on', 'คืนของ แล้วลุ้นต่อ'],

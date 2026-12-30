@@ -31,8 +31,8 @@ const watch = async ({ open, press, choose, skip, phase, assert, shot }) => {
 };
 
 module.exports = {
-  wait: { misses: 6000 },
-  hand: { ready: {}, run, locked: {}, misses: {} },
+  wait: { times: 5000 },
+  hand: { ready: {}, run, locked: {}, times: {} },
   online: (v, m) => v.phase === 'run' && m.pool && { after: [5000, 14000], a: () => ({ type: 'stop' }) },
   extra: [watch],
 };

@@ -54,10 +54,11 @@
       if (v.lean) return '';
       if (v.phase === 'locked')
         return `<div class="mid"><h2 class="ask3">${ask}</h2><p class="lead">${t('locked')}</p></div>`;
-      return `<p class="lead">${ask}</p><p class="ans"><strong class="sum"></strong> ${esc(T.two(v.unit))}</p><h3>${t('guess_all_closestList')}</h3><ol class="top"></ol>`;
+      return `<p class="lead">${ask}</p><p class="ans"><strong class="sum"></strong> ${esc(T.two(v.unit))}</p><p class="lead whose"></p><ol class="top"></ol>`;
     },
     live(v, m, { $, put, shape, own }) {
       if (v.count != null) put('.sum', T.num(v.count));
+      put('.whose', t(v.phase === 'answer' && v.named < v.n ? 'namesComing' : 'guess_all_closestList'));
       if (v.phase !== 'guess') return;
       put(
         '.tally2',
@@ -71,19 +72,17 @@
       if (f && !own && m.guess && f.n.value !== String(m.guess.n)) f.n.value = m.guess.n;
       if (f) f.classList.toggle('sent', !!m.guess && typed(f.n.value) === String(m.guess.n));
     },
-    you(v, m, { look }) {
+    you(v, m, { look, lost }) {
       const p = v.phase,
         said = m.guess ? t('guess_all_youGuessed', T.num(m.guess.n)) : '';
       if (p === 'guess') return m.guess ? ['happy', '', ''] : ['idle', '', ''];
       if (p === 'locked') return ['nervous', '', said, v.lean ? look : t('watchCount')];
-      return m.top
-        ? ['happy', 'gold', said, p === 'answer' ? t('youWin') : t('guess_all_youAreClose')]
-        : [
-            p === 'answer' ? 'out' : 'nervous',
-            '',
-            said,
-            p === 'answer' ? t('outThisRound') : t('guess_all_othersAreCloser'),
-          ];
+      if (p === 'roll')
+        return m.top
+          ? ['happy', 'gold', said, t('guess_all_youAreClose')]
+          : ['nervous', '', said, t('guess_all_othersAreCloser')];
+      if (m.told) return ['happy', 'gold', t('youWin'), said];
+      return m.top ? ['nervous', '', said, t('yourNameSoon')] : ['out', '', said, lost];
     },
     todo: (v, m) => v.phase === 'guess' && m.pool && !m.guess,
     wire(el, { act, again }) {
@@ -136,11 +135,13 @@
     waits: (v, g, id) => v.phase === 'guess' && !g.guess[id],
     say(v, g, me, go) {
       if (v.phase !== 'roll' && v.phase !== 'answer') return;
-      const top = v.board.some((x) => x.id === me),
+      const top = root.Games.rules.guess.top(g, me, v.count, v.n),
         mine = T.num(g.guess[me].n);
       return v.phase === 'roll'
         ? [t(top ? 'guess_all_youAreClose' : 'guess_all_othersAreCloser'), t('guess_all_youGuessed', mine)]
-        : [t(top ? 'guess_coach_won' : 'coach_lost'), t('guess_coach_result', mine, T.num(v.count)), go];
+        : v.named < v.n
+          ? [t('namesComing'), t('guess_all_youGuessed', mine)]
+          : [t(top ? 'guess_coach_won' : 'coach_lost'), t('guess_coach_result', mine, T.num(v.count)), go];
     },
   };
   const bot = {
@@ -153,5 +154,14 @@
     }),
   };
 
-  root.Games.view('guess', { screen, phone, host, coach, bot, value: (n) => T.num(n), empty: () => '' });
+  root.Games.view('guess', {
+    screen,
+    phone,
+    host,
+    coach,
+    bot,
+    value: (n) => T.num(n),
+    diff: (x, v) => t('guess_all_offBy', T.num(Math.abs(x.n - v.count))),
+    empty: () => '',
+  });
 })(globalThis);

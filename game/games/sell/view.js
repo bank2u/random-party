@@ -76,13 +76,6 @@
       if (v.phase === 'trade' && v.sold.length > (was.phase === 'trade' ? was.sold.length : 0)) sound.tap();
       if (entered && v.phase === 'trade') sound.open();
       if (entered && v.phase === 'closed') sound.lock();
-      else if (v.phase === 'closed' && was.phase === 'closed' && v.named > was.named) {
-        if (v.named < v.n) sound.tap();
-        else {
-          sound.good();
-          burst(1600, 420, 90, 1200, 2.4);
-        }
-      }
     },
   };
 
@@ -137,7 +130,7 @@
         p === 'trade'
           ? t('sell_phone_topPrices', v.n, v.sold)
           : v.named < v.n
-            ? t('sell_phone_namesComing')
+            ? t('namesComing')
             : t('sell_phone_theseSoldHighest'),
       );
       draw($('.bids'), Array.from({ length: v.n }, (_, i) => tile(v.board[i], i, m.id, v)).join(''));
@@ -159,7 +152,7 @@
         return m.told
           ? ['happy', 'gold', t('youWin'), at]
           : m.stand !== 'out'
-            ? ['nervous', '', at, t(m.stand === 'in' ? 'sell_phone_yourNameSoon' : 'sell_all_hiddenDigitsDecide')]
+            ? ['nervous', '', at, t(m.stand === 'in' ? 'yourNameSoon' : 'sell_all_hiddenDigitsDecide')]
             : ['out', '', at, lost];
       return {
         in: ['happy', 'gold', at, t('sell_phone_youAreAmongBest')],

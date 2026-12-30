@@ -55,6 +55,11 @@
   }
 
   const waiting = (s) => s.guests.filter((p) => p.here && !p.won).map((p) => p.id);
+  /* A list of the best without names: how many names are up, `since` ms after it closed. The last place comes first,
+     then one every so often, and never longer than `all` */
+  const NAMES = { wait: 1500, each: 1000, all: 6000 };
+  const named = (n, since) =>
+    since < NAMES.wait ? 0 : Math.min(n, 1 + Math.floor((since - NAMES.wait) / Math.min(NAMES.each, NAMES.all / n)));
   const need = (s) => Math.min(s.rounds[s.r].prizes.length, s.g.pool.length);
 
   /* again: a practice is over, and the same round opens as if it never happened */
@@ -385,7 +390,7 @@
       g =
         s.g &&
         Object.fromEntries(
-          ['pool', 'answers', 'endsAt', ...(s.phase === 'end' ? [] : game(s).desk)]
+          ['pool', 'answers', 'endsAt', ...(s.phase === 'end' ? [] : game(s).desk(s))]
             .filter((k) => s.g[k] !== undefined)
             .map((k) => [k, s.g[k]]),
         );
@@ -412,6 +417,7 @@
 
   root.Engine = {
     VERSION,
+    named,
     TIME,
     GAMES: Games.names,
     create,

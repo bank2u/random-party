@@ -32,8 +32,9 @@ const start = (s, rng) => next(s, rng) && next(s, rng);
 function play(s, rng, each, until = () => false) {
   for (let i = 0; i < 20000 && s.phase !== 'end' && !until(s); i++) {
     globalThis.Sample.play(s, (a) => E.act(s, a, rng), 0, rng);
+    const was = s.phase;
     E.tick(s, 250, rng);
-    if (!(s.g && s.g.endsAt)) next(s, rng);
+    if (was === s.phase && !(s.g && s.g.endsAt)) next(s, rng);
     if (each) each(s);
   }
 }

@@ -57,20 +57,46 @@ test('stop: a phone is believed only when its time fits the clock', () => {
   );
 });
 
-test('stop: no time is told before the misses, and then only of those who are out', () => {
+test('stop: the times come without their last digits, and the names from the last place up', () => {
   const s = party(40, ['stop'], [4], { phones: true });
-  let least = Infinity;
+  let seen = 0;
   play(s, seeded(3), () => {
     const v = E.view(s),
       d = E.desk(s);
-    for (const x of [v, E.show(v), d.g || {}]) assert.ok(!('stops' in x));
+    for (const x of [v, E.show(v)]) assert.ok(!('stops' in x));
     if (s.phase === 'run') assert.ok(v.ran <= 3000);
-    if (s.phase !== 'misses') assert.ok(!v.missed && !v.latest && !v.board);
-    else if (v.latest && v.latest.by != null) {
-      assert.ok(Math.abs(v.latest.by) <= least, 'the furthest first');
-      least = Math.abs(v.latest.by);
+    if (s.phase !== 'times') {
+      assert.ok(!v.board && !(d.g && 'stops' in d.g));
+      if (s.g && s.g.pool) assert.equal(E.mine(s, 2).by ?? null, null);
+      return;
     }
-    if (!v.over) assert.equal(v.board, undefined);
+    seen = Math.max(seen, v.named);
+    v.board.forEach((x, i) => {
+      if (i >= 4 - v.named) return assert.equal(x.id, s.g.line[i]);
+      assert.equal(x.id, null);
+      assert.ok(x.n % 1000 === 0 && !('by' in x), 'nothing that tells the order of two close times');
+    });
+    // before the first name nobody knows, and from then on everyone does
+    const stands = s.g.line.slice(0, s.g.last).map((id) => E.mine(s, id).stand);
+    assert.deepEqual(
+      stands,
+      stands.map((_, i) => (!v.named ? 'close' : i < 4 ? 'in' : 'out')),
+    );
   });
+  assert.ok(seen >= 3); // the host moves on in the same moment as the last name
   assert.equal(s.phase, 'end');
+});
+
+test('stop: fewer who pressed than prizes, or nobody at all', () => {
+  for (const many of [0, 1]) {
+    const rng = seeded(8),
+      s = running(rng);
+    s.guests.forEach((p) => (p.phone = 'on'));
+    if (many) E.act(s, { type: 'stop', id: 3 }, rng);
+    E.tick(s, 20000, rng);
+    next(s, rng);
+    E.tick(s, 9000, rng);
+    assert.equal(E.view(s).board.length, many);
+    assert.equal(E.step(s), 'winners');
+  }
 });

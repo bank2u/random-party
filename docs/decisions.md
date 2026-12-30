@@ -24,6 +24,8 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **Keep or risk.** A winner may give a prize back for a bigger one later, except in the last round.
 - **A practice for every game.** The owner asked for one: the real game on the real phones, with no prizes. It lives in the shared code, so a new game has it too.
 - **Words** are simple. Finance jokes are gentle, and any guest must get them.
+- **Odd ones in has no lock.** When 20 seconds are up, every pick counts as it stands. Whoever has not picked gives up the round, as in Stop the clock. The board picks only for guests without a phone.
+- **Results come the way Sell at the top does it**, in Closest guess and Stop the clock too: a list of the best without names, then the names from the last place up. Stop the clock shows place, name, time and how far off. Before this, the phones went dark one by one there.
 - **Say plainly that a guest is out**, and kindly: sorry, you are out, no prize. The owner found the older words too soft to understand.
 - **Sell at the top does not write the highest price of the chart at the close.** It said little, and gave away the hidden digits of the best sales.
 - **A start that runs by itself counts down in numbers that fill the screen**, on the big screen and on every phone.
@@ -31,7 +33,7 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 ## Lucky draw: look
 
 - **Cut paper**: flat colour, slanted cuts, one large character. The first design was plain, and the owner asked for a real look. Red, sky, pink, black and yellow, no gradients or glow.
-- **Winners always stand on a bright ground**, also on the phone of a guest who is out. Only that guest's own part at the bottom is dark. Yellow is kept for the phones that won.
+- **Winners always stand on the bright ground of their game**, also on the phone of a guest who is out. Only that guest's own part at the bottom is dark. Yellow is kept for the phones that won.
 - **Ten animals, coloured so that no two guests match.** Shapes that were hard to name were dropped, among them food and the frog. The faces are not random.
 - **The guest's page is for phones only. The host's desk is for a computer first**, and works on a phone.
 

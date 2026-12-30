@@ -43,3 +43,5 @@
 .who.star b{border-radius:8px;color:#fff}
 .ending h1{font-size:92px}
 .entry span{font-weight:500}
+.board strong:has(small){line-height:1}
+.board strong small{display:block;font-size:24px;line-height:1.1;font-weight:500}

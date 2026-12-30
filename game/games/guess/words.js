@@ -15,6 +15,7 @@
     guess_screen_countingUp: ['Counting up...', 'กำลังไล่ตัวเลข...'],
     guess_screen_theAnswer: ['The answer', 'คำตอบคือ'],
     guess_all_closestList: ['The closest guesses', 'คนที่ทายใกล้ที่สุด'],
+    guess_all_offBy: ['off by {0}', 'ห่าง {0}'],
     guess_all_youGuessed: ['You guessed {0}', 'คุณทาย {0}'],
     guess_all_youAreClose: ['You are among the closest right now', 'ตอนนี้คุณอยู่กลุ่มใกล้สุด'],
     guess_all_othersAreCloser: ['Others are closer right now', 'ตอนนี้มีคนใกล้กว่า'],

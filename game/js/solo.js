@@ -51,12 +51,13 @@
       return `<ul class="heads ${n > 16 ? 'tiny' : ''}" style="--n:${cols};--rows:${Math.ceil(n / cols)}">${ids.map((id) => `<li data-id="${id}" class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, mood || 'idle')}<b>${name(id)}</b></li>`).join('')}</ul>`;
     };
     const first = (ids) => (ids.includes(m.id) ? [m.id, ...ids.filter((x) => x !== m.id)] : ids);
-    const board = (f) =>
+    /* the best, one row each. A row without an id keeps its name for later */
+    const board = ({ value, diff }) =>
       (v.board || [])
-        .map(
-          (x, i) =>
-            `<li class="${x.id === m.id ? 'mine' : ''}"><i>${i + 1}</i>${root.Cast.svg(x.id, 'happy')}<b>${name(x.id)}</b><strong>${f(x.n)}</strong></li>`,
-        )
+        .map((x, i) => {
+          const known = x.id != null;
+          return `<li class="${known ? 'told' : ''} ${x.id === m.id ? 'mine' : ''}"><i>${i + 1}</i>${known ? root.Cast.svg(x.id, 'happy') : '<u></u>'}<b>${known ? name(x.id) : '?'}</b><strong>${value(x.n, x, v)}</strong>${diff ? `<small>${known ? esc(diff(x, v)) : '?'}</small>` : ''}</li>`;
+        })
         .join('');
     const gift = (x) => esc(T.two(x));
     const got = (x, small) =>
@@ -150,9 +151,10 @@
       if (playing()) playing().live(v, m, { ...kit, shape, age });
       const top = $('.top');
       if (top) {
-        const rows = board(view().value) || `<li class="none">${view().empty(v, true)}</li>`;
+        const rows = board(view()) || `<li class="none">${view().empty(v, true)}</li>`;
         if (top.dataset.now !== rows) {
           top.dataset.now = rows;
+          top.style.setProperty('--rows', (v.board || []).length);
           top.innerHTML = rows;
         }
       }
@@ -320,9 +322,10 @@
       if (el.dataset.tone !== tone) el.dataset.tone = tone;
       {
         const own = playing() && playing().ground && playing().ground(v),
-          done = v.over || OVER.includes(v.phase),
-          // the winners stand on a bright ground, also on the phone of a guest who is out: only the lower part is dark
-          g = v.lean && (mood === 'out' || done) ? 'ink' : done ? 'party' : own || ground(v);
+          // the winners stand on the colour of their game, also on the phone of a guest who is out: only the lower part is dark
+          over = OVER.includes(v.phase),
+          game = over && view().screen.ground(v),
+          g = v.lean && (mood === 'out' || over) ? 'ink' : over ? (game === 'ink' ? 'sky' : game) : own || ground(v);
         if (el.dataset.ground !== g) el.dataset.ground = g;
       }
       {

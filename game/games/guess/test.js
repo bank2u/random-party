@@ -18,6 +18,19 @@ test('guess: the closest wins, the earlier one on a tie, and the question locks 
   next(s, rng);
   E.tick(s, 9000, rng);
   assert.equal(E.view(s).count, 300);
+  // the guesses at once, whose they are from the last place up
+  assert.deepEqual(E.view(s).board, [
+    { id: null, n: 302 },
+    { id: null, n: 290 },
+  ]);
+  assert.equal(E.mine(s, 7).top, true);
+  assert.equal(E.step(s), null);
+  E.tick(s, 1500, rng);
+  assert.deepEqual(
+    E.view(s).board.map((x) => x.id),
+    [null, 5],
+  );
+  E.tick(s, 1000, rng);
   next(s, rng);
   assert.deepEqual(s.g.winners.map((w) => w.id).sort(), [5, 7]);
 });

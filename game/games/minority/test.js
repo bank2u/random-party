@@ -1,14 +1,14 @@
 const test = require('node:test'),
   assert = require('node:assert');
-const { E, seeded, party, next, start, play } = require('../../tests/load.js');
+const { E, seeded, party, start, play } = require('../../tests/load.js');
 
 test('minority: the smaller side stays in', () => {
   const rng = seeded(9),
     s = party(20, ['minority'], [3]);
   start(s, rng);
   s.g.alive.forEach((id, i) => E.act(s, { type: 'pick', id, choice: i < 6 ? 1 : 0 }, rng));
-  next(s, rng);
-  next(s, rng);
+  assert.equal(E.step(s), null, 'only the clock ends it');
+  E.tick(s, 20000, rng);
   assert.equal(E.view(s).stay, 1);
   assert.equal(s.g.alive.length, 6);
 });
@@ -18,8 +18,8 @@ test('minority: if everyone picks the same side nobody is out', () => {
     s = party(20, ['minority'], [3]);
   start(s, rng);
   s.g.alive.forEach((id) => E.act(s, { type: 'pick', id, choice: 0 }, rng));
-  next(s, rng);
-  next(s, rng);
+  E.tick(s, 20000, rng);
+  assert.equal(s.phase, 'reveal');
   assert.equal(s.g.alive.length, 20);
   assert.equal(E.step(s), 'pick');
 });
@@ -29,7 +29,7 @@ test('minority: sides and picks stay secret until the reveal', () => {
   play(s, seeded(3), () => {
     const v = E.view(s),
       o = E.show(v);
-    if (!['pick', 'locked'].includes(s.phase)) return;
+    if (s.phase !== 'pick') return;
     for (const k of ['picks', 'stay']) assert.ok(v[k] === undefined && !(k in o), k);
   });
   assert.equal(s.phase, 'end');
@@ -37,4 +37,45 @@ test('minority: sides and picks stay secret until the reveal', () => {
 
 test('minority: there are as many questions as the rules think', () => {
   assert.equal(globalThis.Text.questions.length, globalThis.Games.rules.minority.questions);
+});
+
+/* 20 guests with phones and 3 prizes, and what each one picks. No pick for null */
+const asked = (choice, rng = seeded(9)) => {
+  const s = party(20, ['minority'], [3]);
+  s.guests.forEach((p) => (p.phone = 'on'));
+  start(s, rng);
+  s.g.alive.forEach((id, i) => choice(i) != null && E.act(s, { type: 'pick', id, choice: choice(i) }, rng));
+  E.tick(s, 20000, rng);
+  return s;
+};
+
+test('minority: whoever has not picked when the time is up is out, and the last in line', () => {
+  const s = asked((i) => (i < 5 ? null : i < 10 ? 1 : 0)),
+    v = E.view(s);
+  assert.equal(v.stay, 1);
+  assert.equal(v.quit.length, 5);
+  assert.deepEqual(s.g.alive.length, 5);
+  assert.deepEqual(s.g.line.slice(-5).sort(), v.quit.slice().sort());
+  assert.ok(E.mine(s, v.quit[0]).quit);
+});
+
+test('minority: the board picks for a guest without a phone', () => {
+  const rng = seeded(9),
+    s = party(20, ['minority'], [3]);
+  start(s, rng);
+  E.act(s, { type: 'pick', id: 2, choice: 0 }, rng);
+  E.tick(s, 20000, rng);
+  assert.deepEqual(
+    Object.keys(s.g.auto).map(Number),
+    s.guests.filter((p) => p.phone !== 'on').map((p) => p.id),
+  );
+});
+
+test('minority: nobody picks, or no more than there are prizes', () => {
+  const none = asked(() => null);
+  assert.equal(none.g.alive.length, 20, 'nobody is out');
+  assert.equal(E.step(none), 'pick');
+  const few = asked((i) => (i < 2 ? 0 : null));
+  assert.equal(E.step(few), 'winners');
+  assert.deepEqual(few.g.line.slice(0, 2).sort(), few.g.alive.slice().sort());
 });

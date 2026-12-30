@@ -11,7 +11,7 @@ This page is the whole contract. You do not need to read the shared code.
 
 The host can now choose it. To put it in the example evening, edit `js/sample.js` and the first line of `js/setup.js`.
 
-A game may use any phase name except `lobby`, `intro`, `winners`, `offer`, `settled` and `end`. If everyone sends an answer and then waits, call the waiting phase `locked`, because its words are shared.
+A game may use any phase name except `lobby`, `intro`, `winners`, `offer`, `settled` and `end`. If everyone sends an answer and then waits, call the waiting phase `locked`, because its words are shared. A game may also go straight to its result when the time is up, as `minority` does.
 
 ## rules.js: what happens
 
@@ -35,13 +35,13 @@ No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t`
 | `shown(v)` | | More fields for that stage, made smaller |
 | `own` | | Names of fields of `v` that a phone needs even beside a big screen |
 | `mine(s, id, v, own)` | yes | Fields for one guest's phone. May add to `own`, which arrives as `m.v`. Your fields of `s.g` may be missing |
-| `desk` | yes | Names of the fields of `s.g` the host may see: moves, never results |
+| `desk(s)` | yes | Names of the fields of `s.g` the host may see: moves, and results only once each phone knows its own |
 
 Every game can be practised without prizes, and you get that for free. Look at `s.g.demo` only if a practice would spoil the real round: `guess` asks another question then, and `minority` saves its first one.
 
-Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now; on the big screen an `id` of null is drawn as "?"), `q` (change it to draw the page again within a phase).
+Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now; an `id` of null is drawn as "?", on both displays), `named` (how many names of the board are up: each new one makes a sound, and the last one throws paper), `q` (change it to draw the page again within a phase).
 
-Helpers in `Engine`: `need(s)` (how many prizes this round), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`).
+Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (how many of `n` names are up, `since` ms after the result: the last place comes first), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`).
 
 ## words.js: what is said
 
@@ -67,9 +67,9 @@ Two keys have no `<where>`: `<game>_name`, the title, and `<game>_how`, the rule
 
 ## view.js: what people see
 
-`Games.view(name, { screen, phone, host, coach, bot, value, empty, countdown })`. `v` is the view, `m` one phone, `t` words.
+`Games.view(name, { screen, phone, host, coach, bot, value, diff, empty, countdown })`. `v` is the view, `m` one phone, `t` words.
 
-If the game has a `v.board`, `value(n)` writes its number (on the big screen also `value(n, entry, v)`) and `empty(v, onPhone)` its words when nobody is on it.
+If the game has a `v.board`, `value(n)` writes its number (on the big screen also `value(n, entry, v)`) `diff(entry, v)` a small second number such as how far off it was, and `empty(v, onPhone)` its words when nobody is on it.
 
 If play starts by itself after a few seconds, `countdown(v)` returns `[what is coming, what to know]` during that phase, else false. The shared code then fills the big screen and the phone with the seconds, ticks each one and rings when it ends; `build` and `scene` are not asked.
 
@@ -90,9 +90,9 @@ If play starts by itself after a few seconds, `countdown(v)` returns `[what is c
 | `ground(v)` | Only if it differs from the big screen |
 | `demo(kit)` | A picture of how to play. `kit.few(ids)` draws small characters |
 | `shape(v, m)` | `full` or `act` when it is this guest's turn, `hero` when it is about them, else nothing |
-| `scene(v, m, kit)` | The HTML of the upper part. Return `''` for `v.lean`, unless the buttons are here. `<ol class="top">` becomes the board |
+| `scene(v, m, kit)` | The HTML of the upper part. Return `''` for `v.lean`, unless the buttons are here. `<ol class="top">` becomes the board: a row for each place, on the colour of the game. Put `<p class="ans"><strong class="sum">` above it for the number everyone waits for. |
 | `live(v, m, kit)` | What changes without building again. `kit.put(selector, words)`, `kit.age` (ms since the phase began) |
-| `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''` |
+| `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''`. `kit.lost` is the shared line for someone who is out |
 | `todo(v, m)` | True while this guest has not answered: the last 3 seconds tick |
 | `cheer(v)` | True when a gold phone should also throw paper |
 | `does: { name(button, m) }` | The action of `<button data-a="name">`, without the id |
