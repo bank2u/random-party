@@ -3,6 +3,9 @@
 (function (root) {
   'use strict';
   const { need, note, plain, spread } = root.Engine;
+  /* a practice must not give the host's question away */
+  const DEMO = { ask: 'How many seconds are in one day?|หนึ่งวันมีกี่วินาที?', unit: 'seconds|วินาที', answer: 86400 };
+  const question = (s) => (s.g.demo ? DEMO : s.quiz);
   const TIME = { guess: 30000, roll: 9000 };
 
   const nearest = (s, n) =>
@@ -24,7 +27,7 @@
         };
         g.auto[id] = true;
       }
-    g.goal = s.quiz.answer;
+    g.goal = question(s).answer;
     g.line = nearest(s, g.goal).map((x) => x.id);
     g.endsAt = null;
     s.phase = 'locked';
@@ -35,6 +38,7 @@
   root.Games.add('guess', {
     time: TIME,
     quiz: true, // this game asks the host's own question, s.quiz
+    question,
 
     step: (s) => ({ intro: 'ask', guess: 'lock', locked: 'roll', answer: 'winners' })[s.phase],
     go: {
@@ -63,7 +67,7 @@
 
     view(s, v) {
       if (!['guess', 'locked', 'roll', 'answer'].includes(s.phase)) return;
-      Object.assign(v, { ask: s.quiz.ask, unit: s.quiz.unit, done: Object.keys(s.g.guess).map(Number) });
+      Object.assign(v, { ask: question(s).ask, unit: question(s).unit, done: Object.keys(s.g.guess).map(Number) });
       const n = s.phase === 'roll' ? rolled(s) : s.phase === 'answer' ? s.g.goal : null;
       if (n != null) Object.assign(v, { count: n, board: nearest(s, n).slice(0, need(s)) });
     },

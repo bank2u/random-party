@@ -48,8 +48,27 @@ const rules = (names) =>
 const board = () => run('gift board', 'node', ['tests/browser.js']);
 const browser = (part) => run(part, 'node', ['game/tests/browser.js', '-', part]);
 
+/* two ports that nobody uses, held together until both are known, so that no two servers can get the same one */
+const taken = new Set();
+async function ports() {
+  const net = require('net'),
+    held = [];
+  while (held.length < 2) {
+    const s = net.createServer();
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    if (taken.has(s.address().port)) s.close();
+    else {
+      taken.add(s.address().port);
+      held.push(s);
+    }
+  }
+  const list = held.map((s) => s.address().port);
+  await Promise.all(held.map((s) => new Promise((r) => s.close(r))));
+  return list;
+}
+
 async function online(names) {
-  const port = 8790 + Math.floor(Math.random() * 100),
+  const [port, inspector] = await ports(),
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'lucky-draw-')),
     url = `http://127.0.0.1:${port}`;
   const server = spawn(
@@ -61,7 +80,7 @@ async function online(names) {
       '--port',
       port,
       '--inspector-port',
-      port + 1000,
+      inspector,
       '--persist-to',
       home,
       '--var',

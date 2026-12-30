@@ -22,6 +22,7 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **Two modes.** With a big screen the phones are only buttons. Without one, every phone is the button and the stage. The projector may fail, so the host can switch at any time.
 - **Free and steady.** One Cloudflare Worker with one Durable Object. No database to look after, no account for guests: a QR code from the check-in desk.
 - **Keep or risk.** A winner may give a prize back for a bigger one later, except in the last round.
+- **A practice for every game.** The owner asked for one: the real game on the real phones, with no prizes. It lives in the shared code, so a new game has it too.
 - **Words** are simple. Finance jokes are gentle, and any guest must get them.
 
 ## Lucky draw: look

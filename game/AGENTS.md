@@ -41,6 +41,8 @@ Pages: `index.html` is the trial. `play.html`, `host.html` and `screen.html` are
 
 Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `offer`, `settled`, and at last `end`.
 
+A practice (`s.g.demo`, `v.demo`) is the game's own phases run once between two `intro`s of the same round. It never reaches `winners`, so no game has to do anything for it.
+
 A phone has one of four shapes: `full` (the whole display is the button), `act` (one large button), `hero` (about this guest), `watch` (about everyone).
 
 ## Rules that must hold

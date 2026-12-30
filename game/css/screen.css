@@ -9,6 +9,7 @@
 .screen::before,.screen::after{display:none}
 .scene header p,.scene header h2,.board h3,.intro p,.intro h2,.lobby .count,.entry span{color:var(--fg)}
 .scene header p{font-size:34px}
+.scene header p.demo1{top:4px;padding:4px 22px;border-radius:12px;background:var(--butter);color:var(--ink);font-weight:600}
 .scene header h2{font-size:36px;font-weight:500}
 .clock{width:128px;min-width:0;height:128px;padding:0;border-radius:50%;background:var(--panel);color:#fff;font:600 68px/128px Mitr,sans-serif}
 .clock.hot{background:var(--panel);color:var(--butter)}

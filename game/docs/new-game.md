@@ -37,6 +37,8 @@ No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t`
 | `mine(s, id, v, own)` | yes | Fields for one guest's phone. May add to `own`, which arrives as `m.v`. Your fields of `s.g` may be missing |
 | `desk` | yes | Names of the fields of `s.g` the host may see: moves, never results |
 
+Every game can be practised without prizes, and you get that for free. Look at `s.g.demo` only if a practice would spoil the real round: `guess` asks another question then, and `minority` saves its first one.
+
 Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now), `q` (change it to draw the page again within a phase).
 
 Helpers in `Engine`: `need(s)` (how many prizes this round), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history, words `l_<key>`).

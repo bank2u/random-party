@@ -72,6 +72,47 @@ test('keep or risk: a risker goes back in and someone else gets the prize', () =
   }
 });
 
+test('a practice is the whole game and changes nothing', () => {
+  for (const game of E.GAMES)
+    for (let seed = 1; seed <= 10; seed++) {
+      const rng = seeded(seed),
+        s = party(40, [game, game], [4, 4]),
+        rehearse = () => E.act(s, { type: 'next', demo: true }, rng);
+      assert.equal(rehearse(), false, 'not in the lobby');
+      next(s, rng);
+      assert.ok(rehearse());
+      const seen = new Set();
+      play(
+        s,
+        rng,
+        () => {
+          seen.add(s.phase);
+          if (s.phase === 'intro') return;
+          for (const v of [E.view(s), E.show(E.view(s)), E.mine(s, 2).v]) assert.equal(v.demo, true);
+          assert.ok(!JSON.stringify([E.view(s), E.mine(s, 2)]).includes('How many?'), 'the real question stays secret');
+        },
+        () => s.phase === 'intro',
+      );
+      assert.ok(seen.size > 2 && !seen.has('winners'), [...seen].join());
+      assert.equal(s.r, 0);
+      assert.equal(won(s).length, 0);
+      assert.equal(E.view(s).demo, false);
+      assert.equal(E.mine(s, 2).pool, true);
+      if (game === 'minority') assert.ok(!s.asked.includes(0), 'the first question is still to come');
+      assert.ok(rehearse() && rehearse(), 'as often as the host likes, and it can be cut short');
+      assert.equal(s.phase, 'intro');
+      play(s, rng);
+      assert.equal(won(s).length, 8);
+    }
+});
+
+test('no practice when there is a prize for everyone', () => {
+  const s = party(4, ['sell'], [5]);
+  next(s, Math.random);
+  assert.equal(E.desk(s).practice, null);
+  assert.equal(E.act(s, { type: 'next', demo: true }, Math.random), false);
+});
+
 test('redraw replaces an absent winner', () => {
   for (const game of E.GAMES) {
     const rng = seeded(8),

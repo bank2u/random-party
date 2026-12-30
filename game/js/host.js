@@ -26,7 +26,7 @@
     el.innerHTML = `<div class="board3">
       <div class="left"><ol class="rounds"></ol><dl class="stats"></dl><div class="modes3"><label class="switch"><input type="checkbox" id="phones"> ${t('noScreen')}</label><label class="switch"><input type="checkbox" id="risk"> ${t('riskOn')}</label></div></div>
       <div class="middle"><div class="cue" aria-live="polite"></div><div class="peek" hidden><div class="phone1"></div></div><dl class="nums"></dl>
-        <div class="drive"><button id="pause" class="btn"><span></span><kbd>P</kbd></button><button id="more" class="btn"><span>${t('more')}</span><kbd>T</kbd></button><button id="go" class="btn main"><span></span><kbd>Space</kbd></button></div></div>
+        <div class="drive"><button id="pause" class="btn"><span></span><kbd>P</kbd></button><button id="more" class="btn"><span>${t('more')}</span><kbd>T</kbd></button><button id="practice" class="btn" hidden></button><button id="go" class="btn main"><span></span><kbd>Space</kbd></button></div></div>
       <div class="desk"><div class="tabs" role="tablist">${['guests', 'prizes', 'history'].map((k) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t(k)}</button>`).join('')}</div>
       <div class="pane" data-pane="guests"><div class="filter" role="group"></div><input id="find" type="search" placeholder="${t('find')}" aria-label="${t('find')}" value="${esc(find)}"><div class="chosen"></div><ul class="people"></ul><form id="add"><input id="newname" maxlength="40" placeholder="${t('newName')}" aria-label="${t('newName')}"><button class="btn">${t('addGuest')}</button></form></div>
       <div class="pane" data-pane="prizes"><form class="quiz"></form><ul class="gifts"></ul></div><div class="pane" data-pane="history"><ul class="log"></ul></div></div></div>`;
@@ -98,12 +98,21 @@
       pl = t(s.paused ? 'resume' : 'pause');
     if (pa.firstChild.textContent !== pl) pa.firstChild.textContent = pl;
     pa.disabled = s.phase === 'lobby' || s.phase === 'end';
+    // takes the place of the extra seconds. When a practice has run its course, the main button ends it
+    const pr = todo === 'real' ? null : s.practice,
+      pw = pr ? t(pr === 'end' ? 'do_real' : 'practiceGo') : '';
+    if ($('#practice').textContent !== pw) $('#practice').textContent = pw;
+    $('#practice').hidden = !pr;
+    $('#practice').disabled = s.paused;
+    $('#more').hidden = !!pr;
     $('#more').disabled = !(g && g.endsAt);
     $('#risk').checked = s.risk;
     $('#phones').checked = s.phones;
     at = performance.now();
     const where =
-        s.phase === 'end' || s.r < 0 ? '' : `${t('round', s.r + 1, s.rounds.length)}  ${s.phones ? t(v.game) : ''}`,
+        s.phase === 'end' || s.r < 0
+          ? ''
+          : `${t('round', s.r + 1, s.rounds.length)}  ${s.phones ? t(v.game) : ''}${v.demo ? ` · ${t('practiceNote')}` : ''}`,
       // the words after the next press, when they do not depend on what the guests do, so the host can read ahead
       after = playing(v) && playing(v).then[s.phase],
       then = s.phones && after ? cue({ ...v, phase: after })[0] : '';
@@ -131,7 +140,7 @@
     once('stats', st, () => {
       $('.stats').innerHTML = st.map(([k, n]) => `<div><dt>${t(k)}</dt><dd>${n}</dd></div>`).join('');
     });
-    once('nums', [part, alive.length, v.n, !!g, s.phase === 'end', v.left == null], () => {
+    once('nums', [part, alive.length, v.n, v.demo, !!g, s.phase === 'end', v.left == null], () => {
       const cell = (k, n, x) => `<div><dt>${t(k)}</dt><dd>${n}</dd>${x || ''}</div>`;
       $('.nums').innerHTML =
         !g || s.phase === 'end'
@@ -146,7 +155,7 @@
               : '') +
             (part && part[1] === alive.length && v.left != null
               ? ''
-              : cell('s_in', `${alive.length}<small class="own"> ${t('forPrizes', v.n)}</small>`));
+              : cell('s_in', `${alive.length}${v.demo ? '' : `<small class="own"> ${t('forPrizes', v.n)}</small>`}`));
     });
     tick();
 
@@ -287,6 +296,7 @@
       const b = e.target.closest('button');
       if (!b) return;
       if (b.id === 'go') act({ type: 'next' });
+      else if (b.id === 'practice') act({ type: 'next', demo: true });
       else if (b.id === 'pause') act({ type: 'pause' });
       else if (b.id === 'more') act({ type: 'more' });
       else if (b.dataset.f) {

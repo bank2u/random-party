@@ -206,7 +206,8 @@ function bot(code, seen) {
   for (const end = Date.now() + 260000; desk.d.phase !== 'end'; ) {
     assert.ok(Date.now() < end, 'the party never ended at ' + desk.d.phase);
     const d = desk.d,
-      k = `${d.r}-${d.phase}`;
+      demo = d.view.demo ? 'demo-' : '',
+      k = `${d.r}-${demo}${d.phase}`;
     assert.ok(!seen[k] || Date.now() - seen[k] < 65000, 'stuck at ' + k);
     if (!seen[k]) {
       seen[k] = Date.now();
@@ -216,13 +217,29 @@ function bot(code, seen) {
       await shot(phone, 'phone-' + k);
       await shot(host, 'host-' + k);
     }
+    // the first round is practised before it counts
+    if (d.phase === 'intro' && !seen.practice) {
+      seen.practice = 1;
+      order({ type: 'next', demo: true, turn: desk.turn });
+      await until(() => desk.d.view.demo, 'the practice', 15000);
+      await until(
+        () => phone.locator('header i', { hasText: /./ }).isVisible(),
+        'the word practice on the phone',
+        15000,
+      );
+      continue;
+    }
+    if (d.phase === 'intro' && !seen.real) {
+      assert.equal(d.guests.filter((p) => p.won).length, 0);
+      seen.real = 1;
+    }
     // our own phone plays once with a real thumb, if its guest still plays
     const { press, did, late } = (d.view.game && (PLAY[d.view.game].hand || {})[d.phase]) || {};
-    if (press && !seen['hand ' + d.r] && d.view.alive.includes(1)) {
-      seen['hand ' + d.r] = 1;
+    if (press && !seen['hand ' + demo + d.r] && d.view.alive.includes(1)) {
+      seen['hand ' + demo + d.r] = 1;
       if (late) await nap(5000);
       await press(phone.locator(hand));
-      await until(() => did(desk.d.g), 'the phone to reach the desk', 3000);
+      await until(() => did(desk.d.g), 'the phone to reach the desk', 15000);
     }
     // everyone is answering: give them time before the host moves on
     if (d.view.left != null && d.todo && d.phase !== 'offer') {

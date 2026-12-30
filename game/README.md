@@ -54,6 +54,8 @@ Games are chosen round by round at the host's desk.
 
 At the desk, Space goes on, P pauses and T adds 10 seconds. The phone in the middle shows what the selected guest sees.
 
+**Practice first.** Before any round, the Practice first button plays that game for real, with everyone's own phone, and gives no prizes. It is marked Practice on the big screen and on every phone. End practice returns to the same round, at any moment, and it can be played as often as you like. Closest guess practises with another question, so yours stays secret. Odd ones in keeps Floor 7 or Floor 8 for the real round. There is no practice when there are enough prizes for everyone left.
+
 ## Before the night
 
 It has not been tried on real phones on the venue's network, on a real projector, or in Safari and Firefox. An iPhone does not shake for a web page. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.

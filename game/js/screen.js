@@ -184,7 +184,7 @@
   /* ---- scenery ---- */
   const secs = (ms) => Math.ceil(ms / 1000);
   const head = (v, title, sub) =>
-    `<header><p>${v.r >= 0 ? t('round', v.r + 1, v.rounds) : ''}</p><h1 style="font-size:${fit(title, 96, 1240)}px">${esc(title)}</h1>${sub ? `<h2>${esc(sub)}</h2>` : ''}<i class="clock" hidden></i></header>`;
+    `<header>${v.demo ? `<p class="demo1">${t('practice')}</p>` : `<p>${v.r >= 0 ? t('round', v.r + 1, v.rounds) : ''}</p>`}<h1 style="font-size:${fit(title, 96, 1240)}px">${esc(title)}</h1>${sub ? `<h2>${esc(sub)}</h2>` : ''}<i class="clock" hidden></i></header>`;
   const ROW = 76;
   const board = (title) => `<div class="board"><h3>${title}</h3><ol></ol></div>`;
 

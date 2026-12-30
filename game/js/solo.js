@@ -37,7 +37,7 @@
       };
     el.classList.add('solo');
     el.innerHTML =
-      '<header><b></b><strong></strong></header><div class="star"></div><section class="stage"></section><section class="dock" aria-live="polite"></section><div class="hush"></div><div class="bits" aria-hidden="true"></div>';
+      '<header><b></b><i></i><strong></strong></header><div class="star"></div><section class="stage"></section><section class="dock" aria-live="polite"></section><div class="hush"></div><div class="bits" aria-hidden="true"></div>';
     const stage = $('.stage'),
       dock = $('.dock');
 
@@ -157,7 +157,7 @@
     /* ---- you: [mood, colour, headline, small print, a button] ---- */
     function you(age) {
       const p = v.phase,
-        more = v.last ? '' : t('backNext'),
+        more = m.v.demo ? t('realNext') : v.last ? '' : t('backNext'),
         look = t('lookUp'),
         left = v.lean ? '' : t('leftFor', v.in, v.n);
       if (!m.p.here && !m.won) return ['idle', '', t('notHere')];
@@ -199,7 +199,9 @@
       if (!m.pool) return ['idle', '', t('joinNext')];
       if (p === 'intro')
         return v.lean ? ['idle', '', t(v.game), t(v.game + 'How')] : ['idle', '', t('getSet'), t('hostStarts')];
-      return playing().you(v, m, { ...kit, age, more, left, look });
+      const own = playing().you(v, m, { ...kit, age, more, left, look });
+      if (m.v.demo && own[2] === t('youWin')) own[2] = t('youWinDemo'); // nobody may think they have a prize
+      return own;
     }
 
     /* Only this guest's own moments sound and shake: in the room, the ringing phones are the winners. */
@@ -321,6 +323,7 @@
           b.style.setProperty('--fs', size);
         }
       }
+      put('header i', m.v.demo ? t('practice') : '');
       put(
         'header strong',
         v.phase !== 'lobby' && v.phase !== 'end' && m.v.left != null ? Math.ceil(m.v.left / 1000) : '',

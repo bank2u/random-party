@@ -9,12 +9,12 @@
   function pick(s, rng) {
     const g = s.g,
       all = Array.from({ length: QUESTIONS }, (_, i) => i),
-      opener = !s.asked.length;
+      opener = !g.demo && !s.asked.includes(0);
     Object.assign(g, { picks: {}, auto: {}, res: null, endsAt: s.t + TIME.pick });
-    let left = all.filter((i) => !s.asked.includes(i));
+    let left = all.filter((i) => i && !s.asked.includes(i)); // a practice leaves the first one for the real round
     if (!left.length) {
-      s.asked = [];
-      left = all;
+      s.asked = s.asked.filter((i) => !i);
+      left = all.slice(1);
     }
     g.q = opener ? 0 : left[Math.floor(rng() * left.length)];
     s.asked.push(g.q);

@@ -57,8 +57,9 @@
   const waiting = (s) => s.guests.filter((p) => p.here && !p.won).map((p) => p.id);
   const need = (s) => Math.min(s.rounds[s.r].prizes.length, s.g.pool.length);
 
-  function openRound(s) {
-    s.r++;
+  /* again: a practice is over, and the same round opens as if it never happened */
+  function openRound(s, again) {
+    if (!again) s.r++;
     const pool = waiting(s);
     s.phase = 'intro';
     s.g = {
@@ -72,7 +73,8 @@
       swaps: [],
       ...(game(s).round ? game(s).round() : {}),
     };
-    note(s, 'round', s.r + 1, pool.length);
+    if (again) note(s, 'practised');
+    else note(s, 'round', s.r + 1, pool.length);
   }
 
   /* ---- winners ---- */
@@ -134,12 +136,15 @@
         return lastRound(s) ? 'end' : 'round';
       case 'end':
         return null;
-      default:
-        return game(s).step(s) || null;
+      default: {
+        const todo = game(s).step(s) || null;
+        return g.demo && todo === 'winners' ? 'real' : todo; // a practice has no winners
+      }
     }
   }
   const GO = {
-    round: openRound,
+    round: (s) => openRound(s),
+    real: (s) => openRound(s, true),
     winners: openWinners,
     open: (s) => s.g.shown++,
     offer(s) {
@@ -151,6 +156,24 @@
       s.phase = 'end';
     },
   };
+  /* A practice is the real game, once more or as often as the host likes, and it ends before the winners: no prize and no
+     name is touched. What can be done now: 'start', 'end' or null. */
+  function practice(s) {
+    if (s.g && s.g.demo) return 'end';
+    return s.phase === 'intro' && s.g.pool.length > s.rounds[s.r].prizes.length ? 'start' : null;
+  }
+  function rehearse(s, rng) {
+    const can = practice(s);
+    if (!can || s.paused) return false;
+    if (can === 'end') openRound(s, true);
+    else {
+      s.g.demo = true;
+      note(s, 'practice');
+      const rules = game(s);
+      rules.go[rules.step(s)](s, rng);
+    }
+    return true;
+  }
   function next(s, rng) {
     const todo = step(s);
     if (!todo || s.paused) return false;
@@ -169,7 +192,7 @@
       live = g && !s.paused;
     switch (a.type) {
       case 'next':
-        return next(s, rng);
+        return a.demo ? rehearse(s, rng) : next(s, rng);
       case 'pause':
         if (s.phase === 'lobby' || s.phase === 'end') return false;
         s.paused = !s.paused;
@@ -220,7 +243,7 @@
       case 'quiz': {
         // the question may change until it is on the screen
         const n = plain(a.answer),
-          asked = g && game(s).quiz && !['intro', 'end'].includes(s.phase);
+          asked = g && !g.demo && game(s).quiz && !['intro', 'end'].includes(s.phase);
         if (asked || n == null || a.answer === '') return false;
         s.quiz = {
           ask: String(a.ask || '')
@@ -297,6 +320,7 @@
       pool: g.pool,
       alive: g.alive,
       left: g.endsAt ? Math.max(0, g.endsAt - s.t) : null,
+      demo: !!g.demo,
       q: null, // a game sets it when its page changes inside one phase
     });
     game(s).view(s, v);
@@ -316,7 +340,7 @@
   }
 
   /* The stage on every phone when there is no big screen: the public view, cut down to what a phone draws, because it goes to everyone many times a second. */
-  const SHOW = ['phase', 'paused', 'r', 'rounds', 'here', 'game', 'n', 'last', 'slow', 'q', 'winners', 'swaps'];
+  const SHOW = ['phase', 'paused', 'r', 'rounds', 'here', 'game', 'n', 'last', 'slow', 'demo', 'q', 'winners', 'swaps'];
   function show(v) {
     const o = {},
       rules = Games.rules[v.game],
@@ -337,7 +361,7 @@
     const win = v.winners && v.winners.find((x) => x.id === id),
       won = v.taken && v.taken.find((x) => x.id === id);
     const own = { alive: v.alive && v.alive.includes(id) ? [id] : [] };
-    for (const k of ['phase', 'paused', 'r', 'game', 'last', 'left', 'q', ...((rules && rules.own) || [])])
+    for (const k of ['phase', 'paused', 'r', 'game', 'last', 'left', 'demo', 'q', ...((rules && rules.own) || [])])
       if (v[k] !== undefined) own[k] = v[k];
     if (v.winners) own.winners = true;
     return {
@@ -379,6 +403,7 @@
       g,
       view: v,
       todo: step(s),
+      practice: practice(s),
     };
   }
 

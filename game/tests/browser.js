@@ -416,6 +416,48 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     assert.ok(await p.isHidden('#trio'));
     await p.context().close();
   };
+  /* the whole game once as a practice: marked everywhere, and nobody has won anything after it */
+  const rehearse = async (g, width, height, phones) => {
+    const p = await open(width, height),
+      name = `demo-${phones ? 'alone' : 'hall'}-${g}`,
+      at = phones ? '.one' : '#pad',
+      seen = new Set();
+    await p.evaluate(
+      ([g, phones]) => {
+        const s = Engine.create({ ...Sample.make(), phones });
+        s.rounds[0].game = g;
+        Trial.state = s;
+        Trial.act({ type: 'next' });
+      },
+      [g, phones],
+    );
+    await press(p, '#practice');
+    for (let i = 0; i < 40; i++) {
+      const ph = await phase(p);
+      if (ph === 'intro') break;
+      seen.add(ph);
+      const { press: thumb, late } = PLAY[g].hand[ph] || {};
+      const lit = await p.evaluate(() => Trial.state.g.alive.includes(1));
+      if (thumb && !late && lit) await thumb(p.locator(at));
+      await skip(p, PLAY[g].wait[ph] || 0);
+      await p.waitForTimeout(250);
+      assert.equal(await p.locator(at + ' header i').textContent(), 'Practice');
+      if (!phones) assert.equal(await p.locator('.scene header p').textContent(), 'Practice');
+      if (shots) await p.waitForTimeout(700);
+      await shot(p, `${name}-${ph}`);
+      await finish(p);
+      await p.waitForTimeout(150);
+      if (await p.evaluate(() => Engine.step(Trial.state) === 'real')) await shot(p, `${name}-${ph}-last`);
+      await p.evaluate((ph) => Trial.state.phase === ph && Trial.act({ type: 'next' }), ph);
+    }
+    assert.equal(await phase(p), 'intro', 'the practice ends where it began');
+    assert.ok(seen.size > 2 && !seen.has('winners'));
+    assert.equal(await p.evaluate(() => Trial.state.guests.filter((x) => x.won).length), 0);
+    await p.waitForTimeout(150);
+    assert.equal(await p.locator(at + ' header i').textContent(), '');
+    assert.equal(await p.locator('#practice').isEnabled(), true);
+    await p.context().close();
+  };
   const trial = () =>
     Promise.all([
       leftovers(),
@@ -437,6 +479,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       layout(1920, 1080, 'desk', true, g),
     ]); // in lots: too many pages at once slow each other's clocks
     await Promise.all([alone(1440, 900, 'laptop', g), alone(390, 844, 'mobile', g), alone(360, 640, 'small', g)]);
+    await Promise.all([rehearse(g, 1440, 900, false), rehearse(g, 390, 844, true)]);
     await Promise.all(PLAY[g].extra.map((f) => f(kit)));
   };
   if (!part || part === 'trial') await trial();

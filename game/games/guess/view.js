@@ -141,7 +141,7 @@
     // stand-ins for people who have a rough idea
     move: (s, p, rand) => ({
       type: 'guess',
-      n: Math.round(s.quiz.answer * Math.exp((rand() + rand() - 1) * 1.1)),
+      n: Math.round(root.Games.rules.guess.question(s).answer * Math.exp((rand() + rand() - 1) * 1.1)),
     }),
   };
 
