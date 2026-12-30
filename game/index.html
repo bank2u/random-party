@@ -12,6 +12,11 @@
 <link rel="stylesheet" href="css/screen.css">
 <link rel="stylesheet" href="css/host.css">
 <link rel="stylesheet" href="css/solo.css">
+<!-- games: written by tools/games.js styles -->
+<link rel="stylesheet" href="games/minority/style.css">
+<link rel="stylesheet" href="games/sell/style.css">
+<link rel="stylesheet" href="games/guess/style.css">
+<!-- end games styles -->
 </head>
 <body data-tab="phone">
 <div id="cast"></div>
@@ -35,12 +40,24 @@
   <nav class="thumb"><button id="menu" type="button" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" width="24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span data-t="menu"></span></button><button id="step" type="button"><small data-t="hostSays"></small><b></b></button><button id="swap" type="button"></button></nav>
 </main>
 <div id="scrim" hidden></div>
+<script src="js/games.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/text.js"></script>
 <script src="js/cast.js"></script>
 <script src="js/sample.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/screen.js"></script>
+<!-- games: written by tools/games.js scripts -->
+<script src="games/minority/rules.js"></script>
+<script src="games/sell/rules.js"></script>
+<script src="games/guess/rules.js"></script>
+<script src="games/minority/words.js"></script>
+<script src="games/sell/words.js"></script>
+<script src="games/guess/words.js"></script>
+<script src="games/minority/view.js"></script>
+<script src="games/sell/view.js"></script>
+<script src="games/guess/view.js"></script>
+<!-- end games scripts -->
 <script src="js/solo.js"></script>
 <script src="js/host.js"></script>
 <script src="js/coach.js"></script>

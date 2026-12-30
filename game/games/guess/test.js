@@ -1,0 +1,34 @@
+const test = require('node:test'),
+  assert = require('node:assert');
+const { E, seeded, party, next, start, play } = require('../../tests/load.js');
+
+test('guess: the closest wins, the earlier one on a tie, and the question locks once shown', () => {
+  const rng = seeded(8),
+    s = party(12, ['guess'], [2]);
+  assert.ok(E.act(s, { type: 'quiz', ask: 'Q', unit: 'u', answer: '300' }, rng));
+  assert.equal(E.act(s, { type: 'quiz', ask: 'Q', unit: 'u', answer: '' }, rng), false);
+  start(s, rng);
+  assert.equal(E.act(s, { type: 'quiz', ask: 'Q', unit: 'u', answer: 9 }, rng), false);
+  for (const n of ['', 'abc', -4, 1e12]) assert.equal(E.act(s, { type: 'guess', id: 3, n }, rng), false);
+  for (let id = 1; id <= 12; id++) {
+    E.tick(s, 100, rng);
+    E.act(s, { type: 'guess', id, n: id === 5 ? 290 : id === 6 ? 310 : id === 7 ? 302 : 900 }, rng);
+  }
+  next(s, rng);
+  next(s, rng);
+  E.tick(s, 9000, rng);
+  assert.equal(E.view(s).count, 300);
+  next(s, rng);
+  assert.deepEqual(s.g.winners.map((w) => w.id).sort(), [5, 7]);
+});
+
+test('guess: nobody sees the answer or who is close before the count', () => {
+  const s = party(70, ['guess'], [4]);
+  play(s, seeded(3), () => {
+    const v = E.view(s);
+    if (!['answer', 'winners', 'offer', 'settled', 'end'].includes(s.phase))
+      for (const x of [v, E.show(v), E.mine(s, 1, v)]) assert.ok(!JSON.stringify(x).includes('987654'));
+    if (['guess', 'locked'].includes(v.phase)) assert.ok(v.count === undefined && v.board === undefined);
+  });
+  assert.equal(s.phase, 'end');
+});

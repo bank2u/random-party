@@ -44,7 +44,7 @@
   }
   function draw(open, none) {
     const off = open ? '' : 'disabled',
-      quiz = form.rounds.some((r) => r.game === 'guess');
+      quiz = E.asks(form.rounds);
     el.innerHTML = `${open ? '' : `<p class="locked">${t('setLocked')}</p>`}<form><fieldset ${off}>
       <section><h2>${t('setGuests')}</h2><p class="many"></p><textarea id="names" rows="16" aria-label="${t('setGuests')}" spellcheck="false">${esc(form.names)}</textarea></section>
       <section><div class="modes" role="radiogroup" aria-label="${t('modeH')}"><h2>${t('modeH')}</h2>${['screen', 'phones'].map((k) => `<label><input type="radio" name="mode" value="${k}" ${(k === 'phones') === form.phones ? 'checked' : ''}><b>${t('mode_' + k)}</b><span>${t('mode_' + k + 'How')}</span></label>`).join('')}</div><h2>${t('setRounds')}</h2>${form.rounds.map((r, i) => `<div class="round"><div><b>${i + 1}</b><select aria-label="${t('round', i + 1, form.rounds.length)}">${E.GAMES.map((g) => `<option value="${g}" ${g === r.game ? 'selected' : ''}>${t(g)}</option>`).join('')}</select><label><input type="checkbox" ${r.slow ? 'checked' : ''}> ${t('setSlow')}</label><button type="button" class="btn" data-drop="${i}">${t('setDrop')}</button></div><p class="n"></p><textarea rows="5" aria-label="${t('prizes')} ${i + 1}" spellcheck="false">${esc(r.text)}</textarea></div>`).join('')}<button type="button" class="btn" data-more>${t('setAdd')}</button>
@@ -117,7 +117,7 @@
       if (!b || !('drop' in b.dataset || 'more' in b.dataset)) return;
       read();
       if ('drop' in b.dataset) form.rounds.splice(+b.dataset.drop, 1);
-      else form.rounds.push({ game: 'minority', slow: false, text: '' });
+      else form.rounds.push({ game: E.GAMES[0], slow: false, text: '' });
       draw(true, !document.querySelector('.danger-zone'));
     });
     el.addEventListener('submit', (e) => {
@@ -133,7 +133,7 @@
       read();
       const guests = lines(form.names),
         rounds = form.rounds.map((r) => ({ game: r.game, slow: r.slow, prizes: lines(r.text) })),
-        asks = rounds.some((r) => r.game === 'guess');
+        asks = E.asks(rounds);
       if (
         !guests.length ||
         !rounds.length ||

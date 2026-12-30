@@ -1,4 +1,5 @@
-/* The host's desk: where the game is, who is with us, and one main button. */
+/* The host's desk: where the game is, who is with us, and one main button.
+   What only one game knows comes from `host` in games/<name>/view.js. */
 (function (root) {
   'use strict';
   const T = root.Text,
@@ -38,6 +39,9 @@
     });
     el.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
   }
+  /* the game that is being played, or nothing between two games */
+  const SHARED = ['lobby', 'intro', 'winners', 'offer', 'settled', 'end'];
+  const playing = (v) => (SHARED.includes(v.phase) ? null : root.Games.views[v.game].host);
   const once = (k, v, f) => {
     const j = JSON.stringify([T.lang, v]);
     if (sig[k] !== j) {
@@ -50,34 +54,20 @@
     const todo = s.todo;
     if (!todo) return s.phase === 'end' ? t('do_done') : t('do_wait');
     if (todo === 'round') return t('do_round', s.r + 2);
-    if (todo === 'pick') return s.phase === 'reveal' ? t('do_again') : t('do_pick');
-    return t('do_' + todo);
+    const game = playing(s.view);
+    return t((game && game.button && game.button(todo, s.view)) || 'do_' + todo);
   }
   /* with no big screen the host is the voice of the show: what to say now, and what is happening on the phones */
   function cue(v) {
-    const p = v.phase,
-      k =
-        p === 'pick' || p === 'locked'
-          ? `q_${v.game}_${p}`
-          : p === 'reveal'
-            ? v.stay == null
-              ? 'q_same'
-              : 'q_reveal'
-            : p === 'winners' && v.slow
-              ? 'q_slow'
-              : 'q_' + p;
+    const p = v.phase;
     if (!s.phones && s.r >= 0 && p !== 'end') return [t(v.game), t(v.game + 'How')]; // the big screen does the talking
-    const a = {
-      pick: () => [T.side(v, 0), T.side(v, 1)],
-      guess: () => [T.two(v.ask)],
-      reveal: () => (v.stay == null ? [] : [T.side(v, v.stay), v.alive.length, v.n]),
-      intro: () => [t(v.game + 'How')],
-      answer: () => [T.num(v.count), T.two(v.unit)],
-    }[p];
-    return [t(k, ...(a ? a() : [])), T.words[k + '_'] ? t(k + '_') : ''];
+    const game = playing(v);
+    const [k, ...a] = (game && game.say && game.say(v)) || [
+      p === 'winners' && v.slow ? 'q_slow' : 'q_' + p,
+      ...(p === 'intro' ? [t(v.game + 'How')] : []),
+    ];
+    return [t(k, ...a), T.words[k + '_'] ? t(k + '_') : ''];
   }
-  /* the words after the next press, when they do not depend on what the guests do, so the host can read ahead */
-  const THEN = { pick: 'locked', bell: 'trade', trade: 'closed', guess: 'locked' };
   /* where each guest stands, in one word */
   function status(p, v) {
     const g = s.g;
@@ -85,11 +75,9 @@
     if (!p.here) return ['absent', t('st_absent')];
     if (!g || s.phase === 'end' || s.phase === 'intro' || !g.pool.includes(p.id)) return ['wait', t('st_wait')];
     if (v.winners) return v.alive.includes(p.id) ? ['win', t('st_win')] : ['out', t('st_out')];
-    if (v.phase === 'trade' || v.phase === 'closed')
-      return g.sold[p.id] ? ['done', T.baht(g.sold[p.id].p)] : ['todo', t('st_todo')];
-    if (g.guess && v.game === 'guess') return g.guess[p.id] ? ['done', T.num(g.guess[p.id].n)] : ['todo', t('st_todo')];
+    const own = playing(v).status(p.id, v, g);
+    if (own) return own;
     if (!v.alive.includes(p.id)) return ['out', t('st_out')];
-    if (s.phase === 'pick') return g.picks[p.id] == null ? ['todo', t('st_todo')] : ['done', t('st_done')];
     return ['in', t('st_in')];
   }
 
@@ -116,7 +104,9 @@
     at = performance.now();
     const where =
         s.phase === 'end' || s.r < 0 ? '' : `${t('round', s.r + 1, s.rounds.length)}  ${s.phones ? t(v.game) : ''}`,
-      then = s.phones && THEN[s.phase] ? cue({ ...v, phase: THEN[s.phase] })[0] : '';
+      // the words after the next press, when they do not depend on what the guests do, so the host can read ahead
+      after = playing(v) && playing(v).then[s.phase],
+      then = s.phones && after ? cue({ ...v, phase: after })[0] : '';
     once('cue', [where, cue(v), then], () => {
       const [say, look] = cue(v);
       $('.cue').innerHTML =
@@ -131,15 +121,7 @@
         .join('');
     });
     const alive = v.alive || [],
-      acted = !g
-        ? 0
-        : s.phase === 'pick'
-          ? alive.filter((id) => g.picks[id] != null).length
-          : s.phase === 'trade'
-            ? v.sales.length
-            : s.phase === 'guess'
-              ? v.done.length
-              : null;
+      acted = playing(v) ? playing(v).acted(v, g) : null;
     const st = [
         ['s_here', `${here.length}/${s.guests.length}`],
         ['s_phone', `${here.filter((p) => p.phone === 'on').length}/${here.length}`],
@@ -199,47 +181,33 @@
         if (b) b.focus({ preventScroll: true });
       }
     });
-    const p = E.guest(s, me),
-      can = {
-        sell: s.phase === 'trade' && g.pool.includes(me) && !g.sold[me],
-        guess: s.phase === 'guess' && alive.includes(me),
-        pick: s.phase === 'pick' && alive.includes(me),
-        w: v.winners && v.winners.some((w) => w.id === me) && !(p.won && p.got),
-      };
-    if (p)
-      once(
-        'chosen',
-        [p, can, g && g.picks[me], g && g.guess && g.guess[me], g && g.answers[me], s.phase, s.paused],
-        () => {
-          const b = (a, label, x) =>
-            `<button class="btn" data-do="${a}" ${x || ''} ${s.paused && a !== 'here' ? 'disabled' : ''}>${label}</button>`;
-          $('.chosen').innerHTML =
-            `<b>${esc(p.name)}</b><span>${t('p_' + p.phone)}</span>` +
-            (!p.won ? b('here', p.here ? t('undoIn') : t('checkIn')) : '') +
-            (opts.qr && p.here ? b('qr', t('showQr')) : '') +
-            (can.pick
-              ? `<em>${t('playFor')}</em>` +
-                [0, 1]
-                  .map((d) => b('pick', esc(T.side(v, d)), `data-c="${d}" aria-pressed="${g.picks[me] === d}"`))
-                  .join('')
-              : '') +
-            (can.sell ? `<em>${t('playFor')}</em>` + b('sell', t('sellNow')) : '') +
-            (can.guess
-              ? `<em>${t('playFor')}</em><form id="for"><input name="n" inputmode="numeric" aria-label="${t('yourGuess')}" value="${g.guess[me] ? g.guess[me].n : ''}"><button class="btn">${t('send')}</button></form>`
-              : '') +
-            (s.phase === 'offer' && can.w
-              ? `<em>${t('playFor')}</em>` +
-                b('keep', t('keeping'), `aria-pressed="${g.answers[me] === false}"`) +
-                b('risk', t('risking'), `aria-pressed="${g.answers[me] === true}"`)
-              : '') +
-            (can.w ? b('redraw', t('redraw')) : '');
-        },
-      );
-    once('quiz', [s.quiz, s.rounds.some((r) => r.game === 'guess')], () => {
+    const p = E.guest(s, me);
+    if (p) {
+      const b = (a, label, x) =>
+          `<button class="btn" data-do="${a}" ${x || ''} ${s.paused && a !== 'here' ? 'disabled' : ''}>${label}</button>`,
+        won = v.winners && v.winners.some((w) => w.id === me) && !(p.won && p.got),
+        play =
+          s.phase === 'offer' && won
+            ? b('keep', t('keeping'), `aria-pressed="${g.answers[me] === false}"`) +
+              b('risk', t('risking'), `aria-pressed="${g.answers[me] === true}"`)
+            : playing(v)
+              ? playing(v).playFor(me, v, g, { button: b, esc })
+              : '';
+      const html =
+        `<b>${esc(p.name)}</b><span>${t('p_' + p.phone)}</span>` +
+        (!p.won ? b('here', p.here ? t('undoIn') : t('checkIn')) : '') +
+        (opts.qr && p.here ? b('qr', t('showQr')) : '') +
+        (play ? `<em>${t('playFor')}</em>` + play : '') +
+        (won ? b('redraw', t('redraw')) : '');
+      once('chosen', html, () => {
+        $('.chosen').innerHTML = html;
+      });
+    }
+    once('quiz', [s.quiz, E.asks(s.rounds)], () => {
       if (own) return; // typed here just now: leave the fields and the cursor alone
       const f = (k, w, v, x) => `<label class="${w}">${t(k)}<input name="${w}" value="${esc(v)}" ${x || ''}></label>`,
         q = s.quiz;
-      $('.quiz').hidden = !s.rounds.some((r) => r.game === 'guess');
+      $('.quiz').hidden = !E.asks(s.rounds);
       $('.quiz').innerHTML =
         `<h3>${t('quizTitle')}</h3>${f('quizAsk', 'ask', T.two(q.ask), 'maxlength="120"')}${f('quizAnswer', 'answer', q.answer, 'inputmode="numeric" maxlength="11"')}${f('quizUnit', 'unit', T.two(q.unit), 'maxlength="24"')}<p>${t('quizNote')}</p>`;
     });
@@ -330,14 +298,14 @@
       } else if (b.dataset.id) look(+b.dataset.id);
       else if (b.dataset.do) {
         const d = b.dataset.do;
-        if (d === 'sell') act({ type: 'sell', id: me });
+        const move = playing(s.view) && playing(s.view).does[d];
+        if (move) act({ ...move(b), id: me });
         if (d === 'qr') opts.qr(me);
         if (d === 'here') {
           const on = !E.guest(s, me).here;
           act({ type: 'here', id: me, on });
           if (on && opts.qr) opts.qr(me);
         }
-        if (d === 'pick') act({ type: 'pick', id: me, choice: +b.dataset.c });
         if (d === 'keep' || d === 'risk') act({ type: 'answer', id: me, risk: d === 'risk' });
         if (d === 'redraw') act({ type: 'redraw', id: me });
       }
@@ -373,8 +341,9 @@
     });
     el.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (e.target.id === 'for') {
-        act({ type: 'guess', id: me, n: e.target.n.value.replace(/[,\s]/g, '') });
+      const d = e.target.dataset.do;
+      if (d) {
+        act({ ...playing(s.view).does[d](e.target), id: me });
         return;
       }
       if (e.target.id !== 'add') return;

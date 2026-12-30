@@ -1,29 +1,18 @@
 /* The real party. One Durable Object holds the only state and runs the same rules as the trial (js/engine.js).
    Phones and screens say what they want over a WebSocket; this decides, and sends each of them only what it may know. */
 import { DurableObject } from 'cloudflare:workers';
+import '../js/games.js';
 import '../js/engine.js';
+/* games: written by tools/games.js */
+import '../games/minority/rules.js';
+import '../games/sell/rules.js';
+import '../games/guess/rules.js';
+/* end games */
 const E = globalThis.Engine,
-  QUESTIONS = 12,
-  PHONE = ['pick', 'sell', 'guess', 'answer'],
-  HOST = [
-    'next',
-    'pause',
-    'more',
-    'risk',
-    'mode',
-    'game',
-    'add',
-    'here',
-    'got',
-    'pick',
-    'sell',
-    'guess',
-    'quiz',
-    'answer',
-    'redraw',
-  ];
-const TIMED = ['pick', 'offer', 'cut', 'bell', 'trade', 'guess', 'roll'],
-  AWAY = 5000;
+  MOVES = Object.values(globalThis.Games.rules).flatMap((g) => Object.keys(g.moves)),
+  PHONE = ['answer', ...MOVES],
+  HOST = ['next', 'pause', 'more', 'risk', 'mode', 'game', 'add', 'here', 'got', 'quiz', 'answer', 'redraw', ...MOVES];
+const AWAY = 5000;
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // no 0/O, 1/I/L or U
 const newCode = () => Array.from({ length: 8 }, () => LETTERS[Math.floor(rng() * LETTERS.length)]).join('');
@@ -124,7 +113,7 @@ export class Party extends DurableObject {
   }
   away(id) {
     const p = this.d && E.guest(this.d.s, id);
-    if (p && p.phone === 'on') E.act(this.d.s, { type: 'phone', id, on: 'off' }, rng, QUESTIONS);
+    if (p && p.phone === 'on') E.act(this.d.s, { type: 'phone', id, on: 'off' }, rng);
   }
   save() {
     this.saved = Date.now();
@@ -133,8 +122,7 @@ export class Party extends DurableObject {
 
   /* ---- time: it runs only while something on the screen is counting ---- */
   moving() {
-    const s = this.d && this.d.s;
-    return !!s && !s.paused && TIMED.includes(s.phase) && !(s.phase === 'cut' && E.view(s).cutDone);
+    return !!this.d && E.moving(this.d.s);
   }
   run() {
     if (this.clock || !this.moving()) return;
@@ -203,7 +191,7 @@ export class Party extends DurableObject {
         id = this.idOf(code);
       if (!id) return no('code');
       ws.serializeAttachment({ role: 'phone', code });
-      E.act(this.d.s, { type: 'phone', id, on: 'on' }, rng, QUESTIONS);
+      E.act(this.d.s, { type: 'phone', id, on: 'on' }, rng);
       this.save();
     } else if (m.hello === 'host' || m.hello === 'screen') {
       if (!this.env.HOST_KEY) return no('nokey');
@@ -244,7 +232,7 @@ export class Party extends DurableObject {
       const id = this.idOf(at.code);
       if (!id || !PHONE.includes(a.type)) return;
       this.tick();
-      if (!E.act(d.s, { ...a, id }, rng, QUESTIONS)) return;
+      if (!E.act(d.s, { ...a, id }, rng)) return;
       this.save();
       this.push();
       return;
@@ -253,7 +241,7 @@ export class Party extends DurableObject {
     if (!d || !(at.role === 'host' ? HOST : ['next']).includes(a.type)) return;
     this.tick();
     if (a.type === 'next' && a.turn !== d.turn) return; // two hosts, or a double press: only the first counts
-    if (!E.act(d.s, a, rng, QUESTIONS)) return this.push(true);
+    if (!E.act(d.s, a, rng)) return this.push(true);
     if (a.type === 'next') d.turn++;
     if (a.type === 'mode') d.setup.phones = d.s.phones;
     if (a.type === 'quiz') d.setup.quiz = d.s.quiz;
@@ -277,7 +265,7 @@ export class Party extends DurableObject {
       const rounds = (Array.isArray(a.rounds) ? a.rounds : [])
         .slice(0, 12)
         .map((r) => ({
-          game: E.GAMES.includes(r.game) ? r.game : 'minority',
+          game: E.GAMES.includes(r.game) ? r.game : E.GAMES[0],
           slow: !!r.slow,
           prizes: (Array.isArray(r.prizes) ? r.prizes : [])
             .map((x) => line(x, 60))
@@ -286,7 +274,7 @@ export class Party extends DurableObject {
         }))
         .filter((r) => r.prizes.length);
       const q = a.quiz || {};
-      if (!guests.length || !rounds.length || (rounds.some((r) => r.game === 'guess') && !line(q.ask, 120))) return;
+      if (!guests.length || !rounds.length || (E.asks(rounds) && !line(q.ask, 120))) return;
       const old = this.d;
       this.d = {
         codes: old ? old.codes : {},

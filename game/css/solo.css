@@ -72,52 +72,8 @@
 .solo[data-l=act] .dock{display:block;background:var(--leaf);padding-top:calc(var(--u)*20);clip-path:none;margin-top:-1px}
 .solo[data-l=act] .dock>div{display:none}
 .solo.lean[data-l=act] .dock{background:none}
-.solo .k.sell{width:100%;min-height:calc(var(--u)*112);border-radius:calc(var(--u)*24);background:var(--butter);display:grid;align-content:center;touch-action:manipulation}
-.solo .sell b{font-size:calc(var(--u)*40);line-height:1.15}
-.solo .sell span{font-size:var(--t2);font-weight:500;font-variant-numeric:tabular-nums}
 
-/* full: two sheets of paper, cut on a slant, are the two answers */
-.solo:has(.split:not(.told)) .dock{display:none}
 .solo[data-l=full] .stage{padding:0;gap:0}
-.solo:has(.split){--bg:var(--sky);--fg:var(--ink);--panel:var(--ink)}
-.solo .split{flex:1;min-height:0;display:flex;flex-direction:column}
-.solo .mid2{order:-1;flex:none;padding:0 calc(var(--u)*84) 0 var(--side)}
-.solo .said2{font-size:var(--t3)}
-.solo .mid2 p{min-height:1.4em;font-size:var(--t2)}
-.solo .half{--cut:calc(var(--u)*34);position:relative;flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*4);padding:calc(var(--u)*8) var(--side) var(--cut);border:0;border-radius:0;color:var(--ink);background:var(--sky);text-align:center;overflow:hidden;transition:flex-grow .35s cubic-bezier(.3,1.2,.5,1),background-color .25s,color .25s}
-.solo .half.s1{margin-top:calc(var(--cut)*-1);padding:calc(var(--cut) + var(--u)*6) var(--side) var(--foot);background:var(--red);color:#fff;clip-path:polygon(0 var(--cut),100% 0,100% 100%,0 100%)}
-.solo .half b{font-size:calc(var(--u)*var(--fs,60));line-height:1.25;overflow-wrap:anywhere}
-.solo .half .num{display:flex;align-items:baseline;gap:calc(var(--u)*12);font-size:calc(var(--u)*170);line-height:1;font-weight:600;white-space:nowrap}
-.solo .half[aria-pressed=true] .num{font-size:calc(var(--u)*150)}
-.solo .num small{font-size:var(--t4);font-weight:500}
-.solo .half:focus-visible{outline-offset:-12px}
-.solo .here{display:none;flex:0 1 calc(var(--u)*190);min-height:0;min-width:0;aspect-ratio:252/280}
-.solo .here svg{width:100%;height:100%;overflow:visible;animation:hop .5s ease-in-out infinite alternate}
-.solo .half[aria-pressed=true]{flex-grow:1.6}
-.solo .half[aria-pressed=true] .here{display:block}
-.solo .half[aria-pressed=true]:has(.num){flex-direction:row;gap:calc(var(--u)*22)}
-.solo .half[aria-pressed=true] .here:nth-child(2){max-width:46%}
-.solo .split:is([data-on="0"],[data-on="1"]) .half.s0[aria-pressed=false],.solo .half.s0:disabled[aria-pressed=false],.solo .half.s0.lose{background:#6990aa;color:var(--ink)}
-.solo .split:is([data-on="0"],[data-on="1"]) .half.s1[aria-pressed=false],.solo .half.s1:disabled[aria-pressed=false],.solo .half.s1.lose{background:#7d2414}
-.solo .half .n{font-size:calc(var(--u)*110);line-height:.95;font-variant-numeric:tabular-nums}
-.solo .half:has(.n) b{font-size:var(--t3)}
-.solo .lose .pile{display:none}
-.solo .lose .n{font-size:calc(var(--u)*46)}
-.solo .pile{display:flex;flex-wrap:wrap;justify-content:center;gap:0 calc(var(--u)*3);overflow:hidden;min-height:0}
-.solo .pile i{width:calc(var(--u)*38)}
-
-/* full: numbers, with keys of our own so nothing slides over the question */
-.solo .ask2{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(var(--u)*8);padding:0 calc(var(--u)*16) var(--foot)}
-.solo .ask2 h2{flex:1 1 0;display:grid;align-content:center;font-size:calc(var(--u)*28);padding:0 calc(var(--u)*8)}
-.solo .ask2 p{min-height:1.4em;padding:0 calc(var(--u)*8);font-size:var(--t2)}
-.solo .ask2 label{display:flex;align-items:baseline;gap:calc(var(--u)*12);padding:0 calc(var(--u)*8);font-size:var(--t3);font-weight:600}
-.solo .ask2 input{flex:1;min-width:0;width:0;padding:0;border:0;border-bottom:calc(var(--u)*4) solid var(--ink);border-radius:0;background:none;color:var(--ink);font:600 var(--t5)/1.2 Mitr,Tahoma,sans-serif;font-variant-numeric:tabular-nums}
-.solo .ask2 input::placeholder{color:var(--ink);opacity:.35}
-.solo .ask2 input:focus{outline:0}
-.solo .keys9{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*8);margin-top:calc(var(--u)*6)}
-.solo .keys9 button{min-height:calc(var(--u)*58);display:grid;place-items:center;border:0;border-radius:calc(var(--u)*14);background:#fff;color:var(--ink);font-size:calc(var(--u)*28);font-weight:500;touch-action:manipulation}
-.solo .keys9 .go2{background:var(--ink);color:var(--butter);font-size:var(--t3);font-weight:600}
-.solo .sent .go2{background:var(--leaf);color:#fff}
 
 /* people */
 .solo .heads{flex:0 1 auto;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:calc(var(--u)*8) calc(var(--u)*6);width:100%;text-align:center}
@@ -130,26 +86,6 @@
 .solo .heads .off{opacity:.2}
 .solo .swarm{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*2)}
 .solo .swarm i{width:calc(var(--u)*34)}
-
-/* the price is a hill, and you stand on it */
-.solo .price{font-size:calc(var(--u)*104);line-height:1.05;font-variant-numeric:tabular-nums}
-.solo .price.long{font-size:var(--t4);line-height:1.3}
-.solo .sum{font-size:calc(var(--u)*96);line-height:1.05;font-variant-numeric:tabular-nums}
-.solo .ans{font-size:var(--t3);font-weight:600}
-.solo .plot2{flex:0 1 auto;min-height:0;width:calc(100% + var(--side)*2);margin:0 calc(var(--side)*-1);max-height:48cqh;overflow:visible}
-.plot2 path{fill:none;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
-.plot2 .rule{stroke:currentColor;stroke-opacity:.35;stroke-width:1.5;stroke-dasharray:2 7}
-.plot2 text{fill:currentColor;font-size:15px}
-.plot2 .hill{fill:var(--leaf);stroke:none}
-.plot2 .ln{stroke:var(--ink);stroke-width:4}
-.plot2 .us{stroke-width:10}
-.solo .stage[data-g=sell]:has(.hill){justify-content:flex-start;padding-bottom:0}
-.solo .stage[data-g=sell] .plot2{flex:1 1 0;max-height:none;margin-top:auto}
-
-.plot2 circle{fill:#fff;stroke:var(--ink);stroke-width:2}
-.plot2 .tip{fill:var(--butter);stroke-width:3}
-.plot2 .mine{fill:var(--red);stroke:#fff;stroke-width:3}
-.plot2 .climb svg{overflow:visible}
 
 /* lists: rows on the paper itself, and your own row is a white strip */
 .solo .top{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*2) calc(var(--u)*8);margin:0 calc(var(--u)*-8)}
@@ -194,16 +130,6 @@
 .solo svg.demo{width:calc(100% + var(--side)*2);margin:0 calc(var(--side)*-1)}
 .demo svg{display:block;overflow:visible}
 .demo path{stroke-linejoin:round}
-.solo .sides2{display:grid;grid-template-rows:1fr 1.25fr;margin:0 calc(var(--side)*-1)}
-.sides2 span{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*4);background:var(--sky)}
-.sides2 span svg{width:calc(var(--u)*52)}
-.sides2 .win{background:var(--butter);margin-top:calc(var(--u)*-16);clip-path:polygon(0 calc(var(--u)*16),100% 0,100% 100%,0 100%)}
-.sides2 .win svg{width:calc(var(--u)*76)}
-
-.solo .ruler{position:relative;flex-basis:calc(var(--u)*140)}
-.ruler>i{position:absolute;inset:auto 0 calc(var(--u)*10);height:calc(var(--u)*34);background:linear-gradient(var(--red),var(--red)) 66% 0/calc(var(--u)*6) 100% no-repeat,linear-gradient(var(--ink),var(--ink)) 0 100%/100% calc(var(--u)*6) no-repeat}
-.ruler span{position:absolute;bottom:calc(var(--u)*18);width:calc(var(--u)*56);margin-left:calc(var(--u)*-28);opacity:.55}
-.ruler .win{opacity:1;width:calc(var(--u)*96);margin-left:calc(var(--u)*-48)}
 
 .solo .hush{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgb(27 26 30/.9);color:#fff;font-size:var(--t5);font-weight:600}
 .solo .bits{position:absolute;inset:0;z-index:5;overflow:hidden;pointer-events:none}

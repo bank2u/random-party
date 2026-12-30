@@ -82,37 +82,30 @@
 
   /* They use the same actions as a real phone, and see only the public view. */
   let key = '',
+    of = null,
     plan = new Map();
-  function play(s, act, me) {
+  function play(s, act, me, rand = Math.random) {
     const v = root.Engine.view(s),
-      now = `${s.r}/${s.phase}/${s.asked.length}`,
-      rand = Math.random;
-    const bots = (ids) => ids.filter((id) => id !== me && root.Engine.guest(s, id).phone === 'on');
-    if (now !== key) {
+      now = `${s.r}/${s.phase}/${s.asked.length}`;
+    const bots = (ids) => ids.filter((id) => id !== me && root.Engine.guest(s, id).phone === 'on'),
+      bot = s.phase === 'offer' ? OFFER : v.game ? root.Games.views[v.game].bot : null;
+    if (now !== key || of !== s) {
       key = now;
-      plan = new Map();
-      if (s.phase === 'pick') {
-        const lean = 0.35 + rand() * 0.3;
-        for (const id of bots(v.alive)) plan.set(id, { at: s.t + 900 + rand() * 13000, lean });
-      }
-      if (s.phase === 'trade')
-        for (const id of bots(v.alive)) plan.set(id, { at: s.t + 6000 + rand() * 36000, want: 13 + rand() * 16 });
-      if (s.phase === 'guess') for (const id of bots(v.alive)) plan.set(id, { at: s.t + 2500 + rand() * 22000 });
-      if (s.phase === 'offer')
-        for (const w of v.winners) if (bots([w.id]).length) plan.set(w.id, { at: s.t + 1500 + rand() * 7000 });
+      of = s;
+      plan = new Map(bot ? bot.plan(s, v, bots, rand) : []);
     }
     for (const [id, p] of plan) {
-      if (id === me) continue;
-      if (p.want && s.t - s.g.openAt > 2500 && v.chart[v.chart.length - 1] >= p.want) p.at = Math.min(p.at, s.t);
-      if (!p.done && s.t >= p.at) {
+      if (id === me || p.done) continue;
+      if (bot.early && bot.early(s, v, p)) p.at = Math.min(p.at, s.t);
+      if (s.t >= p.at) {
         p.done = true;
-        if (s.phase === 'pick') act({ type: 'pick', id, choice: rand() < p.lean ? 0 : 1 });
-        if (s.phase === 'trade') act({ type: 'sell', id });
-        if (s.phase === 'guess')
-          act({ type: 'guess', id, n: Math.round(s.quiz.answer * Math.exp((rand() + rand() - 1) * 1.1)) }); // stand-ins for people who have a rough idea
-        if (s.phase === 'offer') act({ type: 'answer', id, risk: rand() < 0.22 });
+        act({ ...bot.move(s, p, rand), id });
       }
     }
   }
+  const OFFER = {
+    plan: (s, v, bots, rand) => bots(v.winners.map((w) => w.id)).map((id) => [id, { at: s.t + 1500 + rand() * 7000 }]),
+    move: (s, p, rand) => ({ type: 'answer', risk: rand() < 0.22 }),
+  };
   root.Sample = { make: sample, play };
 })(globalThis);

@@ -85,16 +85,6 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .intro ul{background:var(--cream);color:var(--ink);border-radius:28px;padding:30px 44px;font-size:calc(46px - max(0px,(var(--n) - 5)*3px));font-weight:700;line-height:1.5}
 .intro li:first-child{font-size:32px;font-weight:500}
 
-.sides{position:absolute;inset:220px 60px 300px;display:grid;grid-template-columns:1fr 1fr;gap:36px}
-.side{border-radius:36px;display:grid;place-items:center;text-align:center;color:var(--ink);border:10px solid var(--ink);box-shadow:0 0 0 8px #fff}
-.s0{background:var(--sky)}
-.s1{background:var(--gold)}
-.side b{line-height:1.2;padding:0 30px}
-.sides.shown{bottom:36px}
-.shown .side{display:flex;justify-content:space-between;align-items:flex-start;padding:24px 40px}
-.shown .side b{padding:26px 0;text-align:left}
-.shown .side strong{font-size:190px;line-height:1}
-.shown .lose{background:#55525c;color:#fff;box-shadow:none}
 .tally{position:absolute;inset:auto 0 292px;margin:auto;width:max-content;background:#fff;color:var(--ink);font-size:38px;font-weight:700;padding:8px 32px;border-radius:40px;z-index:2}
 .tally:empty{display:none}
 
@@ -114,16 +104,8 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .entry{position:absolute;display:grid;line-height:1.2;white-space:nowrap}
 .entry span{color:var(--gold)}
 
-/* ---- the chart, the board beside it, and the closest guess ---- */
+/* ---- the board of the best so far ---- */
 
-.plot{position:absolute;left:60px;top:216px}
-.plot.low{left:50px;top:226px}
-.chart{display:block;overflow:visible}
-.chart text{font:700 30px Mitr,sans-serif;fill:#d8d6dd}
-.ln{fill:none;stroke:var(--leaf);stroke-width:9;stroke-linejoin:round;stroke-linecap:round}
-.tip{fill:#fff;stroke:var(--leaf);stroke-width:7}
-.plot.low .ln,.plot.low .tip{stroke:var(--gold)}
-.dots circle{fill:var(--coral);stroke:#fff;stroke-width:3}
 .c0{left:60px}
 .c1{left:990px;color:#ff9d86}
 .board{position:absolute;left:1380px;top:200px;width:490px}
@@ -132,11 +114,6 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .board li:nth-child(odd){background:#3a3842}
 .board strong{text-align:right;font-variant-numeric:tabular-nums}
 .board .none{display:block;padding:0 14px;line-height:76px;background:none;font-size:34px;color:var(--soft)}
-.asked{position:absolute;inset:220px 120px 300px;display:grid;place-items:center;text-align:center}
-.asked h2{line-height:1.3}
-.rolling{position:absolute;left:60px;top:220px;width:1260px;height:540px;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;align-items:center;text-align:center}
-.rolling strong{line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
-.rolling span{font-size:56px;font-weight:700}
 
 .hand{grid-area:1/2/3/3;display:grid;place-items:center;min-height:0}
 

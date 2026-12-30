@@ -20,15 +20,18 @@
     const d = root.Sample.make();
     d.rounds = [{ game, prizes: PRIZES }];
     const s = E.create(d);
-    E.act(s, { type: 'next' }, Math.random, 1);
+    E.act(s, { type: 'next' }, Math.random);
     return s;
   }
 
+  const coach = (v) => root.Games.views[v.game].coach;
+  const SHARED = ['lobby', 'intro', 'winners', 'offer', 'settled', 'end'];
   /* a question waits until you have answered it */
   function pace(s, me) {
-    const g = s.g;
-    if (s.phase === 'pick' && g.alive.includes(me) && g.picks[me] == null) g.endsAt = s.t + E.TIME.pick;
-    if (s.phase === 'guess' && !g.guess[me]) g.endsAt = s.t + E.TIME.guess;
+    if (SHARED.includes(s.phase)) return;
+    const v = E.view(s),
+      { waits } = coach(v);
+    if (waits && waits(v, s.g, me)) s.g.endsAt = s.t + root.Games.rules[v.game].time[s.phase];
   }
 
   /* [headline, explanation, label of the button that moves on, or nothing when it is your turn] */
@@ -37,56 +40,16 @@
       g = s.g,
       n = v.n,
       todo = E.step(s),
-      inn = v.alive.includes(me),
-      top = v.board && v.board.some((x) => x.id === me);
-    const on = {
-        lock: 'c_lock',
-        reveal: 'do_reveal',
-        roll: 'do_roll',
-        cut: 'c_dLights',
-        winners: 'c_show',
-        pick: 'do_again',
-      }[todo],
+      { goal, waits } = coach(v),
+      on = { lock: 'c_lock', winners: 'c_show', ...coach(v).go }[todo],
       go = on && t(on);
-    const goal = { minority: ['c_mGoal', 'c_mMore'], sell: ['c_sGoal', 'c_sMore'], guess: ['c_gGoal', 'c_gMore'] }[
-      v.game
-    ];
-    switch (v.phase) {
-      case 'intro':
-        return [t(goal[0]), t(goal[1], n), t('c_start')];
-      case 'pick':
-      case 'guess': {
-        const did = v.phase === 'guess' ? g.guess[me] : g.picks[me] != null;
-        if (v.phase === 'pick' && !inn) return [t('c_out'), t('c_left', v.alive.length, n), t('c_lock')];
-        return did ? [t('c_picked'), t('c_pickedMore'), t('c_lock')] : [t('c_pickNow'), t('c_pickWait')];
-      }
-      case 'locked':
-        return [t('c_lockedAll'), t(goal[1], n), go];
-      case 'reveal':
-        return [t(inn ? 'c_in' : 'c_out'), t('c_left', v.alive.length, n), go];
-      case 'bell':
-        return [t('c_sBell'), t(goal[1], n)];
-      case 'trade':
-        return !g.sold[me]
-          ? [t('c_sGo'), t('c_sGoMore')]
-          : top
-            ? [t('c_sTop', n), t('c_sTopMore')]
-            : [t('soldLow'), t('soldAt', T.baht(g.sold[me].p))];
-      case 'closed':
-        return [
-          t(top ? 'c_sWon' : 'c_lost'),
-          t('c_sEnd', T.baht(g.sold[me].p), T.baht(v.board[v.board.length - 1].n)),
-          go,
-        ];
-      case 'roll':
-        return [t(top ? 'closeNow' : 'closeNot'), t('youGuessed', T.num(g.guess[me].n))];
-      case 'answer':
-        return [t(top ? 'c_gWon' : 'c_lost'), t('c_gEnd', T.num(g.guess[me].n), T.num(v.count)), go];
+    if (v.phase === 'intro') return [t(goal[0]), t(goal[1], n), t('c_start')];
+    if (!SHARED.includes(v.phase)) {
+      const own = coach(v).say(v, g, me, go);
+      if (own) return own;
+      if (v.phase === 'locked') return [t('c_lockedAll'), t(goal[1], n), go];
+      return waits(v, g, me) ? [t('c_pickNow'), t('c_pickWait')] : [t('c_picked'), t('c_pickedMore'), t('c_lock')];
     }
-    if (v.phase === 'cut')
-      return v.cutDone
-        ? [v.alive.includes(me) ? t('c_cutIn') : t('c_cutOut'), t('c_cutDone', n), t('c_show')]
-        : [t('c_cut'), t('c_cutMore', n)];
     const w = v.winners && v.winners.find((x) => x.id === me);
     return [w ? t('c_won', w.prize ? T.two(w.prize) : '') : t('c_lost'), t(w && w.extra ? 'c_extra' : 'c_again2')];
   }

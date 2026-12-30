@@ -1,11 +1,12 @@
-/* The rules of the lucky draw games. No DOM and no clock of its own, so a server or Node can run it.
+/* The party: rounds, guests, prizes, winners, and keep or risk. The game inside a round is in games/<name>/rules.js.
+   No DOM and no clock of its own, so a server or Node can run it.
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
   const VERSION = 3; // raise it whenever the saved state changes shape: an older save cannot be played on
-  const TIME = { pick: 20000, offer: 10000, cut: 650, more: 10000, bell: 5000, trade: 40000, guess: 30000, roll: 9000 };
-  const BEAT = { trade: 250 }; // one point on the chart every so many ms
-  const GAMES = ['minority', 'sell', 'guess'];
+  const TIME = { offer: 10000, more: 10000 };
+  const { Games } = root;
+  const game = (s) => Games.rules[s.rounds[s.r].game];
 
   const shuffle = (list, rng) => {
     const a = list.slice();
@@ -20,6 +21,8 @@
     s.log.push({ t: s.t, r: s.r, key, args });
   };
 
+  const spread = (rng, a, b) => a + rng() * (b - a);
+  /* a whole number a person typed, or null */
   const plain = (n) => {
     const x = Math.round(Number(n));
     return Number.isFinite(x) && x >= 0 && x <= 999999999 ? x : null;
@@ -61,152 +64,16 @@
     s.g = {
       pool,
       alive: pool.slice(),
-      gone: [],
-      picks: {},
       auto: {},
-      cut: 0,
-      line: null,
+      line: null, // the game's result: everyone, best first
       winners: [],
       shown: 0,
       answers: {},
       swaps: [],
+      ...(game(s).round ? game(s).round() : {}),
     };
     note(s, 'round', s.r + 1, pool.length);
   }
-
-  /* ---- pick a side ---- */
-  function openPick(s, rng, questions) {
-    const g = s.g;
-    Object.assign(g, { picks: {}, auto: {}, res: null, endsAt: s.t + TIME.pick });
-    if (s.rounds[s.r].game === 'minority') {
-      const opener = !s.asked.length;
-      let left = Array.from({ length: questions }, (_, i) => i).filter((i) => !s.asked.includes(i));
-      if (!left.length) {
-        s.asked = [];
-        left = Array.from({ length: questions }, (_, i) => i);
-      }
-      g.q = opener ? 0 : left[Math.floor(rng() * left.length)];
-      s.asked.push(g.q);
-    }
-    s.phase = 'pick';
-  }
-  /* a made-up price: random turning points joined by curves, with a little shake */
-  function walk(turns, points, shake, rng) {
-    const out = [],
-      legs = turns.length - 1;
-    for (let i = 0; i <= points; i++) {
-      const x = (i / points) * legs,
-        k = Math.min(legs - 1, Math.floor(x)),
-        f = (1 - Math.cos((x - k) * Math.PI)) / 2;
-      out.push(turns[k] + (turns[k + 1] - turns[k]) * f + (i && i < points ? (rng() - 0.5) * shake : 0));
-    }
-    return out.map((n) => Math.round(n * 100) / 100);
-  }
-  const spread = (rng, a, b) => a + rng() * (b - a);
-
-  /* The whole result is settled and saved here, before anything is shown. */
-  function lock(s, rng) {
-    if (s.phase === 'guess') return lockGuess(s, rng);
-    const g = s.g,
-      n = need(s);
-    for (const id of g.alive)
-      if (g.picks[id] == null) {
-        g.picks[id] = Math.floor(rng() * 2);
-        g.auto[id] = true;
-      }
-    const sides = [0, 1].map((i) => g.alive.filter((id) => g.picks[id] === i));
-    const [a, b] = sides.map((x) => x.length);
-    if (!a || !b)
-      g.res = { stay: null }; // everyone agreed: nobody is out, ask again
-    else {
-      const tie = a === b,
-        stay = tie ? Math.floor(rng() * 2) : a < b ? 0 : 1;
-      g.res = { stay, tie };
-      if (sides[stay].length <= 2 * n) {
-        g.line = [
-          ...shuffle(sides[stay], rng),
-          ...shuffle(sides[1 - stay], rng),
-          ...g.gone.flatMap((x) => shuffle(x, rng)),
-        ];
-        g.last = sides[stay].length;
-      } // few enough: lights out decides the rest
-    }
-    g.endsAt = null;
-    s.phase = 'locked';
-    note(s, 'locked', Object.keys(g.auto).length);
-  }
-  const cutTotal = (s) => Math.max(0, s.g.last - need(s));
-
-  function reveal(s) {
-    const g = s.g;
-    s.phase = 'reveal';
-    if (g.res.stay == null) return;
-    const out = g.alive.filter((id) => g.picks[id] !== g.res.stay);
-    g.gone.unshift(out);
-    g.alive = g.alive.filter((id) => g.picks[id] === g.res.stay);
-  }
-
-  /* ---- one share, one sale: the highest price wins ---- */
-  function openTrade(s, rng) {
-    const g = s.g;
-    g.endsAt = null;
-    g.openAt = s.t;
-    g.sold = {};
-    g.autoAt = {};
-    g.path = walk([10, ...Array.from({ length: 8 }, () => spread(rng, 5, 30))], TIME.trade / BEAT.trade, 1.2, rng);
-    for (const id of g.alive)
-      if (guest(s, id).phone !== 'on') {
-        g.auto[id] = true;
-        g.autoAt[id] = s.t + Math.floor(spread(rng, 3000, TIME.trade));
-      }
-    s.phase = 'trade';
-  }
-  const beat = (s) => Math.min(s.g.path.length - 1, Math.floor((s.t - s.g.openAt) / BEAT.trade));
-  /* a phone shows a price a moment late: it sells at the price it showed, up to three beats old */
-  const sell = (s, id, saw) => {
-    const now = beat(s),
-      k = Number.isInteger(saw) && saw <= now ? Math.max(saw, now - 3, 0) : now;
-    s.g.sold[id] = { p: s.g.path[k], at: k === now ? s.t : s.g.openAt + k * BEAT.trade };
-  };
-  const dearest = (s) =>
-    Object.entries(s.g.sold)
-      .map(([id, x]) => ({ id: +id, n: x.p, at: x.at }))
-      .sort((a, b) => b.n - a.n || a.at - b.at || a.id - b.id);
-  function endTrade(s) {
-    const g = s.g,
-      held = g.alive.filter((id) => !g.sold[id]);
-    for (const id of held) g.sold[id] = { p: g.path[beat(s)], at: s.t }; // the bell sells whatever is left
-    g.line = dearest(s).map((x) => x.id);
-    s.phase = 'closed';
-    note(s, 'closed', held.length);
-  }
-
-  /* ---- the nearest guess wins ---- */
-  const nearest = (s, n) =>
-    Object.entries(s.g.guess)
-      .map(([id, x]) => ({ id: +id, n: x.n, at: x.at }))
-      .sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n) || a.at - b.at || a.id - b.id);
-  function lockGuess(s, rng) {
-    const g = s.g,
-      sent = Object.values(g.guess).map((x) => x.n);
-    // nothing sent: the board guesses near someone else's guess, never near the answer
-    for (const id of g.alive)
-      if (!g.guess[id]) {
-        g.guess[id] = {
-          n: Math.round(
-            (sent.length ? sent[Math.floor(rng() * sent.length)] : spread(rng, 1, 1000)) * spread(rng, 0.8, 1.2),
-          ),
-          at: s.t,
-        };
-        g.auto[id] = true;
-      }
-    g.goal = s.quiz.answer;
-    g.line = nearest(s, g.goal).map((x) => x.id);
-    g.endsAt = null;
-    s.phase = 'locked';
-    note(s, 'locked', Object.keys(g.auto).length);
-  }
-  const rolled = (s) => Math.round(s.g.goal * (1 - (1 - Math.min(1, (s.t - s.g.rollAt) / TIME.roll)) ** 3));
 
   /* ---- winners ---- */
   function openWinners(s, rng) {
@@ -214,6 +81,7 @@
       n = need(s),
       round = s.rounds[s.r];
     if (!g.line) g.line = shuffle(g.pool, rng);
+    // last: only this many really won, and the prizes left over go to the next in line
     const sure = g.last != null ? g.last : g.pool.length;
     const who = shuffle(
       g.line.slice(0, n).map((id, i) => ({ id, extra: i >= sure })),
@@ -258,70 +126,50 @@
     switch (s.phase) {
       case 'lobby':
         return 'round';
-      case 'intro':
-        return { sell: 'bell', guess: 'ask' }[s.rounds[s.r].game] || 'pick';
-      case 'pick':
-      case 'guess':
-        return 'lock';
-      case 'locked':
-        return s.rounds[s.r].game === 'guess' ? 'roll' : 'reveal';
-      case 'closed':
-      case 'answer':
-        return 'winners';
-      case 'reveal':
-        return !g.line ? 'pick' : cutTotal(s) ? 'cut' : 'winners';
-      case 'cut':
-        return g.cut < cutTotal(s) ? null : 'winners';
       case 'winners':
         return g.shown < g.winners.length ? 'open' : s.risk && !lastRound(s) ? 'offer' : 'settle';
       case 'offer':
         return 'settle';
       case 'settled':
         return lastRound(s) ? 'end' : 'round';
-      default:
+      case 'end':
         return null;
+      default:
+        return game(s).step(s) || null;
     }
   }
-  function next(s, rng, questions) {
-    const g = s.g,
-      todo = step(s);
-    if (!todo || s.paused) return false;
-    if (todo === 'round') openRound(s);
-    else if (['pick', 'bell', 'ask'].includes(todo) && g.pool.length <= s.rounds[s.r].prizes.length)
-      openWinners(s, rng); // a prize for everyone left
-    else if (todo === 'pick') openPick(s, rng, questions);
-    else if (todo === 'lock') lock(s, rng);
-    else if (todo === 'bell') {
-      s.phase = 'bell';
-      g.endsAt = s.t + TIME.bell;
-    } else if (todo === 'ask') {
-      Object.assign(g, { guess: {}, endsAt: s.t + TIME.guess });
-      s.phase = 'guess';
-    } else if (todo === 'roll') {
-      s.phase = 'roll';
-      g.rollAt = s.t;
-    } else if (todo === 'reveal') reveal(s);
-    else if (todo === 'cut') {
-      s.phase = 'cut';
-      g.cutAt = s.t;
-    } else if (todo === 'winners') openWinners(s, rng);
-    else if (todo === 'open') g.shown++;
-    else if (todo === 'offer') {
+  const GO = {
+    round: openRound,
+    winners: openWinners,
+    open: (s) => s.g.shown++,
+    offer(s) {
       s.phase = 'offer';
-      g.endsAt = s.t + TIME.offer;
-    } else if (todo === 'settle') settle(s);
-    else if (todo === 'end') s.phase = 'end';
+      s.g.endsAt = s.t + TIME.offer;
+    },
+    settle,
+    end(s) {
+      s.phase = 'end';
+    },
+  };
+  function next(s, rng) {
+    const todo = step(s);
+    if (!todo || s.paused) return false;
+    if (s.phase === 'intro' && s.g.pool.length <= s.rounds[s.r].prizes.length)
+      openWinners(s, rng); // a prize for everyone left
+    else (GO[todo] || game(s).go[todo])(s, rng);
     return true;
   }
+  /* true while something on the screen moves by itself, so a server knows when to run its clock */
+  const moving = (s) => !!s.g && !s.paused && s.phase !== 'end' && (!!s.g.endsAt || !step(s));
 
   /* a: { type, id, ... }. Returns false when the action is not allowed now. */
-  function act(s, a, rng, questions) {
+  function act(s, a, rng) {
     const g = s.g,
       p = a.id != null ? guest(s, a.id) : null,
       live = g && !s.paused;
     switch (a.type) {
       case 'next':
-        return next(s, rng, questions);
+        return next(s, rng);
       case 'pause':
         if (s.phase === 'lobby' || s.phase === 'end') return false;
         s.paused = !s.paused;
@@ -337,7 +185,7 @@
         s.phones = !!a.phones;
         return true; // no big screen: every phone shows the game. It may change at any time
       case 'game':
-        if (a.round <= s.r || !GAMES.includes(a.game)) return false;
+        if (a.round <= s.r || !Games.names.includes(a.game)) return false;
         s.rounds[a.round].game = a.game;
         return true;
       case 'add': {
@@ -369,25 +217,10 @@
         if (!p || !p.won) return false;
         p.got = !!a.on;
         return true;
-      case 'pick':
-        if (!live || s.phase !== 'pick' || !g.alive.includes(a.id) || ![0, 1].includes(a.choice)) return false;
-        g.picks[a.id] = a.choice;
-        return true;
-      case 'sell':
-        if (!live || s.phase !== 'trade' || !g.alive.includes(a.id) || g.sold[a.id]) return false;
-        sell(s, a.id, a.beat);
-        if (g.alive.every((id) => g.sold[id])) endTrade(s);
-        return true;
-      case 'guess': {
-        const n = plain(a.n);
-        if (!live || s.phase !== 'guess' || !g.alive.includes(a.id) || n == null || a.n === '') return false;
-        g.guess[a.id] = { n, at: s.t };
-        return true;
-      }
       case 'quiz': {
         // the question may change until it is on the screen
         const n = plain(a.answer),
-          asked = g && s.rounds[s.r].game === 'guess' && !['intro', 'end'].includes(s.phase);
+          asked = g && game(s).quiz && !['intro', 'end'].includes(s.phase);
         if (asked || n == null || a.answer === '') return false;
         s.quiz = {
           ask: String(a.ask || '')
@@ -420,23 +253,21 @@
         note(s, 'redraw', p.name, guest(s, id).name);
         return true;
       }
-      default:
-        return false;
+      default: {
+        // a guest's move in the game
+        if (!live || !g.alive.includes(a.id)) return false;
+        const { moves } = game(s);
+        return Object.hasOwn(moves, a.type) && moves[a.type](s, a, rng);
+      }
     }
   }
 
   function tick(s, ms, rng) {
     if (s.paused) return;
     s.t += ms;
-    const g = s.g;
-    if ((s.phase === 'pick' || s.phase === 'guess') && s.t >= g.endsAt) lock(s, rng);
-    else if (s.phase === 'bell' && s.t >= g.endsAt) openTrade(s, rng);
-    else if (s.phase === 'trade') {
-      for (const id of g.alive) if (!g.sold[id] && g.autoAt[id] <= s.t) sell(s, id);
-      if (s.t - g.openAt >= TIME.trade || g.alive.every((id) => g.sold[id])) endTrade(s);
-    } else if (s.phase === 'roll' && s.t - g.rollAt >= TIME.roll) s.phase = 'answer';
-    else if (s.phase === 'offer' && s.t >= g.endsAt) settle(s);
-    else if (s.phase === 'cut') g.cut = Math.min(cutTotal(s), Math.floor((s.t - g.cutAt) / TIME.cut));
+    if (s.phase === 'offer') {
+      if (s.t >= s.g.endsAt) settle(s);
+    } else if (s.g && s.phase !== 'end') game(s).tick(s, rng);
   }
 
   /* Everything the big screen and the phones may know. Nothing here hints at a saved result. */
@@ -466,38 +297,9 @@
       pool: g.pool,
       alive: g.alive,
       left: g.endsAt ? Math.max(0, g.endsAt - s.t) : null,
-      q: round.game === 'minority' ? g.q : null,
+      q: null, // a game sets it when its page changes inside one phase
     });
-    if (round.game === 'sell' && ['bell', 'trade', 'closed'].includes(s.phase)) {
-      const on = s.phase !== 'bell',
-        list = on ? dearest(s) : [];
-      Object.assign(v, {
-        beats: TIME.trade / BEAT.trade,
-        chart: !on ? [10] : s.phase === 'trade' ? g.path.slice(0, beat(s) + 1) : g.path,
-        opened: g.openAt,
-        sales: list,
-        board: list.slice(0, need(s)),
-      });
-      if (s.phase === 'trade') v.left = Math.max(0, g.openAt + TIME.trade - s.t);
-    }
-    if (round.game === 'guess' && ['guess', 'locked', 'roll', 'answer'].includes(s.phase)) {
-      Object.assign(v, { ask: s.quiz.ask, unit: s.quiz.unit, done: Object.keys(g.guess).map(Number) });
-      if (s.phase === 'roll') Object.assign(v, { count: rolled(s), board: nearest(s, rolled(s)).slice(0, need(s)) });
-      if (s.phase === 'answer') Object.assign(v, { count: g.goal, board: nearest(s, g.goal).slice(0, need(s)) });
-    }
-    if (round.game === 'minority') {
-      v.done = g.alive.filter((id) => g.picks[id] != null);
-      if (s.phase === 'reveal') Object.assign(v, { picks: { ...g.picks }, stay: g.res.stay, tie: !!g.res.tie });
-    }
-    if (s.phase === 'cut') {
-      const out = g.line.slice(need(s), g.last).reverse().slice(0, g.cut);
-      Object.assign(v, {
-        final: v.alive,
-        out,
-        alive: v.alive.filter((id) => !out.includes(id)),
-        cutDone: g.cut >= cutTotal(s),
-      });
-    }
+    game(s).view(s, v);
     if (['winners', 'offer', 'settled'].includes(s.phase)) {
       v.winners = g.winners.map((w, i) => ({
         id: w.id,
@@ -514,65 +316,30 @@
   }
 
   /* The stage on every phone when there is no big screen: the public view, cut down to what a phone draws, because it goes to everyone many times a second. */
-  const SHOW = [
-    'phase',
-    'paused',
-    'r',
-    'rounds',
-    'here',
-    'game',
-    'n',
-    'last',
-    'slow',
-    'q',
-    'ask',
-    'unit',
-    'stay',
-    'tie',
-    'cutDone',
-    'final',
-    'out',
-    'beats',
-    'chart',
-    'board',
-    'count',
-    'winners',
-    'swaps',
-  ];
+  const SHOW = ['phase', 'paused', 'r', 'rounds', 'here', 'game', 'n', 'last', 'slow', 'q', 'winners', 'swaps'];
   function show(v) {
     const o = {},
-      p = v.phase,
-      also = { lobby: ['pool'], intro: ['prizes'], reveal: ['pool', 'picks', 'alive'], end: ['taken'] }[p] || [];
-    for (const k of SHOW.concat(also)) if (v[k] !== undefined) o[k] = v[k];
+      rules = Games.rules[v.game],
+      also = { lobby: ['pool'], intro: ['prizes'], end: ['taken'] }[v.phase] || [];
+    for (const k of [...SHOW, ...also, ...(rules ? rules.show(v) : [])]) if (v[k] !== undefined) o[k] = v[k];
     if (v.alive) o.in = v.alive.length;
     if (v.done) o.acted = v.done.length;
-    if (v.sales) {
-      o.sold = v.sales.length;
-      o.dots = v.sales.map((x) => [spotOf(v, x.at), x.n]);
-    }
-    return o;
+    return Object.assign(o, rules && rules.shown && rules.shown(v));
   }
-  const spotOf = (v, at) => Math.max(0, Math.min(v.beats, Math.round((at - v.opened) / BEAT.trade)));
 
-  /* All that one phone needs. Lists hold that guest or nobody, so a phone never learns about the others. */
+  /* All that one phone needs. Lists hold that guest or nobody, so a phone never learns about the others.
+     The host's page calls this with its own copy of the state (see desk), where some fields of g are missing. */
   function mine(s, id, v = view(s)) {
     const p = guest(s, id),
-      g = s.g;
+      g = s.g,
+      rules = g && s.phase !== 'end' ? game(s) : null;
     if (!p) return null;
-    const me = (list) => (list && list.includes(id) ? [id] : []),
-      win = v.winners && v.winners.find((x) => x.id === id),
-      won = v.taken && v.taken.find((x) => x.id === id),
-      has = (k) => (g && g[k] && g[k][id] != null ? g[k][id] : null);
-    const own = { alive: me(v.alive) };
-    for (const k of ['phase', 'paused', 'r', 'game', 'last', 'left', 'q', 'ask', 'unit', 'stay', 'cutDone'])
+    const win = v.winners && v.winners.find((x) => x.id === id),
+      won = v.taken && v.taken.find((x) => x.id === id);
+    const own = { alive: v.alive && v.alive.includes(id) ? [id] : [] };
+    for (const k of ['phase', 'paused', 'r', 'game', 'last', 'left', 'q', ...((rules && rules.own) || [])])
       if (v[k] !== undefined) own[k] = v[k];
     if (v.winners) own.winners = true;
-    if (v.phase === 'trade') {
-      own.price = v.chart[v.chart.length - 1];
-      own.beat = v.chart.length - 1;
-    }
-    if (s.phones) Object.assign(own, { rank: v.sales ? v.sales.findIndex((x) => x.id === id) + 1 : 0 });
-    const sale = has('sold');
     return {
       id,
       phones: !!s.phones,
@@ -582,13 +349,9 @@
       won: won ? won.prize : null,
       w: win ? { prize: win.prize, risk: win.risk } : null,
       pool: !!g && g.pool.includes(id),
-      pick: has('picks'),
-      auto: !!has('auto'),
+      auto: !!g && !!(g.auto || {})[id],
       risked: !!v.swaps && v.swaps.some((x) => x.from === id),
-      sale: sale && s.phones && v.opened != null ? { ...sale, i: spotOf(v, sale.at) } : sale,
-      rank: own.rank || 0,
-      guess: has('guess'),
-      top: !!v.board && v.board.some((x) => x.id === id),
+      ...(rules ? rules.mine(s, id, v, own) : {}),
     };
   }
 
@@ -598,7 +361,7 @@
       g =
         s.g &&
         Object.fromEntries(
-          ['pool', 'picks', 'answers', 'sold', 'guess', 'endsAt']
+          ['pool', 'answers', 'endsAt', ...(s.phase === 'end' ? [] : game(s).desk)]
             .filter((k) => s.g[k] !== undefined)
             .map((k) => [k, s.g[k]]),
         );
@@ -619,5 +382,30 @@
     };
   }
 
-  root.Engine = { VERSION, show, mine, desk, create, act, tick, view, step, waiting, guest, shuffle, TIME, GAMES };
+  /* does any of these rounds use the host's own question? */
+  const asks = (rounds) => rounds.some((r) => Games.rules[r.game].quiz);
+
+  root.Engine = {
+    VERSION,
+    TIME,
+    GAMES: Games.names,
+    create,
+    act,
+    tick,
+    step,
+    moving,
+    view,
+    show,
+    mine,
+    desk,
+    asks,
+    // for the games
+    waiting,
+    need,
+    guest,
+    note,
+    shuffle,
+    spread,
+    plain,
+  };
 })(globalThis);

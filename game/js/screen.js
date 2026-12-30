@@ -1,21 +1,14 @@
-/* The big screen: a 1920 x 1080 picture, scaled to fit. Every guest is one character that walks from scene to scene. */
+/* The big screen: a 1920 x 1080 picture, scaled to fit. Every guest is one character that walks from scene to scene.
+   What happens inside a round is drawn by games/<name>/view.js, with the helpers in `kit`. */
 (function (root) {
   'use strict';
-  const {
-    t,
-    two,
-    side: label,
-    num,
-    baht,
-  } = new Proxy(
-    {},
-    {
-      get:
-        (_, k) =>
-        (...a) =>
-          root.Text[k](...a),
-    },
-  );
+  const T = root.Text,
+    t = (...a) => T.t(...a),
+    two = (s) => T.two(s);
+  /* the game that is being played, or nothing between two games */
+  const SHARED = ['lobby', 'intro', 'winners', 'offer', 'settled', 'end'];
+  const view = (v) => root.Games.views[v.game];
+  const playing = (v) => (SHARED.includes(v.phase) ? null : view(v));
   const esc = (s) =>
     String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const pen = document.createElement('canvas').getContext('2d');
@@ -25,13 +18,7 @@
   };
   /* the paper every page stands on, so a phone and the big screen are the same colour in the same moment */
   const ground = (v) =>
-    ['lobby', 'end'].includes(v.phase)
-      ? 'red'
-      : v.winners
-        ? 'win'
-        : v.phase === 'cut' || (v.game === 'minority' && v.phase !== 'intro')
-          ? 'ink'
-          : { minority: 'red', sell: 'sky', guess: 'pink' }[v.game] || 'ink';
+    ['lobby', 'end'].includes(v.phase) ? 'red' : v.winners ? 'win' : (view(v) && view(v).screen.ground(v)) || 'ink';
   let el,
     art,
     scene,
@@ -87,53 +74,23 @@
   }
   const crowd = (ids, extra) => grid(ids, { x: 50, y: 800, w: 1820, h: 260 }, 0.72, extra);
 
+  /* a game with a list of the best so far: they stand beside the board, and everyone else below */
+  const beside = (v, gone, mood = 'nervous') => {
+    const all = {};
+    for (const [id, p] of Object.entries(crowd(v.pool)))
+      all[id] = gone(+id) ? { ...p, mood: 'out', cls: 'gone' } : { ...p, mood };
+    v.board.forEach((x, i) => {
+      all[x.id] = { x: 1440, y: 268 + (i + 1) * ROW + 8, s: 0.56, mood: 'happy', cls: 'bare quick' };
+    });
+    return all;
+  };
+
   function place(v) {
-    const all = {},
-      put = (o) => Object.assign(all, o),
-      has = (list, id) => list && list.includes(id);
-    if (v.phase === 'lobby') put(grid(v.pool, { x: 60, y: 330, w: 1800, h: 720 }, 1.15));
-    else if (v.phase === 'intro') put(crowd(v.alive));
-    else if (
-      (v.game === 'minority' && ['pick', 'locked'].includes(v.phase)) ||
-      (v.game === 'guess' && ['guess', 'locked'].includes(v.phase))
-    )
-      for (const [id, p] of Object.entries(crowd(v.alive)))
-        all[id] = { ...p, mood: v.phase === 'locked' ? 'nervous' : has(v.done, +id) ? 'happy' : 'idle' };
-    else if (v.phase === 'reveal')
-      [0, 1].forEach((side) =>
-        put(
-          grid(
-            v.pool.filter(
-              (id) => v.picks[id] === side && (v.stay == null ? true : has(v.alive, id) || side !== v.stay),
-            ),
-            { x: side ? 990 : 70, y: 480, w: 860, h: 560 },
-            1.1,
-            v.stay == null
-              ? { cls: 'inky' }
-              : side === v.stay
-                ? { mood: 'happy', cls: 'inky' }
-                : { mood: 'out', cls: 'gone' },
-          ),
-        ),
-      );
-    else if (v.board || v.phase === 'bell') {
-      const board = (v.board || []).map((x) => x.id),
-        sold = v.sales && v.phase !== 'bell' ? v.sales.map((x) => x.id) : null,
-        over = v.phase === 'closed' || v.phase === 'answer';
-      for (const [id, p] of Object.entries(crowd(v.pool)))
-        all[id] =
-          over || has(sold, +id)
-            ? { ...p, mood: 'out', cls: 'gone' }
-            : { ...p, mood: v.phase === 'bell' ? 'idle' : 'nervous' };
-      board.forEach((id, i) => {
-        all[id] = { x: 1440, y: 268 + (i + 1) * ROW + 8, s: 0.56, mood: 'happy', cls: 'bare quick' };
-      });
-    } else if (v.phase === 'cut')
-      for (const [id, p] of Object.entries(grid(v.final, { x: 90, y: 300, w: 1740, h: 740 }, 1.75)))
-        all[id] = has(v.out, +id)
-          ? { ...p, mood: 'out', cls: 'dark' }
-          : { ...p, mood: v.cutDone ? 'happy' : 'nervous' };
-    else if (v.winners) {
+    if (v.phase === 'lobby') return grid(v.pool, { x: 60, y: 330, w: 1800, h: 720 }, 1.15);
+    if (v.phase === 'intro') return crowd(v.alive);
+    if (playing(v)) return playing(v).screen.place(v, kit);
+    const all = {};
+    if (v.winners) {
       cards(v).forEach((c) => {
         const w = v.winners[c.i];
         all[w.id] = {
@@ -228,50 +185,8 @@
   const secs = (ms) => Math.ceil(ms / 1000);
   const head = (v, title, sub) =>
     `<header><p>${v.r >= 0 ? t('round', v.r + 1, v.rounds) : ''}</p><h1 style="font-size:${fit(title, 96, 1240)}px">${esc(title)}</h1>${sub ? `<h2>${esc(sub)}</h2>` : ''}<i class="clock" hidden></i></header>`;
-  const how = (g) => t(g + 'How');
-
-  /* ---- the chart: the picture has a fixed scale, so its size never hints at what is coming ---- */
-  const ROW = 76,
-    BOX = [1240, 520, 0, 34];
-  const tip = (v) => v.chart[v.chart.length - 1];
-  const spot = (v, i, n) => {
-    const [w, h, lo, hi] = BOX;
-    return [(i / v.beats) * (w - 90) + 70, h - ((Math.max(lo, Math.min(hi, n)) - lo) / (hi - lo)) * h];
-  };
-  const chart = (v) => {
-    const [w, h] = BOX,
-      rule = (n) => {
-        const y = spot(v, 0, n)[1];
-        return `<path d="M70 ${y} H${w}" stroke="currentColor" stroke-opacity=".3" stroke-width="2"/><text x="58" y="${y + 10}" text-anchor="end">${n}</text>`;
-      };
-    return `<svg class="chart" viewBox="0 0 ${w} ${h}" style="width:${w}px;height:${h}px">${[10, 20, 30].map(rule).join('')}<path class="hill"/><path class="ln"/><g class="dots"></g><circle class="tip" r="13"/></svg>`;
-  };
-  const board = (v) =>
-    `<div class="board"><h3>${v.game === 'sell' ? t('bestSales') : t('closest')}</h3><ol></ol></div>`;
-  function draw(v) {
-    const p = v.chart.map((n, i) =>
-        spot(v, i, n)
-          .map((x) => x.toFixed(1))
-          .join(' '),
-      ),
-      end = p[p.length - 1].split(' ');
-    $('.ln').setAttribute('d', 'M' + p.join(' L'));
-    $('.hill').setAttribute('d', `M${p.join(' L')} L${end[0]} ${BOX[1]} L70 ${BOX[1]}Z`);
-    $('.tip').setAttribute('cx', end[0]);
-    $('.tip').setAttribute('cy', end[1]);
-    if (v.sales) {
-      const step = root.Engine.TIME.trade / v.beats,
-        g = $('.dots');
-      if (g.childElementCount !== v.sales.length)
-        g.innerHTML = v.sales
-          .map((x) => {
-            const at = v.chart.length ? Math.max(0, Math.min(v.beats, Math.round((x.at - v.opened) / step))) : 0,
-              [a, b] = spot(v, at, x.n);
-            return `<circle cx="${a}" cy="${b}" r="9"/>`;
-          })
-          .join('');
-    }
-  }
+  const ROW = 76;
+  const board = (title) => `<div class="board"><h3>${title}</h3><ol></ol></div>`;
 
   function build(v) {
     switch (v.phase) {
@@ -279,58 +194,8 @@
         return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('here')}</p></div>`;
       case 'intro': {
         const name = t(v.game);
-        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(how(v.game))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
+        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + 'How'))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
-      case 'pick':
-      case 'locked':
-        if (v.game === 'guess')
-          return (
-            head(v, t('locked')) +
-            `<div class="asked"><h2 style="font-size:${fit(two(v.ask), 92, 3000)}px">${esc(two(v.ask))}</h2></div>`
-          );
-        return (
-          head(v, v.phase === 'pick' ? t('askMinority') : t('locked')) +
-          `<div class="sides">${[0, 1].map((s) => `<div class="side s${s}"><b style="font-size:${fit(label(v, s), 210, 740)}px">${esc(label(v, s))}</b></div>`).join('')}</div><p class="tally"></p>`
-        );
-      case 'bell':
-      case 'trade':
-      case 'closed':
-        return (
-          head(
-            v,
-            v.phase === 'bell'
-              ? t('bellSoon')
-              : v.phase === 'closed'
-                ? t('marketEnd', baht(Math.max(...v.chart)))
-                : ' ',
-          ) +
-          `<div class="plot low">${chart(v)}</div>` +
-          board(v)
-        );
-      case 'guess':
-        return (
-          head(v, t('guess')) +
-          `<div class="asked"><h2 style="font-size:${fit(two(v.ask), 92, 3000)}px">${esc(two(v.ask))}</h2></div><p class="tally"></p>`
-        );
-      case 'roll':
-      case 'answer':
-        return (
-          head(v, v.phase === 'roll' ? t('counting') : t('theAnswer')) +
-          `<div class="rolling"><p style="font-size:${fit(two(v.ask), 44, 2200)}px">${esc(two(v.ask))}</p><strong></strong><span>${esc(two(v.unit))}</span></div>` +
-          board(v)
-        );
-      case 'reveal': {
-        const n = [0, 1].map(
-          (s) =>
-            v.pool.filter((id) => v.picks[id] === s && (v.stay == null || v.alive.includes(id) || s !== v.stay)).length,
-        );
-        return (
-          head(v, v.stay == null ? t('allSame') : v.tie ? t('tie') : label(v, v.stay) + ' ' + t('stays')) +
-          `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(label(v, s), 84, 600)}px">${esc(label(v, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>`
-        );
-      }
-      case 'cut':
-        return head(v, t('lightsOut')) + '<div class="hall"></div>';
       case 'winners':
       case 'offer':
       case 'settled': {
@@ -371,7 +236,7 @@
             .join('')
         );
     }
-    return '';
+    return playing(v) ? playing(v).screen.build(v, kit) : '';
   }
 
   const $ = (q) => scene.querySelector(q),
@@ -379,6 +244,17 @@
       const e = $(q);
       if (e && e.textContent !== String(s)) e.textContent = s;
     };
+  const kit = {
+    esc,
+    fit, // (text, largest size, width, weight): the font size that fits
+    grid, // (ids, { x, y, w, h }, largest scale, extra): places in rows
+    crowd, // everyone in a strip along the bottom
+    beside,
+    head: (...a) => head(...a),
+    board,
+    $,
+    text, // (selector, words): writes only when the words changed
+  };
   function clock(v) {
     const c = $('.clock');
     if (c) {
@@ -414,62 +290,35 @@
       over.innerHTML = v.paused ? `<h1>${t('paused')}</h1>` : '';
     }
     clock(v);
-    if (v.phase === 'guess') text('.tally', t('sent', v.done.length, v.alive.length));
-    if ($('.chart')) {
-      if (v.phase === 'trade') {
-        text('header h1', t('priceNow', baht(tip(v))));
-        $('header h1').style.fontSize = '112px';
-      }
-      draw(v);
-    }
-    if (v.count != null) {
-      text('.rolling strong', num(v.count));
-      $('.rolling strong').style.fontSize = Math.min(330, 2100 / num(v.count).length) + 'px';
-    }
+    if (playing(v)) playing(v).screen.live(v, kit);
     if ($('.board')) {
-      const o = $('.board ol'),
+      const { value, empty } = view(v),
+        o = $('.board ol'),
         rows =
           (v.board || [])
             .map((x) => {
               const name = v.names[x.id];
-              return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(v.game === 'sell' ? baht(x.n) : num(x.n), 44, 170)}px">${v.game === 'sell' ? baht(x.n) : num(x.n)}</strong></li>`;
+              return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(value(x.n), 44, 170)}px">${value(x.n)}</strong></li>`;
             })
-            .join('') || `<li class="none">${v.game === 'sell' ? t('noSales') : ''}</li>`;
+            .join('') || `<li class="none">${empty(v)}</li>`;
       if (o.dataset.now !== rows) {
         o.dataset.now = rows;
         o.innerHTML = rows;
       }
     }
-    if (v.phase === 'pick') text('.tally', t('answered', v.done.length, v.alive.length));
     folk(v);
     sounds(v); // last: a picture that fails must never set off paper again and again
-    was = {
-      phase: v.phase,
-      r: v.r,
-      paused: v.paused,
-      sec: v.left == null ? null : secs(v.left),
-      out: (v.out || []).length,
-      cutDone: v.cutDone,
-      sold: v.phase === 'trade' ? v.sales.length : 0,
-      open: v.winners ? v.winners.filter((w) => w.prize).length : 0,
-    };
+    was = { ...v, sec: v.left == null ? null : secs(v.left), open: opened(v) };
   }
 
+  const opened = (v) => (v.winners ? v.winners.filter((w) => w.prize).length : 0);
   function sounds(v) {
     const S = root.Fx.sound,
       B = root.Fx.burst,
       entered = was.phase && (v.phase !== was.phase || v.r !== was.r); // opening the page is not a moment to celebrate
     if (v.left != null && was.sec != null && secs(v.left) !== was.sec && secs(v.left) <= 5) S.tick();
-    if ((v.out || []).length > (was.out || 0)) S.off();
-    if (v.phase === 'trade' && v.sales.length > (was.sold || 0)) S.tap();
-    if (v.phase === 'cut' && v.cutDone && !was.cutDone) {
-      S.good();
-      B(960, 900, 120, 1500, 2.4);
-    }
+    if (playing(v)) playing(v).screen.sound(v, was, { sound: S, burst: B, entered });
     if (entered) {
-      if (v.phase === 'locked') S.lock();
-      if (['reveal', 'closed', 'answer'].includes(v.phase)) S.good();
-      if (v.phase === 'trade') S.open();
       if (v.phase === 'winners' && !v.slow) {
         S.grand();
         B(260, 1080, 110, 1900, 0.9);
@@ -481,7 +330,7 @@
         B(1660, 1080, 160, 2000, 1);
       }
     }
-    const open = v.winners ? v.winners.filter((w) => w.prize).length : 0;
+    const open = opened(v);
     if (v.phase === 'winners' && v.slow && was.phase === 'winners' && open > (was.open || 0)) {
       const c = cards(v)[open - 1];
       open === v.winners.length && v.last ? S.grand() : S.open();

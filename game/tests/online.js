@@ -1,5 +1,5 @@
-/* A whole party on the real server code: 70 phones, the host and the big screen, in real time. All three games take about two minutes;
-   name some to split the work between two servers.
+/* A whole party on the real server code: 70 phones, the host and the big screen, in real time. Each game takes under a minute;
+   name some to split the work between two servers. What a phone does in one game is in games/<name>/play.js.
    Start the server first (see README), then: node game/tests/online.js http://127.0.0.1:8799 test-key [folder for pictures, or -] [games, such as minority,sell] [phones, for a party with no big screen] */
 const { chromium } = require('playwright'),
   assert = require('node:assert'),
@@ -8,9 +8,11 @@ const [url, key, folder, some, mode] = process.argv.slice(2),
   alone = mode === 'phones',
   hand = '#solo',
   shots = folder && folder !== '-' ? folder : '',
-  games = some ? some.split(',') : ['minority', 'sell', 'guess'],
-  COUNT = { minority: 7, sell: 7, guess: 4 },
-  total = games.reduce((n, g) => n + COUNT[g], 0),
+  ALL = require('../games/order.json'),
+  PLAY = Object.fromEntries(ALL.map((g) => [g, require(`../games/${g}/play.js`)])),
+  games = some ? some.split(',') : ALL,
+  COUNT = games.map((g, i) => (i && i === games.length - 1 ? 4 : 7)),
+  total = COUNT.reduce((a, b) => a + b, 0),
   N = 70,
   wsUrl = url.replace(/^http/, 'ws') + '/ws',
   nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,12 +49,11 @@ function bot(code, seen) {
         say = (a, ms) => setTimeout(() => w.readyState === 1 && w.send(JSON.stringify({ a })), ms);
       if (at === was) return;
       was = at;
-      if (v.phase === 'pick' && v.alive.length)
-        say({ type: 'pick', choice: Math.random() < 0.5 ? 0 : 1 }, 200 + Math.random() * 3000);
-      if (v.phase === 'trade')
-        setTimeout(() => say({ type: 'sell', beat: b.m.v.beat }, 0), 4000 + Math.random() * 40000);
-      if (v.phase === 'guess')
-        say({ type: 'guess', n: Math.floor(100 + Math.random() * 900) }, 300 + Math.random() * 3000);
+      const move = v.game && PLAY[v.game].online(v, x.m);
+      if (move) {
+        const [a, b2] = move.after;
+        setTimeout(() => say(move.a(b.m), 0), a + Math.random() * (b2 - a));
+      }
       if (v.phase === 'offer' && x.m.w) say({ type: 'answer', risk: Math.random() < 0.3 }, 500);
     });
   };
@@ -67,7 +68,7 @@ function bot(code, seen) {
     log = (x) => console.log(((Date.now() - began) / 1000).toFixed(0) + ' s', x);
   const page = async (width, height, more) => {
     const p = await (await browser.newContext({ viewport: { width, height }, locale: 'th-TH', ...more })).newPage();
-    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('pageerror', (e) => errors.push(e.stack.split('\n').slice(0, 4).join(' ')));
     p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     return p;
   };
@@ -124,9 +125,9 @@ function bot(code, seen) {
     await host
       .locator('.round textarea')
       .nth(i)
-      .fill(Array.from({ length: COUNT[g] }, (_, k) => `ของ ${i + 1}.${k + 1}`).join('\n'));
+      .fill(Array.from({ length: COUNT[i] }, (_, k) => `ของ ${i + 1}.${k + 1}`).join('\n'));
   }
-  if (games.includes('guess')) {
+  if (await host.isVisible('#ask')) {
     await host.fill('#ask', 'รวมกี่ปี?');
     await host.fill('#answer', '512');
     await host.fill('#unit', 'ปี');
@@ -213,52 +214,25 @@ function bot(code, seen) {
       await nap(700);
       await shot(screen, 'screen-' + k);
       await shot(phone, 'phone-' + k);
-      if (d.phase === 'trade') await shot(host, 'host-' + k);
+      await shot(host, 'host-' + k);
     }
-    if (d.phase === 'pick') {
-      {
-        const b = phone.locator(`${hand} [data-a=pick][data-c="0"]:enabled`);
-        if (await b.count()) await b.tap({ timeout: 1500 }).catch(() => {});
-      }
-      await nap(3300);
-      if (desk.d.phase === 'pick') next();
-      await nap(300);
-      continue;
+    // our own phone plays once with a real thumb, if its guest still plays
+    const { press, did, late } = (d.view.game && (PLAY[d.view.game].hand || {})[d.phase]) || {};
+    if (press && !seen['hand ' + d.r] && d.view.alive.includes(1)) {
+      seen['hand ' + d.r] = 1;
+      if (late) await nap(5000);
+      await press(phone.locator(hand));
+      await until(() => did(desk.d.g), 'the phone to reach the desk', 3000);
     }
-    if (d.phase === 'guess' && d.guests[0].won) {
+    // everyone is answering: give them time before the host moves on
+    if (d.view.left != null && d.todo && d.phase !== 'offer') {
       await nap(3500);
-      next();
-      await nap(300);
-      continue;
-    } // that guest has a prize and only watches
-    if (d.phase === 'guess') {
-      for (const k of [5, 0, 0]) await phone.tap(`${hand} [data-k="${k}"]`);
-      await phone.tap(hand + ' .go2');
-      await nap(3500);
-      assert.ok(
-        await phone.evaluate(() =>
-          [...document.querySelectorAll('.tally2,.dock h2')]
-            .map((x) => x.textContent)
-            .join()
-            .includes('500'),
-        ),
-      );
-      assert.equal(desk.d.g.guess[1].n, 500);
-      next();
+      if (desk.d.phase === d.phase) next();
       await nap(300);
       continue;
     }
-    if (d.phase === 'trade' && !seen.sold && !d.guests[0].won) {
-      seen.sold = 1;
-      await nap(5000);
-      const saw = parseFloat(await phone.textContent('.price'));
-      if (await phone.locator(hand + ' [data-a=sell]').count()) {
-        await phone.tap(hand + ' [data-a=sell]');
-        await until(() => desk.d.g.sold[1], 'the sale to reach the desk', 3000);
-        assert.ok(Math.abs(desk.d.g.sold[1].p - saw) < 4, 'sold near the price shown');
-      }
-    }
-    if (d.phase === 'trade' && !stopped) {
+    // some phones drop out in the first scene that takes a while, and the host takes a break
+    if (!d.todo && d.view.left > 15000 && !stopped) {
       stopped = true;
       const lost = bots.slice(0, 5);
       lost.forEach((b) => b.ws.close());

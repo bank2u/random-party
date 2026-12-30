@@ -9,6 +9,11 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b1a1e'/%3E%3Cpath d='M16 4c12 0 11 16 1 20h-2C5 20 4 4 16 4z' fill='%23ffd23f'/%3E%3Cpath d='M16 24q-3 3 0 6' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/solo.css">
+<!-- games: written by tools/games.js styles -->
+<link rel="stylesheet" href="games/minority/style.css">
+<link rel="stylesheet" href="games/sell/style.css">
+<link rel="stylesheet" href="games/guess/style.css">
+<!-- end games styles -->
 </head>
 <body class="live" data-page="phone">
 <div id="cast"></div>
@@ -16,11 +21,23 @@
 <form id="gate" hidden><h1 data-t="enterCode"></h1><p data-t="codeHint"></p><label><span data-t="enterCode"></span><input id="cred" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"></label><p class="wrong" role="alert"></p><button class="btn main" data-t="join"></button></form>
 <div id="solo" hidden></div>
 <div class="foot"><button class="btn" id="lang" type="button"></button><button class="btn" id="mute" type="button" hidden></button><button class="btn" id="leave" type="button" data-t="notYou"></button></div>
+<script src="js/games.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/text.js"></script>
 <script src="js/cast.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/screen.js"></script>
+<!-- games: written by tools/games.js scripts -->
+<script src="games/minority/rules.js"></script>
+<script src="games/sell/rules.js"></script>
+<script src="games/guess/rules.js"></script>
+<script src="games/minority/words.js"></script>
+<script src="games/sell/words.js"></script>
+<script src="games/guess/words.js"></script>
+<script src="games/minority/view.js"></script>
+<script src="games/sell/view.js"></script>
+<script src="games/guess/view.js"></script>
+<!-- end games scripts -->
 <script src="js/solo.js"></script>
 <script src="js/live.js"></script>
 </body>

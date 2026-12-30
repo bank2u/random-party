@@ -1,10 +1,15 @@
-/* Plays the trial in a real browser: phone, host, reload, and layout at four sizes. node game/tests/browser.js [folder for pictures, or -] [1, 2, 3 or 4 for one part] */
+/* Plays the trial in a real browser, and looks at every scene of every game at several sizes.
+   node game/tests/browser.js [folder for pictures, or -] [trial, or the name of a game]
+   What a thumb does in one game is in games/<name>/play.js. */
 const { chromium } = require('playwright'),
   assert = require('node:assert'),
   path = require('node:path');
 const shots = process.argv[2] === '-' ? '' : process.argv[2],
   part = process.argv[3],
+  GAMES = require('../games/order.json'),
+  PLAY = Object.fromEntries(GAMES.map((g) => [g, require(`../games/${g}/play.js`)])),
   url = 'file://' + path.join(__dirname, '..', 'index.html');
+if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such game: ' + part);
 (async () => {
   const browser = await chromium.launch(),
     errors = [],
@@ -23,9 +28,20 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2],
     p.evaluate((n) => {
       for (let t = 0; t < n; t += 100) {
         Engine.tick(Trial.state, 100, Math.random);
-        Sample.play(Trial.state, (a) => Engine.act(Trial.state, a, Math.random, 10), 1);
+        Sample.play(Trial.state, (a) => Engine.act(Trial.state, a, Math.random), 1);
       }
     }, ms);
+  /* lets a scene that moves by itself run to its end */
+  const finish = (p) =>
+    p.evaluate(() => {
+      const s = Trial.state,
+        at = s.phase;
+      for (let t = 0; t < 90000 && s.phase === at && !Engine.step(s); t += 100) {
+        Engine.tick(s, 100, Math.random);
+        Sample.play(s, (a) => Engine.act(s, a, Math.random), 1);
+      }
+    });
+  const shot = (p, name) => shots && p.screenshot({ path: path.join(shots, name + '.png') });
   const phase = (p) => p.evaluate(() => Trial.state.phase),
     go = (p) => p.click('#go');
 
@@ -67,12 +83,11 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2],
     assert.equal(await p.locator('.people b b').count(), 0, 'names are text');
   };
 
-  const GAMES = ['minority', 'sell', 'guess'];
-  const layout = async (width, height, name, lang, games) => {
+  const layout = async (width, height, name, lang, game) => {
     const p = await open(width, height);
     if (lang) await press(p, '#lang');
     const bad = [];
-    for (const game of games) {
+    {
       await p.evaluate((g) => {
         const s = Engine.create(Sample.make());
         s.rounds[0].game = g;
@@ -80,10 +95,7 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2],
       }, game);
       for (let i = 0; i < 24 && (await p.evaluate(() => Trial.state.r)) < 1; i++) {
         const ph = await phase(p);
-        if (ph === 'pick') await skip(p, 12000);
-        if (ph === 'trade') await skip(p, 16000);
-        if (ph === 'guess') await skip(p, 14000);
-        if (ph === 'roll') await skip(p, 2500);
+        await skip(p, PLAY[game].wait[ph] || 0);
         if (ph === 'offer') await skip(p, 4000);
         if (ph === 'offer')
           await p.evaluate(() => {
@@ -121,72 +133,16 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2],
           return out;
         });
         found.forEach((f) => bad.push(`${name} ${game} ${ph}: ${f}`));
-        if (
-          shots &&
-          ['pick', 'offer', 'cut', 'trade', 'closed', 'guess', 'roll', 'answer', 'reveal', 'winners'].includes(ph)
-        ) {
+        if (shots) {
           await p.waitForTimeout(900);
-          await p.screenshot({ path: path.join(shots, `${name}-${game}-${ph}.png`) });
+          await shot(p, `${name}-${game}-${ph}`);
         }
-        if (['bell', 'trade', 'roll'].includes(ph)) await skip(p, { bell: 5000, trade: 40000, roll: 9000 }[ph]);
-        else if (ph === 'cut') {
-          await skip(p, 9000);
-          await p.evaluate(() => Trial.act({ type: 'next' }));
-        } else await p.evaluate(() => Trial.act({ type: 'next' }));
+        await finish(p);
+        await p.evaluate((ph) => Trial.state.phase === ph && Trial.act({ type: 'next' }), ph);
       }
     }
     assert.deepEqual([...new Set(bad)], []);
   };
-  /* every question fits its box, on the big screen and on a phone, in both languages */
-  const questions = async (width, height) => {
-    const p = await open(width, height);
-    for (const lang of ['en', 'th']) {
-      const bad = await p.evaluate(() => {
-        const out = [],
-          s = Engine.create(Sample.make());
-        s.rounds[0].game = 'minority';
-        Trial.state = s;
-        Trial.act({ type: 'next' });
-        Trial.act({ type: 'next' });
-        if (s.g.q !== 0) out.push('the opener is not first');
-        const check = (q) => {
-          for (const b of document.querySelectorAll('.side b,.scene h1,#pad .half b,#pad h2')) {
-            if (!b.getClientRects().length) continue;
-            const g = document.createRange();
-            g.selectNodeContents(b);
-            const t = (b.matches('.num') ? b : g).getBoundingClientRect(),
-              o = (
-                b.closest('.side') ||
-                b.closest('.half') ||
-                b.closest('.screen') ||
-                b.closest('#pad')
-              ).getBoundingClientRect();
-            if (t.left < o.left - 1 || t.right > o.right + 1 || t.top < o.top - 1 || t.bottom > o.bottom + 1)
-              out.push(q + ': ' + b.textContent);
-          }
-        };
-        for (let q = 0; q < Text.questions.length; q++) {
-          const c = JSON.parse(JSON.stringify(s));
-          c.g.q = q;
-          Trial.state = c;
-          check(q);
-          Trial.act({ type: 'pick', id: 1, choice: 1 });
-          Trial.act({ type: 'next' });
-          Trial.act({ type: 'next' });
-          check(q);
-        }
-        return out;
-      });
-      assert.deepEqual(bad, [], lang + ': ' + bad.slice(0, 6));
-      await p.evaluate(() => {
-        const c = Engine.create(Sample.make());
-        Trial.state = c;
-      });
-      await press(p, '#lang');
-    }
-  };
-
-  /* sell and guess, played by one guest from the first word to the result */
   /* what an earlier visit left behind must never spoil the page */
   const leftovers = async () => {
     const p = await open(1440, 900);
@@ -194,12 +150,12 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2],
       await p.evaluate((change) => {
         const s = Engine.create(Sample.make());
         s.rounds[0].game = 'sell';
-        const go = () => Engine.act(s, { type: 'next' }, Math.random, 10);
+        const go = () => Engine.act(s, { type: 'next' }, Math.random);
         go();
         go();
         while (s.phase !== 'closed') {
           Engine.tick(s, 200, Math.random);
-          Sample.play(s, (a) => Engine.act(s, a, Math.random, 10), 0);
+          Sample.play(s, (a) => Engine.act(s, a, Math.random), 0);
         }
         if (change === 'old') {
           s.v = 1;
@@ -272,61 +228,6 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2],
     assert.equal(await p.evaluate(() => Trial.state.g.guess[1].n), 900);
     assert.ok(!(await p.locator('#screen').textContent()).includes('1,250'), 'the answer stays at the desk');
   };
-  const newer = async (width, height, name) => {
-    const p = await open(width, height),
-      shot = (n) =>
-        shots && p.waitForTimeout(700).then(() => p.screenshot({ path: path.join(shots, `new-${name}-${n}.png`) }));
-    await press(p, '#lang');
-    const main = async () => {
-      await p.click('#coach .main');
-      await p.waitForTimeout(150);
-    };
-    await choose(p, 'sell');
-    await shot('sell-intro');
-    await main();
-    await skip(p, 5100);
-    assert.equal(await phase(p), 'trade');
-    await skip(p, 9000);
-    await shot('sell');
-    await p.click('[data-a=sell]');
-    assert.ok(await p.evaluate(() => Trial.state.g.sold[1]));
-    assert.equal(await p.locator('[data-a=sell]').count(), 0, 'one sale only');
-    await skip(p, 40000);
-    assert.equal(await phase(p), 'closed');
-    await shot('sell-end');
-    await main();
-    assert.equal(await phase(p), 'winners');
-    await p.click('[data-c=again]');
-    await main();
-    await skip(p, 45200);
-    assert.equal(await phase(p), 'closed', 'the bell sells for you');
-    assert.ok(await p.evaluate(() => Trial.state.g.sold[1]));
-    await press(p, '[data-c=leave]');
-    await choose(p, 'guess');
-    await main();
-    assert.equal(await p.locator('#coach .main').count(), 0);
-    await p.click('#pad input');
-    await p.keyboard.type('5');
-    await skip(p, 1500);
-    await p.waitForTimeout(250);
-    await p.keyboard.type('00');
-    await p.keyboard.press('Enter');
-    assert.equal(await p.evaluate(() => Trial.state.g.guess[1].n), 500, 'typing survives a redraw');
-    await skip(p, 9000);
-    await shot('guess');
-    await main();
-    await main();
-    await skip(p, 2500);
-    await shot('roll');
-    await skip(p, 9000);
-    await p.waitForTimeout(300);
-    assert.equal(await phase(p), 'answer');
-    assert.equal(await p.locator('.rolling strong').textContent(), '512');
-    await shot('answer');
-    await main();
-    assert.equal(await phase(p), 'winners');
-  };
-
   /* one game at a time, by hand */
   const trying = async (width, height, name) => {
     const p = await open(width, height),
@@ -430,37 +331,8 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2],
     assert.equal(await p.evaluate(() => Trial.state.g.guess[1].n), 12, 'our own number keys');
     await p.context().close();
   };
-  /* lights out: everyone still in has a place on a small phone, from 8 people to 14 */
-  const lit = async (width, height) => {
-    const p = await open(width, height, { reducedMotion: 'reduce' });
-    for (let n = 8; n <= 14; n++) {
-      await p.evaluate((n) => {
-        const s = Engine.create(Sample.make()),
-          go = () => Engine.act(s, { type: 'next' }, Math.random, 10);
-        s.phones = true;
-        go();
-        go();
-        s.g.alive.forEach((id, i) => Engine.act(s, { type: 'pick', id, choice: i < n ? 0 : 1 }, Math.random, 10));
-        go();
-        go();
-        go();
-        s.g.q = n % 12;
-        Trial.state = s;
-      }, n);
-      await p.waitForTimeout(200);
-      assert.equal(await phase(p), 'cut');
-      assert.ok(
-        (await p.evaluate(() => {
-          const e = document.querySelector('.one .stage');
-          return e.scrollHeight - e.clientHeight;
-        })) <= 1,
-        `${n} people do not fit ${width}`,
-      );
-    }
-    await p.context().close();
-  };
   const go2 = (p) => p.evaluate(() => Trial.act({ type: 'next' }));
-  /* no big screen: every scene of the three games fits every phone, with the buttons in reach */
+  /* no big screen: every scene of a game fits every phone, with the buttons in reach */
   const alone = async (width, height, name, game) => {
     const p = await open(width, height),
       state = (f, a) => p.evaluate(f, a);
@@ -470,8 +342,8 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2],
       const s = Trial.state;
       s.guests[4].name = 'A Guest With A Rather Long Name';
       s.rounds = [
-        { game: g, prizes: Array(7).fill('Wireless headphones|หูฟังไร้สายตัดเสียงรบกวน'), slow: g === 'guess' },
-        { game: 'sell', prizes: ['Trip'] },
+        { game: g, prizes: Array(7).fill('Wireless headphones|หูฟังไร้สายตัดเสียงรบกวน'), slow: name === 'mobile' },
+        { game: g, prizes: ['Trip'] },
       ];
       Trial.state = s;
     }, game);
@@ -522,73 +394,53 @@ const shots = process.argv[2] === '-' ? '' : process.argv[2],
         first = !seen.has(at);
       seen.add(at);
       if (first) {
-        if (at === 'pick') {
-          await p.click('.one [data-c="1"]');
-          assert.equal(await state(() => Trial.state.g.picks[1]), 1);
-        }
-        if (at === 'guess') {
-          await p.fill('.one input', '1,234');
-          await p.press('.one input', 'Enter');
-          assert.equal(await state(() => Trial.state.g.guess[1].n), 1234);
-        }
-        await skip(p, { pick: 9000, guess: 12000, trade: 9000, cut: 2500, roll: 5000 }[at] || 0);
-        if (at === 'trade') {
-          await p.click('.one [data-a=sell]');
-          assert.ok(await state(() => Trial.state.g.sold[1]));
-        }
-        await p.waitForTimeout(at === 'reveal' ? 2100 : 260);
+        const { press, did, late } = PLAY[game].hand[at] || {};
+        if (press && !late) await press(p.locator('.one'));
+        await skip(p, PLAY[game].wait[at] || 0);
+        if (press && late) await press(p.locator('.one'));
+        if (did) assert.ok(did(await state(() => Trial.state.g)), `${game}: the phone was not heard`);
+        await p.waitForTimeout((PLAY[game].still || {})[at] || 260);
         if ((await phase(p)) === at) await check(at);
       }
       await skip(p, 1500);
-      if ((await phase(p)) === at)
-        await state(() => {
-          Trial.act({ type: 'next' });
-        });
+      await state((at) => {
+        if (Trial.state.phase === at) Trial.act({ type: 'next' }); // in one go: the clock may move between two calls
+      }, at);
       await p.waitForTimeout(30);
     }
     assert.equal(await phase(p), 'settled');
     await check('settled');
-    for (const k of { minority: ['reveal'], sell: ['closed'], guess: ['locked', 'answer'] }[game])
-      assert.ok(seen.has(k), 'never saw ' + k);
+    for (const k of Object.keys(PLAY[game].hand)) assert.ok(seen.has(k), 'never saw ' + k);
     await press(p, '[data-mode=screen]');
     assert.ok(await p.isVisible('#screen'));
     assert.ok(await p.isHidden('#trio'));
     await p.context().close();
   };
-  if (!['2', '3', '4'].includes(part))
-    await Promise.all([
+  const trial = () =>
+    Promise.all([
       leftovers(),
-      ...[
-        [1440, 900, 'laptop', false],
-        [390, 844, 'mobile', true],
-        [844, 390, 'sideways', false],
-      ].map((a) => layout(...a, GAMES)),
       desk(),
-      newer(1440, 900, 'laptop'),
-      newer(390, 844, 'mobile'),
-    ]); // in two lots: too many pages at once slow each other's clocks
-  if (!part || part === '3')
-    await Promise.all(
-      GAMES.flatMap((g) => [alone(1440, 900, 'laptop', g), alone(390, 844, 'mobile', g), alone(360, 640, 'small', g)]),
-    );
-  if (!part || part === '4')
-    await Promise.all([
-      lit(360, 640),
-      lit(390, 844),
-      ...[
-        [390, 844],
-        [360, 600],
-      ].flatMap((s) => ['screen', 'phones'].map((m) => handy(...s, m))),
-    ]);
-  if (!['1', '3', '4'].includes(part))
-    await Promise.all([
-      questions(1440, 900),
-      questions(390, 844),
+      playing(),
       trying(1440, 900, 'laptop'),
       trying(390, 844, 'mobile'),
-      playing(),
-      layout(1920, 1080, 'desk', true, GAMES),
+      handy(390, 844, 'screen'),
+      handy(390, 844, 'phones'),
+      handy(360, 600, 'phones'),
+      handy(360, 600, 'screen'),
     ]);
+  const kit = { open, press, choose, skip, phase, assert, shot };
+  const one = async (g) => {
+    await Promise.all([
+      layout(1440, 900, 'laptop', false, g),
+      layout(390, 844, 'mobile', true, g),
+      layout(844, 390, 'sideways', false, g),
+      layout(1920, 1080, 'desk', true, g),
+    ]); // in lots: too many pages at once slow each other's clocks
+    await Promise.all([alone(1440, 900, 'laptop', g), alone(390, 844, 'mobile', g), alone(360, 640, 'small', g)]);
+    await Promise.all(PLAY[g].extra.map((f) => f(kit)));
+  };
+  if (!part || part === 'trial') await trial();
+  for (const g of GAMES) if (!part || part === g) await one(g);
   assert.deepEqual(errors, []);
   assert.deepEqual(asked, []);
   await browser.close();

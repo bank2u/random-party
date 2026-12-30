@@ -35,7 +35,7 @@
     }
   };
   const act = (a) => {
-    const ok = E.act(s, a, rng, T.questions.length);
+    const ok = E.act(s, a, rng);
     if (ok) {
       save();
       draw();
@@ -261,7 +261,7 @@
     last = now;
     if (kept) Coach.pace(s, me);
     E.tick(s, ms, rng);
-    if (!s.paused) Sample.play(s, (a) => E.act(s, a, rng, T.questions.length), me);
+    if (!s.paused) Sample.play(s, (a) => E.act(s, a, rng), me);
     if (s.phase !== before || now - saved > 1500) save();
     draw();
   }, 100);
