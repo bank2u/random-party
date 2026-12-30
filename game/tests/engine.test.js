@@ -192,7 +192,9 @@ test('every game folder is complete and on every page', () => {
 });
 
 test('the shared code names no game', () => {
-  const shared = ['engine', 'screen', 'solo', 'host', 'coach', 'main', 'live', 'fx', 'cast'].map((f) => `js/${f}.js`);
+  const shared = ['engine', 'screen', 'solo', 'host', 'coach', 'main', 'live', 'fx', 'cast', 'checkin', 'lists'].map(
+    (f) => `js/${f}.js`,
+  );
   for (const f of shared)
     for (const g of E.GAMES) assert.ok(!new RegExp(`['"\`.]${g}\\b(?!\\()`).test(read(f)), `${f} names ${g}`);
 });
@@ -212,8 +214,12 @@ test('a word of a game is named <game>_<where>_<what>', () => {
 test('every word is used, and every word asked for exists', () => {
   const W = globalThis.Text.words,
     own = E.GAMES.flatMap((g) => ['rules', 'view'].map((f) => `games/${g}/${f}.js`)),
-    shared = ['engine', 'screen', 'solo', 'host', 'setup', 'coach', 'main', 'live'].map((f) => `js/${f}.js`),
-    code = [...own, ...shared, 'index.html', 'play.html', 'host.html', 'screen.html'].map(read).join('\n');
+    shared = ['engine', 'screen', 'solo', 'host', 'setup', 'coach', 'main', 'live', 'checkin', 'lists', 'xlsx'].map(
+      (f) => `js/${f}.js`,
+    ),
+    code = [...own, ...shared, 'index.html', 'play.html', 'host.html', 'screen.html', 'checkin.html']
+      .map(read)
+      .join('\n');
   const used = new Set();
   // written out: t('locked'), data-t="fullScreen", or passed along: ['count_here', 3]
   for (const [, k] of code.matchAll(/(?:\bt\(|data-t=)['"](\w+)['"]/g)) {
@@ -234,12 +240,106 @@ test('every word is used, and every word asked for exists', () => {
   for (const k of ['round', 'lock', 'winners', 'open', 'offer', 'settle', 'end']) used.add('do_' + k);
   for (const k of ['lobby', 'intro', 'winners', 'slow', 'offer', 'settled', 'end'])
     used.add('say_' + k).add('tip_' + k);
-  for (const k of ['all', 'todo', 'lost']) used.add('filter_' + k);
-  for (const k of ['on', 'off', 'none']) used.add('signal_' + k);
+  for (const k of ['all', 'todo', 'lost', 'absent', 'here', 'wait']) used.add('filter_' + k);
+  for (const k of ['on', 'off', 'none', 'wait']) used.add('signal_' + k);
   for (const k of ['screen', 'phones']) used.add('mode_' + k).add(`mode_${k}How`);
   for (const k of ['guests', 'prizes', 'history']) used.add(k); // the tabs of the desk
   assert.deepEqual(
     Object.keys(W).filter((k) => !used.has(k)),
     [],
   );
+});
+
+/* ---- the lists of guests and prizes ---- */
+const L = globalThis.Lists;
+const sheet = (name, ...rows) => ({ name, rows: rows.map((cells, i) => ({ row: i + 1, cells })) });
+
+test('a guest on one line comes back the same, however much is known', () => {
+  for (const p of [
+    { staff: '', name: 'สมชาย ใจดี', dept: '' },
+    { staff: '0012', name: 'สมชาย ใจดี', dept: '' },
+    { staff: '', name: 'สมชาย ใจดี', dept: 'การตลาด' },
+    { staff: 'A-12', name: 'สมชาย ใจดี', dept: 'IT 2' },
+    { staff: 'boss', name: 'No Digit', dept: '' },
+    { staff: '', name: 'P1', dept: 'IT' },
+  ])
+    assert.deepEqual(L.guests(L.line(p)), [p], L.line(p));
+  assert.deepEqual(L.guests('0012\tสมชาย  ใจดี\tบัญชี\r\n\n | \n'), [
+    { staff: '0012', name: 'สมชาย ใจดี', dept: 'บัญชี' },
+  ]);
+});
+
+test('the same person twice is found, and two people with one name are not', () => {
+  assert.deepEqual(L.repeats(L.guests('1 | A\n1 | B\n2 | A\nC | X\nC | Y\nD\nd')), ['1 B', 'd']);
+});
+
+test('the file: headings anywhere, merged rounds, pieces, and what is wrong with it', () => {
+  const got = L.fromSheets([
+    sheet('Notes', ['hello']),
+    sheet(
+      'พนักงาน',
+      ['รายชื่องานเลี้ยง'],
+      [],
+      ['ลำดับ', 'แผนก', 'รหัส พนักงาน', 'ชื่อ', 'นามสกุล'],
+      ['1', 'บัญชี', '0007', 'สมชาย', 'ใจดี'],
+      ['2', 'บัญชี', '0008', '', ''],
+      ['3', '', '', 'ตัวอย่าง คนที่ 1', ''],
+      ['', '', '', '', ''],
+    ),
+    sheet(
+      'ของ',
+      ['รอบ', 'ของรางวัล', 'จํานวน (เว้นไว้ = 1)'], // written with two letters for one
+      ['รอบ 1', 'ร่ม', '2'],
+      ['', 'หมอน', ''],
+      ['๓', 'ทีวี', 'สอง'],
+      ['พิเศษ', 'ทอง', '1'],
+      ['3', '', '4'],
+    ),
+  ]);
+  assert.deepEqual(got.guests, [{ staff: '0007', name: 'สมชาย ใจดี', dept: 'บัญชี' }]);
+  assert.deepEqual(got.prizes, [['ร่ม', 'ร่ม', 'หมอน'], ['ทีวี']]);
+  assert.deepEqual(got.notes, [
+    ['fileRowNoName', 'พนักงาน', 5],
+    ['fileRowCount', 'ของ', 4, 'สอง'],
+    ['fileRowNoRound', 'ของ', 5, 'ทอง'],
+    ['fileRowNoPrize', 'ของ', 6],
+    ['fileGap', '2'],
+    ['fileSamples', 1],
+  ]);
+  for (const n of got.notes) assert.ok(!/undefined|\{\d\}/.test(globalThis.Text.t(...n)), n[0]);
+});
+
+test('the file that is downloaded reads back, and its examples never become guests', () => {
+  const back = (sheets) => L.fromSheets(sheets.map((s) => sheet(s.name, ...s.rows.map((r) => r.map(String)))));
+  for (const lang of ['th', 'en']) {
+    globalThis.Text.lang = lang;
+    assert.deepEqual(back(L.toSheets([], [[], []])), { guests: null, prizes: null, notes: [['fileSamples', 6]] });
+    const guests = L.guests('0001 | A B | IT\nC'),
+      prizes = [['x', 'x', 'y', 'x'], ['z']];
+    assert.deepEqual(back(L.toSheets(guests, prizes)), { guests, prizes, notes: [] });
+  }
+});
+
+test('the desk alone learns the staff number and the department', () => {
+  const s = party(12, ['sell'], [2]);
+  E.act(s, { type: 'add', name: ' New  One ', staff: 'S-77', dept: 'Dept-88' }, seeded(1));
+  const p = s.guests[12];
+  assert.deepEqual([p.name, p.staff, p.dept, p.here], ['New One', 'S-77', 'Dept-88', true]);
+  assert.ok(JSON.stringify(E.desk(s)).includes('S-77'));
+  play(s, seeded(2), () => {
+    const v = E.view(s);
+    for (const x of [v, E.show(v), E.mine(s, 13, v), E.mine(s, 1, v)])
+      assert.ok(!/S-77|Dept-88/.test(JSON.stringify(x)), s.phase);
+  });
+});
+
+test('a guest who said there is no phone is not waited for, until one connects', () => {
+  const s = party(3, ['sell'], [1]),
+    p = s.guests[0]; // has none yet
+  E.act(s, { type: 'here', id: 1, on: true, noPhone: true }, seeded(1));
+  assert.ok(p.noPhone);
+  E.act(s, { type: 'phone', id: 1, on: 'on' }, seeded(1));
+  assert.ok(!p.noPhone);
+  E.act(s, { type: 'here', id: 1, on: true, noPhone: true }, seeded(1));
+  assert.ok(!p.noPhone, 'the phone is right there');
 });

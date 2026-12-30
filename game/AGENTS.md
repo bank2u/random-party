@@ -18,6 +18,8 @@ Shared code. It must not name a game, and a test checks that:
 | `js/solo.js`, `css/solo.css` | A guest's phone, with or without a big screen |
 | `js/host.js`, `css/host.css` | The host's desk |
 | `js/setup.js` | The host's Set up page |
+| `js/lists.js`, `js/xlsx.js` | Guests and prizes as lines of text and as two Excel sheets, and the Excel file itself |
+| `js/checkin.js`, `css/checkin.css` | The page for the people at the door |
 | `js/text.js` | Shared words, `[English, Thai]` |
 | `js/cast.js` | The characters and who gets which. Read `CAST.md` before drawing |
 | `js/fx.js` | Paper bits and sound |
@@ -26,7 +28,7 @@ Shared code. It must not name a game, and a test checks that:
 | `js/live.js` | Only the real party: signing in, joining again after a lost signal |
 | `server/worker.js`, `wrangler.jsonc`, `.assetsignore` | The server: one Durable Object holds the party. The last file lists what is served |
 
-Pages: `index.html` is the trial. `play.html`, `host.html` and `screen.html` are the real party. The game tags between the marks on each page are written by `node game/tools/games.js`.
+Pages: `index.html` is the trial. `play.html`, `host.html`, `screen.html` and `checkin.html` are the real party. The game tags between the marks on each page are written by `node game/tools/games.js`.
 
 ## How data flows
 
@@ -38,6 +40,7 @@ Pages: `index.html` is the trial. `play.html`, `host.html` and `screen.html` are
 | `show` | the stage on every phone when there is no big screen, cut from `view` |
 | `mine` | one phone: only its own guest |
 | `desk` | the host |
+| `door`, in `server/worker.js` | the check-in page: guests and their codes, nothing about the draw |
 
 Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `offer`, `settled`, and at last `end`.
 
@@ -53,6 +56,8 @@ A phone has one of four shapes: `full` (the whole display is the button), `act` 
 - A phone can act only for its own guest. With a big screen it is sent nothing about others.
 - A slow signal costs nobody anything: send what the phone was showing, not when the server heard it. A phone that drops has 5 seconds to come back before the board plays for it.
 - Erasing needs `RESET` typed.
+- Staff numbers and departments go to the host and the door only, never to a phone or the big screen. Tests check this.
+- An Excel file is read in the browser. It is never sent, and no Excel file is in the repository: the example is made by `js/lists.js`.
 - No network requests in the trial, and it opens from `file://`: classic scripts, no modules, own fonts.
 - Raise `VERSION` in `js/engine.js` when the saved state changes shape. A running party then starts its draw over, with guests, codes and check-ins kept, so never merge such a change on the day.
 

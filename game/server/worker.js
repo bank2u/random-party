@@ -13,6 +13,7 @@ const E = globalThis.Engine,
   MOVES = Object.values(globalThis.Games.rules).flatMap((g) => Object.keys(g.moves)),
   PHONE = ['answer', ...MOVES],
   HOST = ['next', 'pause', 'more', 'risk', 'mode', 'game', 'add', 'here', 'got', 'quiz', 'answer', 'redraw', ...MOVES];
+const CHECKIN = ['here', 'add']; // the check-in page can do no more than this
 const AWAY = 5000;
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // no 0/O, 1/I/L or U
@@ -27,6 +28,10 @@ const line = (x, n) =>
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, n);
+const person = (x) => {
+  const p = typeof x === 'string' ? { name: x } : x || {};
+  return { staff: line(p.staff, 20), name: line(p.name, 40), dept: line(p.dept, 40) };
+};
 async function same(a, b) {
   // compares in constant time
   const [x, y] = await Promise.all(
@@ -61,7 +66,9 @@ export class Party extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       this.d = (await ctx.storage.get('party')) || null;
       const d = this.d;
-      if (d && d.s.v !== E.VERSION) this.fresh(d.s.guests); // the rules changed shape: keep the guests, start the draw again
+      const lost = d && d.setup.rounds.filter((r) => !E.GAMES.includes(r.game)); // a game that was taken out since
+      if (lost) for (const r of lost) r.game = E.GAMES[0];
+      if (d && (d.s.v !== E.VERSION || lost.length)) this.fresh(d.s.guests); // the rules changed shape: keep the guests, start the draw again
       if (d)
         setTimeout(() => {
           for (const p of d.s.guests) if (p.phone === 'on' && !this.online(p.id)) this.away(p.id);
@@ -75,7 +82,7 @@ export class Party extends DurableObject {
   fresh(old) {
     const d = this.d;
     d.s = E.create({
-      guests: d.setup.guests.map((name) => ({ name, here: false, phone: 'none' })),
+      guests: d.setup.guests.map((x) => ({ ...person(x), here: false, phone: 'none' })),
       rounds: d.setup.rounds,
       quiz: d.setup.quiz,
       phones: d.setup.phones,
@@ -83,12 +90,18 @@ export class Party extends DurableObject {
     const codes = {},
       pool = (old || []).slice();
     for (const p of d.s.guests) {
-      // same name, same code, still checked in
-      const i = pool.findIndex((x) => x.name === p.name);
+      // the same person keeps the code, and is still checked in. The staff number says who it is, else the name does
+      const tests = [
+        (x) => p.staff && x.staff === p.staff,
+        (x) => !(p.staff && x.staff) && x.name === p.name && x.dept === p.dept,
+        (x) => !(p.staff && x.staff) && x.name === p.name,
+      ];
+      const i = tests.reduce((at, f) => (at < 0 ? pool.findIndex(f) : at), -1);
       if (i < 0) continue;
       const [was] = pool.splice(i, 1);
       p.here = was.here;
       p.phone = was.phone;
+      p.noPhone = !!was.noPhone;
       if (d.codes[was.id]) codes[p.id] = d.codes[was.id];
     }
     d.codes = codes;
@@ -194,9 +207,13 @@ export class Party extends DurableObject {
       ws.serializeAttachment({ role: 'phone', code });
       E.act(this.d.s, { type: 'phone', id, on: 'on' }, rng);
       this.save();
-    } else if (m.hello === 'host' || m.hello === 'screen') {
-      if (!this.env.HOST_KEY) return no('nokey');
-      if (!(await same(m.key, this.env.HOST_KEY))) return no('key');
+    } else if (['host', 'screen', 'checkin'].includes(m.hello)) {
+      const { HOST_KEY, CHECKIN_KEY } = this.env;
+      if (!HOST_KEY) return no('nokey');
+      // the host's password opens every page, the one for check-in only its own
+      const ok =
+        (await same(m.key, HOST_KEY)) || (m.hello === 'checkin' && !!CHECKIN_KEY && (await same(m.key, CHECKIN_KEY)));
+      if (!ok) return no('key');
       ws.serializeAttachment({ role: m.hello });
     } else return no('code');
     this.push(true);
@@ -239,7 +256,8 @@ export class Party extends DurableObject {
       return;
     }
     if (at.role === 'host' && ['setup', 'again', 'erase'].includes(a.type)) return this.manage(a);
-    if (!d || !(at.role === 'host' ? HOST : ['next']).includes(a.type)) return;
+    const may = { host: HOST, checkin: CHECKIN, screen: d && d.s.phase === 'lobby' ? [] : ['next'] }; // the host's desk opens the evening
+    if (!d || !may[at.role].includes(a.type)) return;
     this.tick();
     if (a.type === 'next' && a.turn !== d.turn) return; // two hosts, or a double press: only the first counts
     if (!E.act(d.s, a, rng)) return this.push(true);
@@ -249,7 +267,7 @@ export class Party extends DurableObject {
     if (a.type === 'game') d.setup.rounds[a.round].game = a.game;
     if (a.type === 'add') {
       this.fillCodes();
-      d.setup.guests.push(d.s.guests[d.s.guests.length - 1].name);
+      d.setup.guests.push(person(d.s.guests[d.s.guests.length - 1]));
     }
     this.last = Date.now();
     this.run();
@@ -260,8 +278,8 @@ export class Party extends DurableObject {
     if (a.type === 'setup') {
       if (this.d && this.d.s.phase !== 'lobby') return;
       const guests = (Array.isArray(a.guests) ? a.guests : [])
-        .map((x) => line(x, 40))
-        .filter(Boolean)
+        .map(person)
+        .filter((p) => p.name)
         .slice(0, 150);
       const rounds = (Array.isArray(a.rounds) ? a.rounds : [])
         .slice(0, 12)
@@ -306,13 +324,31 @@ export class Party extends DurableObject {
     if (!this.d) for (const w of this.ctx.getWebSockets()) if (this.who(w).role === 'phone') w.close(4001, 'code');
   }
 
+  /* the check-in page: who is coming and their codes, and nothing about the draw */
+  door() {
+    const { s, codes } = this.d;
+    return {
+      c: s.guests.map(({ id, name, staff, dept, here, phone, noPhone, won }) => ({
+        id,
+        name,
+        staff,
+        dept,
+        here,
+        phone,
+        noPhone,
+        won: !!won,
+      })),
+      codes,
+    };
+  }
+
   /* ---- each one gets its own view, and only when it changed ---- */
   push(all) {
     const d = this.d,
       v = d && E.view(d.s),
       stage = d && d.s.phones ? JSON.stringify(E.show(v)) : null,
       names = stage && JSON.stringify(v.names);
-    let desk;
+    let desk, door;
     for (const ws of this.ctx.getWebSockets()) {
       const { role, code } = this.who(ws);
       let out, same;
@@ -326,12 +362,13 @@ export class Party extends DurableObject {
         out = `{"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${stage && this.named.get(ws) !== names ? `,"names":${names}` : ''}}`; // no big screen: the stage goes along, and the names only when they change
         if (stage) this.named.set(ws, names);
       } else if (role === 'screen') out = same = JSON.stringify(d ? { v, turn: d.turn } : { empty: true });
-      else if (all)
+      else if (!all) continue;
+      else if (role === 'checkin') out = same = door = door || JSON.stringify(d ? this.door() : { empty: true });
+      else
         out =
           same =
           desk =
             desk || JSON.stringify(d ? { d: E.desk(d.s), codes: d.codes, turn: d.turn } : { empty: true });
-      else continue;
       if (this.sent.get(ws) === same) continue;
       this.sent.set(ws, same);
       try {

@@ -20,7 +20,7 @@
 <body class="live" data-page="host" data-tab="host">
 <div id="cast"></div>
 <p id="net" role="status" hidden></p>
-<div class="top"><h1 data-t="host"></h1><a class="btn" id="big" href="screen" target="lucky-screen" data-t="openScreen"></a><button class="btn" id="results" type="button" data-t="results"></button><button class="btn" id="setupOpen" type="button" data-t="setup"></button><button class="btn" id="lang" type="button"></button></div>
+<div class="top"><h1 data-t="host"></h1><a class="btn" id="door" href="checkin" target="lucky-checkin" data-t="openCheckin"></a><a class="btn" id="big" href="screen" target="lucky-screen" data-t="openScreen"></a><button class="btn" id="results" type="button" data-t="results"></button><button class="btn" id="setupOpen" type="button" data-t="setup"></button><button class="btn" id="lang" type="button"></button></div>
 <form id="gate" hidden><h1 data-t="host"></h1><label><span data-t="hostKey"></span><input id="cred" type="password" autocomplete="current-password" maxlength="200"></label><p class="wrong" role="alert"></p><button class="btn main" data-t="signIn"></button></form>
 <section id="setup" hidden></section>
 <section id="host" hidden></section>
@@ -48,6 +48,8 @@
 <script src="js/solo.js"></script>
 <script src="js/host.js"></script>
 <script src="js/qrcode.js"></script>
+<script src="js/xlsx.js"></script>
+<script src="js/lists.js"></script>
 <script src="js/setup.js"></script>
 <script src="js/live.js"></script>
 </body>

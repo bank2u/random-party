@@ -3,7 +3,7 @@
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
-  const VERSION = 5; // raise it whenever the saved state changes shape: an older save cannot be played on
+  const VERSION = 6; // raise it whenever the saved state changes shape: an older save cannot be played on
   const TIME = { offer: 10000, more: 10000 };
   const { Games } = root;
   const game = (s) => Games.rules[s.rounds[s.r].game];
@@ -46,8 +46,11 @@
       guests: guests.map((p, i) => ({
         id: i + 1,
         name: p.name,
+        staff: p.staff || '', // staff and dept are for the desk alone, to tell two guests apart
+        dept: p.dept || '',
         here: p.here !== false,
         phone: p.phone || 'on',
+        noPhone: !!p.noPhone, // said so at the desk, so nobody waits for one
         won: null,
         got: false,
       })),
@@ -217,15 +220,21 @@
         s.rounds[a.round].game = a.game;
         return true;
       case 'add': {
-        const name = String(a.name || '')
-          .trim()
-          .slice(0, 40);
+        const text = (x, n) =>
+            String(x || '')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, n),
+          name = text(a.name, 40);
         if (!name) return false;
         s.guests.push({
           id: Math.max(0, ...s.guests.map((x) => x.id)) + 1,
           name,
+          staff: text(a.staff, 20),
+          dept: text(a.dept, 40),
           here: true,
           phone: 'none',
+          noPhone: false,
           won: null,
           got: false,
         });
@@ -234,12 +243,14 @@
       }
       case 'here':
         if (!p || p.won) return false;
+        if (p.here !== !!a.on) note(s, a.on ? 'log_arrived' : 'log_left', p.name);
         p.here = !!a.on;
-        note(s, a.on ? 'log_arrived' : 'log_left', p.name);
+        p.noPhone = p.here && !!a.noPhone && p.phone !== 'on';
         return true;
       case 'phone':
         if (!p) return false;
         p.phone = a.on;
+        if (a.on === 'on') p.noPhone = false;
         return true;
       case 'got':
         if (!p || !p.won) return false;

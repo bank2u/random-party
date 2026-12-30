@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss:; base-uri 'none'; form-action 'none'">
+<title>Lucky draw, check-in</title>
+<meta name="theme-color" content="#d93a1e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b1a1e'/%3E%3Cpath d='M16 4c12 0 11 16 1 20h-2C5 20 4 4 16 4z' fill='%23ffd23f'/%3E%3Cpath d='M16 24q-3 3 0 6' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/checkin.css">
+</head>
+<body class="live" data-page="checkin">
+<p id="net" role="status" hidden></p>
+<div class="top"><h1 data-t="checkinTitle"></h1><button class="btn" id="lang" type="button"></button></div>
+<form id="gate" hidden><h1 data-t="checkinTitle"></h1><label><span data-t="checkinKey"></span><input id="cred" type="password" autocomplete="current-password" maxlength="200"></label><p class="wrong" role="alert"></p><button class="btn main" data-t="signIn"></button></form>
+<h1 id="empty" data-t="noParty" hidden></h1>
+<section id="checkin" hidden></section>
+<script src="js/text.js"></script>
+<script src="js/screen.js"></script>
+<script src="js/qrcode.js"></script>
+<script src="js/checkin.js"></script>
+<script src="js/live.js"></script>
+</body>
+</html>

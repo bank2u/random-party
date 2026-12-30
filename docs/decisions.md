@@ -20,6 +20,8 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 
 - **Everyone plays on their own phone, and the host runs it from one desk.** About 70 guests, at most 100, 30 prizes, 4 to 7 a round, larger prizes later.
 - **Two modes.** With a big screen the phones are only buttons. Without one, every phone is the button and the stage. The projector may fail, so the host can switch at any time.
+- **Guests and prizes come from one Excel file with two sheets**, and the page gives out an example to fill in. The owner asked for this. Guests have a staff number, a name and a department. Games and the question are chosen on the page, so the answer does not travel with the file.
+- **The door has its own page and password.** On the host's desk, Space by mistake started round 1. For the same reason the desk asks before round 1, and a clicker cannot start it.
 - **Free and steady.** One Cloudflare Worker with one Durable Object. No database to look after, no account for guests: a QR code from the check-in desk.
 - **Keep or risk.** A winner may give a prize back for a bigger one later, except in the last round.
 - **A practice for every game.** The owner asked for one: the real game on the real phones, with no prizes. It lives in the shared code, so a new game has it too.

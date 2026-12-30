@@ -114,6 +114,8 @@ async function online(names) {
       data,
       '--var',
       'HOST_KEY:test-key',
+      '--var',
+      'CHECKIN_KEY:door-key',
     ],
     {
       cwd: path.join(root, 'game'),

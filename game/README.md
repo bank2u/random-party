@@ -8,7 +8,8 @@ A party lucky draw that guests play on their phones. There are two ways to run i
 | Page | For |
 |---|---|
 | `/play` | Guests, on their own phones. They get in with the QR code or the code from the desk |
-| `/host` | The host and the check-in desk. Several people may have it open. Needs the host password |
+| `/host` | The host. Several people may have it open. Needs the host password |
+| `/checkin` | The people at the door. It can check guests in and nothing else. Has its own password, and the host's works too |
 | `/screen` | The projector. Needs the host password. A clicker or the right arrow goes on |
 
 ## With or without a big screen
@@ -30,16 +31,21 @@ The host chooses under Set up, and can switch at any moment at the desk. If the 
 1. Make a free account at Cloudflare. Under Workers, make a new application by importing this repository.
 2. Name it `lucky-draw`, set the root directory to `game`, leave the build command empty and the deploy command as `npx wrangler deploy`. Every merge to `main` then goes live by itself.
 3. In the application's settings, under Variables and Secrets, add a **secret** named `HOST_KEY`. It is the host password: make it long, and keep it out of this public repository. Until it is set nobody can sign in.
-4. Open `/host` on the address that Cloudflare gives.
+4. Add a second secret named `CHECKIN_KEY`, another password for the people at the door. Without it they need the host's.
+5. Open `/host` on the address that Cloudflare gives.
 
 ## At the party
 
-1. **Before.** Under Set up, paste the guests' names, one per line, choose the rounds and paste the prizes. Rehearse with made-up names, then choose Start the draw over.
-2. **Check-in.** Tap a name, then Here. A QR code opens. It closes by itself once the guest's phone is in. A guest without a phone still plays: the board picks for them.
-3. **Playing.** Open `/screen` on the projector and click once for sound and full screen. The large button at the desk moves the show on.
-4. **After.** Download the winners, then Erase everything, which removes the names from the server.
+1. **Before.** Under Set up, download the example Excel file, fill it in and upload it. It has two sheets:
+   - **Guests**: staff number, name, department. Only the name is needed. The staff number tells two guests with one name apart, and the door can search for it.
+   - **Prizes**: round, prize, pieces. An empty round means the same as the row above.
 
-The guest list and prizes can change only before the first round. One guest can always be added at the desk. Start the draw over and Erase everything need `RESET` typed.
+   The page says what it read and what is wrong, row by row. Nothing is sent before Save. Then choose a game for each round. Rehearse with made-up names, then choose Start the draw over.
+2. **Check-in.** Open `/checkin`, on as many computers, tablets or phones as you like. Type a name or a staff number and tap the guest: they are checked in and the QR code opens. It closes by itself once the guest's phone is in, and the page is ready for the next one. For a guest with no phone, press No phone: the board plays for them. Somebody who is not on the list can be added there.
+3. **Playing.** Open `/screen` on the projector and click once for sound and full screen. The large button at the desk moves the show on. Before round 1 it asks once, and names the guests whose phone is not connected yet. A clicker cannot start round 1.
+4. **After.** Download the winners as an Excel file, with staff numbers and departments, then Erase everything, which removes the names from the server.
+
+The guest list and prizes can change only before the first round. Upload a newer file, or download the lists as they are now, change them and upload again: whoever stays on the list keeps the code and the check-in. One guest can always be added at the desk. Start the draw over and Erase everything need `RESET` typed.
 
 ## The games
 

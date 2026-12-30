@@ -15,7 +15,7 @@
     }
     return null;
   };
-  const CRED = page === 'phone' ? 'code' : 'key';
+  const CRED = { phone: 'code', checkin: 'checkin' }[page] || 'key';
   let ws = null,
     cred = store(CRED),
     heard = 0,
@@ -140,10 +140,33 @@
     relang();
     if (last) show();
   };
-  $('cast').innerHTML = root.Cast.sheet();
+  if ($('cast')) $('cast').innerHTML = root.Cast.sheet();
 
-  /* ---- the three pages ---- */
+  /* ---- the four pages ---- */
   let show, hide, relang;
+  /* the QR that signs one guest in, with the code under it for whoever cannot scan */
+  function square(c) {
+    const q = root.qrcode(0, 'M');
+    q.addData(`${location.origin}/play#${c}`);
+    q.make();
+    const n = q.getModuleCount();
+    let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+    return `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg><p class="code">${c.slice(0, 4)} ${c.slice(4)}</p>`;
+  }
+  if (page === 'checkin') {
+    root.Checkin.attach($('checkin'), send, square);
+    show = () => {
+      $('empty').hidden = !last.empty;
+      $('checkin').hidden = !!last.empty;
+      if (!last.empty) root.Checkin.render(last);
+    };
+    hide = () => {
+      $('checkin').hidden = $('empty').hidden = true;
+      for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    };
+    relang = () => root.Checkin.relang();
+  }
   if (page === 'phone') {
     let names = {},
       loud = store('quiet') !== '1';
@@ -256,20 +279,13 @@
       setting = false;
     const E = root.Engine,
       act = (a) => send(a.type === 'next' ? { ...a, turn: last.turn } : a);
-    const code = (id) => last.codes[id] || '',
-      pretty = (c) => c.slice(0, 4) + ' ' + c.slice(4);
+    const code = (id) => last.codes[id] || '';
     function qr(id) {
       const p = last.d.guests.find((x) => x.id === id),
         c = code(id);
       if (!p || !c) return;
-      const q = root.qrcode(0, 'M');
-      q.addData(`${location.origin}/play#${c}`);
-      q.make();
-      const n = q.getModuleCount();
-      let d = '';
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
       $('qr').innerHTML =
-        `<h2>${Screen.esc(p.name)}</h2><p>${t('scanMe')}</p><svg viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg><p class="code">${pretty(c)}</p><button class="btn main">${t('close')}</button>`;
+        `<h2>${Screen.esc(p.name)}</h2><p>${t('scanMe')}</p>${square(c)}<button class="btn main">${t('close')}</button>`;
       $('qr').querySelector('button').onclick = () => $('qr').close();
       $('qr').dataset.id = id;
       if (!$('qr').open) $('qr').showModal();
@@ -281,7 +297,7 @@
         me = id;
         show();
       },
-      { qr, preview: true, keys: true },
+      { qr, preview: true, keys: true, ask: true },
     );
     root.Setup.attach($('setup'), send, () => {
       setting = false;
@@ -296,6 +312,7 @@
       $('setupOpen').textContent = t(setting ? 'backDesk' : 'setup');
       $('results').hidden = none || !last.d.guests.some((p) => p.won);
       $('big').hidden = none || last.d.phones;
+      $('door').hidden = none || setting;
       if (setting) return root.Setup.render(last);
       if (!last.d.guests.some((p) => p.id === me)) me = last.d.guests[0].id;
       root.Host.render(last.d, me);
@@ -309,7 +326,13 @@
       }
     };
     hide = () => {
-      $('setup').hidden = $('host').hidden = $('results').hidden = $('setupOpen').hidden = $('big').hidden = true;
+      $('setup').hidden =
+        $('host').hidden =
+        $('results').hidden =
+        $('setupOpen').hidden =
+        $('big').hidden =
+        $('door').hidden =
+          true;
       if ($('qr').open) $('qr').close();
     };
     relang = () => {
@@ -322,26 +345,31 @@
       show();
     };
     $('results').onclick = () => {
-      const cell = (x) => {
-          x = String(x);
-          if (/^[=+\-@\t\r]/.test(x)) x = "'" + x;
-          return '"' + x.replace(/"/g, '""') + '"';
-        },
-        d = last.d;
-      const rows = [
-        [t('roundH'), t('prizeH'), t('nameH'), t('gotH')],
-        ...d.guests
-          .filter((p) => p.won)
-          .sort((a, b) => a.won.r - b.won.r || a.won.prize - b.won.prize)
-          .map((p) => [p.won.r + 1, T.two(d.rounds[p.won.r].prizes[p.won.prize]), p.name, p.got ? '✓' : '']),
-      ];
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(
-        new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }),
+      const d = last.d;
+      root.Xlsx.save(
+        [
+          {
+            name: t('winnersSheet'),
+            widths: [8, 36, 20, 34, 26, 10],
+            text: [1, 2, 3, 4],
+            rows: [
+              ['roundH', 'prizeH', 'staffH', 'fileName', 'deptH', 'gotH'].map((k) => t(k)),
+              ...d.guests
+                .filter((p) => p.won)
+                .sort((x, y) => x.won.r - y.won.r || x.won.prize - y.won.prize)
+                .map((p) => [
+                  p.won.r + 1,
+                  T.two(d.rounds[p.won.r].prizes[p.won.prize]),
+                  p.staff,
+                  p.name,
+                  p.dept,
+                  p.got ? '✓' : '',
+                ]),
+            ],
+          },
+        ],
+        'winners.xlsx',
       );
-      a.download = 'winners.csv';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
   }
   words();

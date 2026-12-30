@@ -29,7 +29,7 @@
         <div class="drive"><button id="pause" class="btn"><span></span><kbd>P</kbd></button><button id="more" class="btn"><span>${t('addSeconds')}</span><kbd>T</kbd></button><button id="practice" class="btn" hidden></button><button id="go" class="btn main"><span></span><kbd>Space</kbd></button></div></div>
       <div class="desk"><div class="tabs" role="tablist">${['guests', 'prizes', 'history'].map((k) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t(k)}</button>`).join('')}</div>
       <div class="pane" data-pane="guests"><div class="filter" role="group"></div><input id="find" type="search" placeholder="${t('find')}" aria-label="${t('find')}" value="${esc(find)}"><div class="chosen"></div><ul class="people"></ul><form id="add"><input id="newname" maxlength="40" placeholder="${t('newName')}" aria-label="${t('newName')}"><button class="btn">${t('addGuest')}</button></form></div>
-      <div class="pane" data-pane="prizes"><form class="quiz"></form><ul class="gifts"></ul></div><div class="pane" data-pane="history"><ul class="log"></ul></div></div></div>`;
+      <div class="pane" data-pane="prizes"><form class="quiz"></form><ul class="gifts"></ul></div><div class="pane" data-pane="history"><ul class="log"></ul></div></div></div><dialog id="ready" aria-labelledby="readyH"><h2 id="readyH">${t('readyTitle')}</h2><div></div><small>${t('readyLocked')}</small><button class="btn" value="no" autofocus>${t('notNow')}</button><button class="btn main" value="yes">${t('do_round', 1)}</button></dialog>`;
     peek = opts.preview ? root.Solo.make($('.phone1'), null, false) : null;
     show();
   }
@@ -50,6 +50,30 @@
     }
   };
 
+  const about = (p) => [p.staff, p.dept].filter(Boolean).join(' · ');
+
+  /* Before the first round: who is still missing? One press by mistake must not close the guest list. */
+  function ready() {
+    const box = $('#ready');
+    if (s.phase !== 'lobby') {
+      if (box.open) box.close();
+      return;
+    }
+    const here = s.guests.filter((p) => p.here),
+      wait = here.filter((p) => ['wait', 'off'].includes(signal(p)));
+    once('ready', [here.length, s.guests.length, wait.map((p) => p.name)], () => {
+      $('#ready div').innerHTML = `<p><b>${esc(t('readyHere', here.length, s.guests.length))}</b></p><p>${
+        wait.length
+          ? `<b>${esc(t('readyPhones', wait.length))}</b><span>${wait
+              .slice(0, 8)
+              .map((p) => esc(p.name))
+              .join(', ')}${wait.length > 8 ? ` +${wait.length - 8}` : ''}</span>`
+          : esc(t('readyAll'))
+      }</p>`;
+      $('#ready .main').disabled = !here.length;
+    });
+  }
+
   function doing() {
     const todo = s.todo;
     if (!todo) return s.phase === 'end' ? t('do_done') : t('do_wait');
@@ -69,6 +93,8 @@
     const tip = k.replace('say_', 'tip_');
     return [t(k, ...a), tip !== k && T.words[tip] ? t(tip) : ''];
   }
+  /* the phone of a guest. Nobody waits for one who said at the desk that there is none */
+  const signal = (p) => (p.phone !== 'none' ? p.phone : p.noPhone || !p.here ? 'none' : 'wait');
   /* where each guest stands, in one word */
   function status(p, v) {
     const g = s.g;
@@ -141,35 +167,58 @@
     once('stats', st, () => {
       $('.stats').innerHTML = st.map(([k, n]) => `<div><dt>${t(k)}</dt><dd>${n}</dd></div>`).join('');
     });
-    once('nums', [part, alive.length, v.n, v.demo, !!g, s.phase === 'end', v.left == null], () => {
-      const cell = (k, n, x) => `<div><dt>${t(k)}</dt><dd>${n}</dd>${x || ''}</div>`;
-      $('.nums').innerHTML =
-        !g || s.phase === 'end'
-          ? cell('count_here', `${here.length}<small>/${s.guests.length}</small>`) + cell('count_prizes', total - prev)
-          : (v.left == null ? '' : cell('count_left', '<i id="left"></i>')) +
-            (part
-              ? cell(
-                  'count_acted',
-                  `${part[0]}<small>/${part[1]}</small>`,
-                  `<meter max="${part[1] || 1}" value="${part[0]}"></meter>`,
-                )
-              : '') +
-            (part && part[1] === alive.length && v.left != null
-              ? ''
-              : cell(
-                  'count_in',
-                  `${alive.length}${v.demo ? '' : `<small class="own"> ${t('forPrizes', v.n)}</small>`}`,
-                ));
-    });
+    once(
+      'nums',
+      [
+        part,
+        here.length,
+        s.guests.length,
+        total - prev,
+        alive.length,
+        v.n,
+        v.demo,
+        !!g,
+        s.phase === 'end',
+        v.left == null,
+      ],
+      () => {
+        const cell = (k, n, x) => `<div><dt>${t(k)}</dt><dd>${n}</dd>${x || ''}</div>`;
+        $('.nums').innerHTML =
+          !g || s.phase === 'end'
+            ? cell('count_here', `${here.length}<small>/${s.guests.length}</small>`) +
+              cell('count_prizes', total - prev)
+            : (v.left == null ? '' : cell('count_left', '<i id="left"></i>')) +
+              (part
+                ? cell(
+                    'count_acted',
+                    `${part[0]}<small>/${part[1]}</small>`,
+                    `<meter max="${part[1] || 1}" value="${part[0]}"></meter>`,
+                  )
+                : '') +
+              (part && part[1] === alive.length && v.left != null
+                ? ''
+                : cell(
+                    'count_in',
+                    `${alive.length}${v.demo ? '' : `<small class="own"> ${t('forPrizes', v.n)}</small>`}`,
+                  ));
+      },
+    );
     tick();
+    ready();
 
     const q = find.trim().toLowerCase(),
       all = s.guests
-        .filter((p) => !q || p.name.toLowerCase().includes(q))
-        .map((p) => [p.id, p.name, p.phone, p.here, ...status(p, v), p.id === me]);
-    const sort = { all: () => true, todo: (x) => x[4] === 'todo', lost: (x) => x[3] && x[2] !== 'on' },
-      rows = all.filter(sort[only]);
-    once('filter', [only, ...Object.keys(sort).map((k) => all.filter(sort[k]).length)], () => {
+        .filter((p) => !q || `${p.name} ${p.staff} ${p.dept}`.toLowerCase().includes(q))
+        .map((p) => [p.id, p.name, signal(p), p.here, ...status(p, v), p.id === me, about(p)]);
+    const lobby = s.phase === 'lobby',
+      sort = {
+        all: () => true,
+        ...(lobby ? { absent: (x) => !x[3] } : { todo: (x) => x[4] === 'todo' }),
+        lost: (x) => x[3] && x[2] !== 'on',
+      };
+    if (!sort[only]) only = 'all';
+    const rows = all.filter(sort[only]);
+    once('filter', [only, lobby, ...Object.keys(sort).map((k) => all.filter(sort[k]).length)], () => {
       $('.filter').innerHTML = Object.keys(sort)
         .map(
           (k) =>
@@ -184,8 +233,8 @@
       ul.innerHTML =
         rows
           .map(
-            ([id, name, phone, on, k, word, mine]) =>
-              `<li><button data-id="${id}" class="${k}" aria-pressed="${mine}"><b>${esc(name)}</b><i class="${on ? phone : 'none'}" title="${t('signal_' + phone)}"></i><span>${esc(word)}</span></button></li>`,
+            ([id, name, phone, on, k, word, mine, more]) =>
+              `<li><button data-id="${id}" class="${k}" aria-pressed="${mine}"><b>${esc(name)}${more ? `<small>${esc(more)}</small>` : ''}</b><i class="${on ? phone : 'none'}" title="${t('signal_' + phone)}"></i><span>${esc(word)}</span></button></li>`,
           )
           .join('') || `<li class="none">${t('nobody')}</li>`;
       ul.scrollTop = at;
@@ -207,7 +256,7 @@
               ? playing(v).playFor(me, v, g, { button: b, esc })
               : '';
       const html =
-        `<b>${esc(p.name)}</b><span>${t('signal_' + p.phone)}</span>` +
+        `<b>${esc(p.name)}</b><span>${[about(p), p.here ? t('signal_' + signal(p)) : ''].filter(Boolean).map(esc).join(' · ')}</span>` +
         (!p.won ? b('here', p.here ? t('markAbsent') : t('checkIn')) : '') +
         (opts.qr && p.here ? b('qr', t('showQr')) : '') +
         (play ? `<em>${t('playFor')}</em>` + play : '') +
@@ -299,7 +348,11 @@
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.id === 'go') act({ type: 'next' });
+      if (b.closest('#ready')) {
+        $('#ready').close();
+        if (b.value === 'yes') act({ type: 'next' });
+      } else if (b.id === 'go' && opts.ask && s.phase === 'lobby') $('#ready').showModal();
+      else if (b.id === 'go') act({ type: 'next' });
       else if (b.id === 'practice') act({ type: 'next', demo: true });
       else if (b.id === 'pause') act({ type: 'pause' });
       else if (b.id === 'more') act({ type: 'more' });

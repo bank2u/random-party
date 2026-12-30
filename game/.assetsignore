@@ -9,6 +9,7 @@
 !games/**
 !play.html
 !host.html
+!checkin.html
 !screen.html
 js/main.js
 js/coach.js

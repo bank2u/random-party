@@ -1,6 +1,6 @@
 /* Everything that runs without a browser, and a small party to try it on. */
 const path = require('path');
-for (const f of ['games', 'engine', 'text', 'sample']) require(`../js/${f}.js`);
+for (const f of ['games', 'engine', 'text', 'sample', 'lists']) require(`../js/${f}.js`);
 for (const g of require('../games/order.json'))
   for (const f of ['rules', 'words', 'view']) require(path.join('../games', g, f + '.js'));
 const E = globalThis.Engine;
