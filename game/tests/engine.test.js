@@ -244,6 +244,7 @@ test('every word is used, and every word asked for exists', () => {
   for (const k of ['on', 'off', 'none', 'wait']) used.add('signal_' + k);
   for (const k of ['screen', 'phones']) used.add('mode_' + k).add(`mode_${k}How`);
   for (const k of ['guests', 'prizes', 'history']) used.add(k); // the tabs of the desk
+  for (const k of ['offline', 'noServer']) used.add(k); // js/line.js
   assert.deepEqual(
     Object.keys(W).filter((k) => !used.has(k)),
     [],

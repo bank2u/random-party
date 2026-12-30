@@ -6,6 +6,7 @@
    node tools/test.js trial      the lucky draw around the games
    node tools/test.js online     70 phones on the real server code, on this machine, with a big screen and then with
                                  phones only. Add a game, screen or phones to play only that: online sell phones
+   node tools/test.js line       the line to the server, also a phone on a bad one. It is part of `online` too
    Browser tests need Playwright: npm install --no-save --no-package-lock playwright && npx playwright install chromium */
 const { spawn, execSync } = require('child_process'),
   fs = require('fs'),
@@ -70,6 +71,8 @@ const rules = (names) =>
   run('rules', 'node', [
     '--test',
     'game/tests/engine.test.js',
+    'game/tests/line.test.js',
+    'game/tests/server.test.js',
     ...(names === games ? ['tests/draw.test.js'] : []),
     ...names.map((g) => `game/games/${g}/test.js`),
   ]);
@@ -95,9 +98,10 @@ async function ports() {
   return list;
 }
 
+/* names: the games to play, or none to try one phone on a bad line */
 async function online(names) {
   const [port, inspector] = await ports(),
-    data = path.join(home, names.join('-')),
+    data = path.join(home, names.join('-') || 'line'),
     log = data + '.log',
     url = `http://127.0.0.1:${port}`;
   const server = spawn(
@@ -137,7 +141,9 @@ async function online(names) {
       throw new Error(
         `The server for ${names} did not start${server.exitCode == null ? '' : ', it ended with ' + server.exitCode}. ${tail()}`,
       );
-    for (const mode of modes.length ? modes : Object.keys(MODES)) {
+    if (!names.length && !(await run('a bad line', 'node', ['game/tests/weak.js', url, 'test-key'])))
+      console.log(tail());
+    for (const mode of !names.length ? [] : modes.length ? modes : Object.keys(MODES)) {
       const ok = await run(`online ${names.join(', ')} ${mode}`, 'node', [
         'game/tests/online.js',
         url,
@@ -164,12 +170,14 @@ async function online(names) {
   else if (what === 'rules') await rules(games);
   else if (what === 'board') await Promise.all([run('rules', 'node', ['--test', 'tests/draw.test.js']), board()]);
   else if (what === 'trial') await browser('trial');
+  else if (what === 'line') await Promise.all([rules([]), online([])]);
   else if (what === 'online') {
     // fetched once, before any server: four npx at the same time install into one folder and delete each other's files
     execSync('npx --yes wrangler --version', { cwd: path.join(root, 'game'), env, stdio: 'pipe' });
-    await Promise.all((only.length ? only : games).map((g) => online([g])));
+    const line = !only.length && modes[0] !== 'screen' ? [online([])] : [];
+    await Promise.all([...line, ...(only.length ? only : games).map((g) => online([g]))]);
   } else if (games.includes(what)) await Promise.all([rules([what]), browser(what)]);
-  else throw new Error('Say nothing, or one of: rules, board, trial, online, ' + games.join(', '));
+  else throw new Error('Say nothing, or one of: rules, board, trial, line, online, ' + games.join(', '));
   process.exit(failed ? 1 : 0);
 })().catch((e) => {
   console.error(e.message);

@@ -207,6 +207,7 @@
     todo: (v, m) => v.phase === 'pick' && m.alive && m.pick == null,
     cheer: (v) => v.cutDone,
     does: { pick: (b) => ({ type: 'pick', choice: +b.dataset.c }) },
+    hope: (a) => ({ pick: a.choice }),
   };
 
   /* ---- the host's desk ---- */

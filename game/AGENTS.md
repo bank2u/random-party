@@ -25,7 +25,9 @@ Shared code. It must not name a game, and a test checks that:
 | `js/fx.js` | Paper bits and sound |
 | `js/main.js`, `js/coach.js`, `js/sample.js` | Only the trial: the page, the tips while practising, the made-up guests and evening |
 | `css/game.css` | Colours, the trial's page, and shared pieces of the big screen |
-| `js/live.js` | Only the real party: signing in, joining again after a lost signal |
+| `js/live.js` | Only the real party: signing in, what comes from the server and goes to it |
+| `js/line.js` | Only the real party: the line to the server. When it is dead, a new one, and presses that are never lost. No DOM and no timers, so tests give it a made-up clock |
+| `js/whole.js` | Only the real party: loads the page again when one of its files did not arrive |
 | `server/worker.js`, `wrangler.jsonc`, `.assetsignore`, `_headers` | The server: one Durable Object holds the party. `.assetsignore` lists what is served, `_headers` how long a phone keeps it |
 
 Pages: `index.html` is the trial. `play.html`, `host.html`, `screen.html` and `checkin.html` are the real party. The game tags between the marks on each page are written by `node game/tools/games.js`.
@@ -60,6 +62,19 @@ A phone has one of four shapes: `full` (the whole display is the button), `act` 
 - An Excel file is read in the browser. It is never sent, and no Excel file is in the repository: the example is made by `js/lists.js`.
 - No network requests in the trial, and it opens from `file://`: classic scripts, no modules, own fonts.
 - Raise `VERSION` in `js/engine.js` when the saved state changes shape. A running party then starts its draw over, with guests, codes and check-ins kept, so never merge such a change on the day.
+
+## The line to the server
+
+Venue wifi drops people without a word: the browser still says the line is open. Before this was built, a phone needed 28 seconds to notice, and the press was lost.
+
+- **A dead line is found by asking.** After 2 seconds of silence while a game runs, 15 at rest, `js/line.js` sends `ping`. No answer within four times the usual time opens a second line next to the first, and whichever speaks first is the line. So a wrong guess costs nothing on a slow network. Cloudflare answers `ping` by itself, without waking the server.
+- **A press counts once, never twice, and is not lost.** Each has a number `n`. The page keeps it until the server says `{"ok":n}` and sends it again on a new line. The server remembers the last number of each page. A phone gives up after 15 seconds, the check-in page after two minutes.
+- **A late press never lands on another question.** Everything a phone sends carries the `turn` it was looking at, and the server refuses it when the scene has changed.
+- **A press shows at once.** `phone.hope` says what it will change. The server's answer then takes its place, or takes it back.
+- **The server lets go of a phone that is silent for 75 seconds**, and the board plays for it. A simulated phone must therefore send `ping` too.
+- **Waiting times belong in `js/line.js` only**, at its top. Do not add a second reconnect somewhere else.
+
+`node tools/test.js line` runs `tests/line.test.js` (the rules, made-up clock), `tests/server.test.js` (the server's side) and `tests/weak.js` (a real page on a line that is slow or dies). Measured with 70 phones, the server is busy about 0.5% of the time and a message is about 1 KB, so there is nothing to win by making those smaller.
 
 ## Smooth on every phone
 

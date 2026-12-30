@@ -104,7 +104,9 @@ function count(trace, marks) {
             this.readyState = 1;
             window.line = this;
           }
-          send() {}
+          send(x) {
+            if (x === 'ping') setTimeout(() => this.onmessage && this.onmessage({ data: 'pong' }));
+          }
           close() {}
         };
       });

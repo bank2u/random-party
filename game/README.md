@@ -70,6 +70,10 @@ An iPhone with iOS 15 or newer, and an Android phone whose Chrome is version 88 
 
 Every scene of every game was looked at in Chrome 92 and in a current WebKit, the engine of every browser on an iPhone. Those ran on a computer, not on a phone.
 
+## When a phone loses its signal
+
+Guests need to do nothing. During a game the phone finds out within a few seconds, joins again by itself and sends what was pressed meanwhile. It counts once. A phone that slept joins again when it is looked at. If it takes longer than a second, the phone says so at the top. A press that arrives after the question has closed does not count, and the board plays for a guest whose phone stays away. The host, the big screen and the check-in page join again the same way.
+
 ## Before the night
 
 It has not been tried on real phones on the venue's network, on a real projector, on an iPhone with iOS 15, or in Firefox. Bring the oldest phone you can find, and also open the QR code from inside LINE, which has a browser of its own. An iPhone does not shake for a web page. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.

@@ -99,6 +99,7 @@ The big screen shows the seconds in its corner. Put the class `noclock` on somet
 | `todo(v, m)` | True while this guest has not answered: the last 3 seconds tick |
 | `cheer(v)` | True when a gold phone should also throw paper |
 | `does: { name(button, m) }` | The action of `<button data-a="name">`, without the id |
+| `hope(a, m)` | What this action will change in `m`, such as `{ pick: a.choice }`. The phone shows it at once, before the server has answered. Never a result, only what the guest did. For a press that cannot be taken back, a button with `class="sent" disabled` |
 | `wire(el, { act, again })` | Listeners for anything more than a button |
 
 **host**

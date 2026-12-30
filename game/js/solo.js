@@ -29,6 +29,7 @@
       m = null,
       v = null,
       was = null,
+      wish = null, // what a press will change, until the server has answered
       since = 0,
       late = true,
       tickAt = 0,
@@ -294,12 +295,13 @@
         was = null;
         key = '';
       }
-      m = { ...mine, alive: mine.v.alive.length > 0 };
       v = shown || { ...mine.v, lean: true, names: {}, final: [], out: [], swaps: [] };
+      const step = [v.r, v.phase, v.q, mine.id].join('/');
+      if (el.dataset.step !== step) wish = null;
+      m = { ...mine, ...wish, alive: mine.v.alive.length > 0 };
       shape = form();
       if (el.dataset.l !== shape) el.dataset.l = shape;
       el.classList.toggle('lean', !!v.lean);
-      const step = [v.r, v.phase, v.q, m.id].join('/');
       if (el.dataset.step !== step) {
         late = !el.dataset.step || !was;
         el.dataset.step = step;
@@ -399,6 +401,15 @@
     } else el.inert = true;
     return {
       render,
+      /* what this press will change for this guest, shown until the server has answered. The game says it in `hope` */
+      expect(a) {
+        const f = m && playing() && playing().hope;
+        wish = a.type === 'answer' && m.w ? { w: { ...m.w, risk: a.risk } } : (f && f(a, m)) || null;
+        return wish;
+      },
+      forget(x) {
+        if (x === wish) wish = null;
+      },
       /* true while the scene changes by its age alone, such as a drum roll. Otherwise only news and the seconds draw it again */
       moving() {
         const lasts = v && playing() && playing().lasts;

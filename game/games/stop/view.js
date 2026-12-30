@@ -118,6 +118,7 @@
       if (m.stand === 'out') return ['out', '', at, `${missed(m.by)}<br>${lost}`];
       return ['nervous', '', at, `${missed(m.by)}<br>${t(m.stand === 'in' ? 'yourNameSoon' : 'stop_phone_isItClose')}`];
     },
+    hope: () => ({ stopped: true }),
     /* the moment of the touch counts, so not a click, which comes when the finger lifts */
     wire(el, { act, stage }) {
       const press = (e) => {

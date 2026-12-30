@@ -16,12 +16,7 @@
     return null;
   };
   const CRED = { phone: 'code', checkin: 'checkin' }[page] || 'key';
-  let ws = null,
-    cred = store(CRED),
-    heard = 0,
-    wait = 500,
-    again = 0,
-    joined = false,
+  let cred = store(CRED),
     last = null,
     at = 0;
 
@@ -44,78 +39,40 @@
     $('net').textContent = key ? t(key) : '';
     $('net').dataset.k = key || '';
   }
-  function connect() {
-    clearTimeout(again);
-    if (!cred) return gate();
-    const w = (ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'));
-    heard = Date.now();
-    w.onopen = () => w.send(JSON.stringify({ hello: page, code: cred, key: cred }));
-    w.onmessage = (e) => {
-      if (w !== ws) return;
-      heard = Date.now();
-      if (e.data === 'pong') return;
-      const m = JSON.parse(e.data);
-      if (m.no) {
-        cred = null;
-        ws = null;
-        store(CRED, null);
-        last = null;
-        w.close();
-        return gate({ code: 'badCode', key: 'badKey', nokey: 'noKey' }[m.no]);
-      }
-      wait = 500;
-      joined = true;
-      net('');
-      $('gate').hidden = true;
+  const line = root.Line.make({
+    socket: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
+    hello: () => cred && { hello: page, code: cred, key: cred },
+    keep: { phone: 15000, checkin: 120000 }[page], // the server refuses a phone's press when the scene has changed since
+    trouble: net,
+    busy() {
+      const v = last && (last.v || (last.m && last.m.v) || (last.d && last.d.view));
+      return !!v && !v.paused && !['lobby', 'intro', 'winners', 'settled', 'end'].includes(v.phase);
+    },
+    refused(why) {
+      out();
+      gate({ code: 'badCode', key: 'badKey', nokey: 'noKey' }[why]);
+    },
+    news(m) {
+      if ($('gate').hidden === false) $('gate').hidden = true;
       last = m;
       at = performance.now();
       show();
-    };
-    w.onclose = (e) => {
-      if (w !== ws) return;
-      if (e.code === 4001) {
-        ws = null;
-        cred = null;
-        store(CRED, null);
-        last = null;
-        return gate('badCode');
-      }
-      net(joined ? 'offline' : 'noServer');
-      again = setTimeout(connect, wait + Math.random() * 400);
-      wait = Math.min(5000, wait * 1.7);
-    };
+    },
+  });
+  const send = line.send;
+  function out() {
+    cred = null;
+    store(CRED, null);
+    last = null;
+    line.stop();
   }
-  const send = (a) => {
-    if (!ws || ws.readyState !== 1) {
-      net('offline');
-      return false;
-    }
-    ws.send(JSON.stringify({ a }));
-    return true;
-  };
-  setInterval(() => {
-    if (!ws || ws.readyState !== 1) return;
-    const v = last && (last.v || (last.m && last.m.v) || (last.d && last.d.view)),
-      quiet = v && v.left != null ? 5000 : 20000; // ask less often while nothing is counting: the free plan counts messages
-    if (Date.now() - heard > quiet + 9000) {
-      const w = ws;
-      w.onclose({ code: 1006 });
-      ws = null;
-      w.close();
-    } else if (Date.now() - heard > quiet) ws.send('ping');
-  }, 2500);
-  const wake = () => {
-    if (document.visibilityState === 'visible' && cred && (!ws || ws.readyState > 1)) {
-      wait = 500;
-      connect();
-    }
-  };
-  document.addEventListener('visibilitychange', wake);
-  addEventListener('online', wake);
+  setInterval(line.tick, 250);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && line.wake());
+  addEventListener('pageshow', () => line.wake());
+  addEventListener('focus', () => line.wake());
+  addEventListener('online', () => line.wake(true));
 
   function gate(why) {
-    joined = false;
-    net('');
     hide();
     $('gate').hidden = false;
     document.querySelector('.wrong').textContent = why ? t(why) : '';
@@ -128,9 +85,8 @@
     if (!v) return;
     cred = v;
     store(CRED, v);
-    wait = 500;
     document.querySelector('.wrong').textContent = '';
-    connect();
+    line.start();
   };
 
   function words() {
@@ -178,7 +134,16 @@
       loud = store('quiet') !== '1';
     const foot = document.querySelector('.foot'),
       CALM = ['lobby', 'intro', 'settled', 'end'];
-    const solo = root.Solo.make($('solo'), send);
+    /* a press shows at once. The server's answer then takes its place, or takes it back */
+    const solo = root.Solo.make($('solo'), (a) => {
+      const wish = solo.expect(a);
+      const ok = send({ ...a, turn: last.turn }, () => {
+        solo.forget(wish);
+        if (last) draw();
+      });
+      draw();
+      return ok;
+    });
     const draw = () => {
       const left = last.m.v.left,
         m =
@@ -231,12 +196,7 @@
     addEventListener('resize', again);
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', again); // sizes were measured with other letters
     $('leave').onclick = () => {
-      const w = ws;
-      ws = null;
-      cred = null;
-      store(CRED, null);
-      last = null;
-      if (w) w.close();
+      out();
       gate();
     };
     let lock = null;
@@ -393,5 +353,6 @@
   }
   words();
   hide();
-  connect();
+  if (cred) line.start();
+  else gate();
 })(globalThis);

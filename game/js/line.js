@@ -1,0 +1,203 @@
+/* The line to the server. It joins, notices by itself when the line is dead, joins again, and never loses a press.
+   No page and no timers in here, only `tick`, so tests/line.test.js can run it with a made-up clock and a made-up line.
+
+   A phone's line often dies without a word: the wifi hands over, the screen was off, a lift. The browser then says nothing for
+   minutes. So we ask (`ping`), and when no answer comes in time we open a second line next to the first. Whichever speaks first
+   is the line. So a wrong guess costs nothing, and a slow network keeps the time it needs. */
+(function (root) {
+  'use strict';
+  const PLAY = 2000, // silence before we ask, while a game runs
+    REST = 15000, // and while nothing does. Also how often we show the server that we are still here
+    PATIENCE = [1500, 8000], // how long an answer may take: four times what it usually takes, between these two
+    MORE = 4000, // a new line that says nothing for so long gets another one next to it
+    MOST = 4, // so many at once, then the oldest is given up
+    AGAIN = [250, 3000], // the pause after a line that was refused. Doubles, and differs a little, so that 70 phones do not come at once
+    ASLEEP = 4000, // no tick for so long: the phone was asleep, and its line is not to be trusted
+    SAY = 1200; // a line that is back sooner is not worth a word
+
+  /* io: { socket(): a new WebSocket, hello(): what to say first or null when nobody is signed in, news(m), refused(why),
+     trouble(word key or ''), busy(): a game runs, keep: how many ms a press may wait for a line, now, rand } */
+  function make(io) {
+    const now = io.now || Date.now,
+      rand = io.rand || Math.random,
+      some = () => Math.floor(rand() * 1e9).toString(36),
+      me = some() + some(); // this page, so the server can tell a second try from a second press
+    let ws = null, // the line that speaks
+      tries = [], // new ones that have said nothing yet, the oldest first
+      dialled = 0, // when the last one was opened
+      heard = 0,
+      asked = 0, // when we asked and have no answer yet
+      pinged = 0,
+      rtt = 300,
+      doubt = 0, // how often in a row an answer was late
+      fails = 0,
+      due = 0, // when to try again
+      down = 0, // since when the line is gone or in doubt, 0 while all is well
+      beat = 0,
+      ever = false,
+      told = '',
+      count = 0,
+      owed = []; // presses that the server has not confirmed: { n, a, at, sent, done }
+
+    function drop(w) {
+      tries = tries.filter((x) => x !== w);
+      if (ws === w) ws = null;
+      w.onopen = w.onmessage = w.onclose = null;
+      try {
+        w.close();
+      } catch (e) {
+        /* it never opened */
+      }
+    }
+    function dial() {
+      const t = (dialled = now());
+      if (!down) down = t;
+      if (tries.length >= MOST) drop(tries[0]);
+      let w;
+      try {
+        w = io.socket();
+      } catch (e) {
+        return lost();
+      }
+      tries.push(w);
+      w.onopen = () => {
+        w.open = true;
+        w.send(JSON.stringify({ ...io.hello(), me }));
+      };
+      w.onmessage = (e) => hear(w, e.data);
+      w.onclose = (e) => {
+        drop(w);
+        if (e.code === 4001) io.refused('code');
+        else lost();
+      };
+    }
+    /* a line was closed. The next one comes a little later, unless another is on its way */
+    function lost() {
+      if (ws || tries.length) return;
+      if (!down) down = now();
+      due = now() + Math.min(AGAIN[1], AGAIN[0] * 2 ** fails) * (0.5 + rand());
+      fails++;
+    }
+    function hear(w, text) {
+      const t = now(),
+        first = w !== ws;
+      if (first) {
+        for (const x of [ws, ...tries]) if (x && x !== w) drop(x);
+        tries = [];
+        ws = w;
+        pinged = t;
+        asked = 0;
+      } else for (const x of tries.slice()) if (!x.open) drop(x); // it lives after all. One that has said hello takes over in a moment
+      heard = t;
+      down = 0;
+      if (text === 'pong') {
+        if (asked) took(t - asked);
+        asked = 0;
+        return tell(t);
+      }
+      asked = 0;
+      const m = JSON.parse(text);
+      if (m.no) return io.refused(m.no);
+      if (m.ok) {
+        const x = owed.find((y) => y.n === m.ok);
+        owed = owed.filter((y) => y !== x);
+        if (x) took(t - x.sent);
+        if (x && x.done) x.done();
+        return tell(t);
+      }
+      if (first) {
+        ever = true;
+        for (const x of owed) say(x); // what was pressed meanwhile, in the same order
+      }
+      tell(t);
+      io.news(m);
+    }
+    /* how long an answer took: slower counts at once, faster bit by bit */
+    function took(ms) {
+      rtt = Math.max(ms, rtt * 0.7 + ms * 0.3);
+      doubt = 0;
+    }
+    function say(x) {
+      x.sent = now();
+      ws.send(JSON.stringify({ a: x.a, n: x.n }));
+    }
+    function ping(t) {
+      if (asked) return;
+      asked = pinged = t;
+      ws.send('ping');
+    }
+    function tell(t) {
+      const late = down ? t - down > SAY : owed.length && t - owed[0].at > 2 * SAY,
+        word = ever ? (late ? 'offline' : '') : fails || (late && t - down > MORE) ? 'noServer' : '';
+      if (word !== told) io.trouble((told = word));
+    }
+    /* call it about four times a second */
+    function tick() {
+      const t = now();
+      if (t < beat - 1000) {
+        // somebody set the clock of the phone back
+        dialled = pinged = heard = t;
+        if (asked) asked = t;
+        if (down) down = t;
+        due = Math.min(due, t);
+        for (const x of owed) x.at = x.sent = t;
+      }
+      beat = t;
+      if (!io.hello()) return;
+      const old = owed.filter((x) => t - x.at > (io.keep || 10000));
+      owed = owed.filter((x) => !old.includes(x));
+      for (const x of old) if (x.done) x.done();
+
+      const patience = Math.min(PATIENCE[1], Math.max(PATIENCE[0], rtt * 4)) * 1.5 ** Math.min(doubt, 3);
+      if (!ws) {
+        if (tries.length ? t - dialled > MORE : t >= due) dial();
+      } else {
+        if (fails && t - dialled > 5000) fails = 0; // this one holds
+        if ((asked && t - asked > patience) || owed.some((x) => x.sent && t - x.sent > patience)) {
+          if (!tries.length || t - dialled > MORE) {
+            if (!tries.length) doubt++;
+            dial();
+          }
+        } else if (t - Math.max(heard, pinged) > (io.busy() ? PLAY : REST) || t - pinged > REST) ping(t);
+      }
+      tell(t);
+    }
+    return {
+      tick,
+      start() {
+        fails = due = 0;
+        dial();
+      },
+      stop() {
+        for (const x of [ws, ...tries]) if (x) drop(x);
+        const old = owed;
+        owed = [];
+        fails = due = down = asked = 0;
+        ever = false;
+        for (const x of old) if (x.done) x.done();
+        if (told) io.trouble((told = ''));
+      },
+      /* the page is looked at again, or the network is back (`fresh`) */
+      wake(fresh) {
+        const t = now(),
+          slept = t - beat > ASLEEP;
+        if (!io.hello()) return;
+        if (ws) ping(t);
+        if ((fresh || slept || !ws) && t - dialled > 1000) {
+          fails = 0;
+          dial(); // several of these come together, and one new line is enough
+        }
+        tick();
+      },
+      /* false when nobody is signed in. Without a line it waits for one. `done`: the server has it, or it is too late */
+      send(a, done) {
+        if (!io.hello()) return false;
+        const x = { n: ++count, a, at: now(), sent: 0, done };
+        owed.push(x);
+        if (ws) say(x);
+        return true;
+      },
+    };
+  }
+  root.Line = { make };
+})(globalThis);

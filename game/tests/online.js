@@ -19,7 +19,7 @@ const [url, key, folder, some, mode] = process.argv.slice(2),
 const join = (hello, on, origin = url) => {
   const w = new WebSocket(wsUrl, { headers: { Origin: origin } });
   w.onopen = () => w.send(JSON.stringify(hello));
-  w.onmessage = (e) => on(JSON.parse(e.data), w);
+  w.onmessage = (e) => e.data !== 'pong' && on(JSON.parse(e.data), w);
   w.onerror = () => {};
   return w;
 };
@@ -64,6 +64,7 @@ function bot(code, seen) {
       if (v.phase === 'offer' && x.m.w) say({ type: 'answer', risk: Math.random() < 0.3 }, 500);
     });
   };
+  setInterval(() => b.ws.readyState === 1 && b.ws.send('ping'), 15000); // as js/line.js does: the server lets go of a phone that is silent
   b.open();
   return b;
 }

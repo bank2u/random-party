@@ -111,7 +111,8 @@
     live(v, m, { $, put, shape, svg }) {
       const p = v.phase,
         price = v.chart ? now(v) : m.v.price;
-      put('.px', m.v.price != null ? t('sell_phone_buttonPrice', T.baht(m.v.price)) : '');
+      const asked = m.selling || m.v.price; // the price you pressed stays on the button until the sale is in
+      put('.px', asked != null ? t('sell_phone_buttonPrice', T.baht(asked)) : '');
       if ($('.price') && price != null) {
         put('.price', p === 'closed' ? t('sell_all_closed') : T.baht(price));
         $('.price').classList.toggle('long', p === 'closed');
@@ -150,7 +151,7 @@
               '',
               '',
               '',
-              `<button data-a="sell" class="k sell"><b>${t('sell_all_sellNow')}</b><span class="px"></span></button>`,
+              `<button data-a="sell" class="k sell ${m.selling ? 'sent" disabled' : '"'}><b>${t('sell_all_sellNow')}</b><span class="px"></span></button>`,
             ];
       const at = t('sell_all_youSoldAt', T.baht(m.sale.p));
       if (v.phase === 'closed')
@@ -166,6 +167,7 @@
       }[m.stand];
     },
     does: { sell: (b, m) => ({ type: 'sell', beat: m.v.beat }) },
+    hope: (a, m) => ({ selling: m.v.price }),
   };
 
   /* ---- the host's desk ---- */

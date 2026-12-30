@@ -85,6 +85,7 @@
       return m.top ? ['nervous', '', said, t('yourNameSoon')] : ['out', '', said, lost];
     },
     todo: (v, m) => v.phase === 'guess' && m.pool && !m.guess,
+    hope: (a) => (/^\d+$/.test(a.n) ? { guess: { n: +a.n } } : null),
     wire(el, { act, again }) {
       const key = (b) => {
         const n = el.querySelector('.ask2').n;

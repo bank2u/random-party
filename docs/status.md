@@ -8,7 +8,7 @@ Keep this page short. Remove what is done.
 
 ## Not tested
 
-- Lucky draw: real phones on the venue's network, sound and shaking on many phones at once (an iPhone does not shake for a web page), a real projector and its sound, a clicker, an iPhone with iOS 15 (only a current WebKit on a computer), LINE's own browser, Firefox, the server on Cloudflare itself, and the example file opened in Excel itself. If the internet fails at the venue, the real party cannot be played.
+- Lucky draw: real phones on the venue's network (a weak line was only imitated on a computer), sound and shaking on many phones at once (an iPhone does not shake for a web page), a real projector and its sound, a clicker, an iPhone with iOS 15 (only a current WebKit on a computer), LINE's own browser, Firefox, the server on Cloudflare itself, and the example file opened in Excel itself. If the internet fails at the venue, the real party cannot be played.
 - Gift board: a real projector, a presentation clicker, sound in the room, Safari, Firefox, and a file saved by Excel itself.
 
 ## Ideas, not agreed
