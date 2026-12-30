@@ -161,8 +161,7 @@ async function online(names) {
     // fetched once, before any server: four npx at the same time install into one folder and delete each other's files
     execSync('npx --yes wrangler --version', { cwd: path.join(root, 'game'), env, stdio: 'pipe' });
     await (only ? online([only]) : Promise.all(games.map((g) => online([g]))));
-  }
-  else if (games.includes(what)) await Promise.all([rules([what]), browser(what)]);
+  } else if (games.includes(what)) await Promise.all([rules([what]), browser(what)]);
   else throw new Error('Say nothing, or one of: rules, board, trial, online, ' + games.join(', '));
   process.exit(failed ? 1 : 0);
 })().catch((e) => {
