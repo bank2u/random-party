@@ -19,12 +19,14 @@
 .shown .side{padding:26px 110px 0 80px}
 .shown .s1{padding:26px 80px 0 130px}
 .shown .side strong{font-weight:600}
+.shown .side p{position:absolute;top:152px;padding:4px 24px;border-radius:12px;background:var(--ink);color:var(--butter);font-size:44px;font-weight:600}
+#screen .shown .side{position:relative}
 #screen .s0.lose{background:#6990aa;color:var(--ink)}
 #screen .s1.lose{background:#7d2414}
 /* on a screen wider than 16 to 9 the two sheets run on to the edges */
 .sides{--l:var(--sky);--r:var(--red)}
-.sides:has(.s0.lose){--l:#6990aa}
-.sides:has(.s1.lose){--r:#7d2414}
+.sides.lose0{--l:#6990aa}
+.sides.lose1{--r:#7d2414}
 .sides::before,.sides::after{content:"";position:absolute;top:0;bottom:0;width:961px;right:calc(100% - 1px);background:var(--l)}
 .sides::after{right:auto;left:calc(100% - 1px);background:var(--r)}
 [data-phase=reveal] .who.inky b{color:inherit}
@@ -32,8 +34,8 @@
 
 /* ---- a phone: --u is one pixel of 390 x 620 ---- */
 /* full: two sheets of paper, cut on a slant, are the two answers */
-.solo:has(.split:not(.told)) .dock{display:none}
-.solo:has(.split){--bg:var(--sky);--fg:var(--ink);--panel:var(--ink)}
+.solo[data-has~=split]:not([data-has~=told]) .dock{display:none}
+.solo[data-has~=split]{--bg:var(--sky);--fg:var(--ink);--panel:var(--ink)}
 .solo .split{flex:1;min-height:0;display:flex;flex-direction:column}
 .solo .mid2{order:-1;flex:none;padding:0 calc(var(--u)*84) 0 var(--side)}
 .solo .said2{font-size:var(--t3)}
@@ -49,15 +51,21 @@
 .solo .here svg{width:100%;height:100%;overflow:visible;animation:hop .5s ease-in-out infinite alternate}
 .solo .half[aria-pressed=true]{flex-grow:1.6}
 .solo .half[aria-pressed=true] .here{display:block}
-.solo .half[aria-pressed=true]:has(.num){flex-direction:row;gap:calc(var(--u)*22)}
+.solo .half.short[aria-pressed=true]{flex-direction:row;gap:calc(var(--u)*22)}
 .solo .half[aria-pressed=true] .here:nth-child(2){max-width:46%}
 .solo .split:is([data-on="0"],[data-on="1"]) .half.s0[aria-pressed=false],.solo .half.s0:disabled[aria-pressed=false],.solo .half.s0.lose{background:#6990aa;color:var(--ink)}
 .solo .split:is([data-on="0"],[data-on="1"]) .half.s1[aria-pressed=false],.solo .half.s1:disabled[aria-pressed=false],.solo .half.s1.lose{background:#7d2414}
 .solo .half .n{font-size:calc(var(--u)*110);line-height:.95;font-variant-numeric:tabular-nums}
-.solo .half:has(.n) b{font-size:var(--t3)}
-.solo .lose .pile{display:none}
-.solo .lose .n{font-size:calc(var(--u)*46)}
-.solo .pile{display:flex;flex-wrap:wrap;justify-content:center;gap:0 calc(var(--u)*3);overflow:hidden;min-height:0}
+.solo .told .half b{font-size:var(--t3)}
+.solo .told .half{transition:none}
+.solo .told .win{flex-grow:3}
+.solo .told .hope{flex-grow:1.2}
+.solo .split.told{background:#7d2414}   /* under the lower sheet while it slides */
+.solo .told .mid2{background:var(--sky)}
+.solo .told .tally2:empty{display:none}
+.solo :is(.lose,.hope) .pile{display:none}
+.solo :is(.lose,.hope) .n{font-size:calc(var(--u)*46)}
+.solo .pile{padding:calc(var(--u)*4);display:flex;flex-wrap:wrap;justify-content:center;gap:0 calc(var(--u)*3);overflow:hidden;min-height:0}
 .solo .pile i{width:calc(var(--u)*38)}
 .solo .sides2{display:grid;grid-template-rows:1fr 1.25fr;margin:0 calc(var(--side)*-1)}
 .sides2 span{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*4);background:var(--sky)}

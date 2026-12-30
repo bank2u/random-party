@@ -1,8 +1,10 @@
 /* A guest's phone: a cut-paper poster that is played with one thumb. --u is one pixel of a 390 x 620 phone.
    Type has five sizes, 15 18 24 34 60, and only the one thing that matters now may be larger. */
 .solo,.solo *{box-sizing:border-box}
-.solo{--bg:var(--red);--fg:#fff;--panel:var(--ink);container-type:size;position:relative;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:500 18px/1.35 Mitr,Tahoma,sans-serif;text-align:left;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color .25s}
-.solo>*{--u:min(100cqw/390,100cqh/620);--t1:calc(var(--u)*15);--t2:calc(var(--u)*18);--t3:calc(var(--u)*24);--t4:calc(var(--u)*34);--t5:calc(var(--u)*60);--side:calc(var(--u)*24);--foot:max(calc(var(--u)*16),env(safe-area-inset-bottom))}
+.solo{--bg:var(--red);--fg:#fff;--panel:var(--ink);container-type:size;position:relative;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:500 18px/1.35 Mitr,Tahoma,sans-serif;text-align:left;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color .25s;touch-action:manipulation}
+.solo{--cw:1vw;--ch:1vh}   /* a hundredth of the phone's display. solo.js measures it for a browser that has no container units: an iPhone before iOS 16, Chrome before 105 */
+@supports (width:1cqw){.solo>*{--cw:1cqw;--ch:1cqh}}
+.solo>*{--u:min(var(--cw)*100/390,var(--ch)*100/620);--t1:calc(var(--u)*15);--t2:calc(var(--u)*18);--t3:calc(var(--u)*24);--t4:calc(var(--u)*34);--t5:calc(var(--u)*60);--side:calc(var(--u)*24);--foot:max(calc(var(--u)*16),env(safe-area-inset-bottom))}
 .solo[data-ground=sky]{--bg:var(--sky);--fg:var(--ink)}
 .solo[data-ground=pink]{--bg:var(--pink);--fg:var(--ink)}
 .solo[data-ground=ink]{--bg:var(--ink);--panel:var(--night)}
@@ -48,15 +50,15 @@
 .solo[data-l=hero] .say{order:1;flex:none;position:relative;z-index:2;padding:calc(var(--u)*4) var(--side) 0}
 .solo[data-l=hero] .say h2{font-size:var(--t4);line-height:1.25;color:inherit}
 .solo[data-l=hero] .say p{font-size:var(--t2);margin-top:calc(var(--u)*4)}
-.solo[data-l=hero]:has(.prize) .say h2{font-size:calc(var(--u)*68);line-height:1.1}
+.solo[data-l=hero][data-has~=prize] .say h2{font-size:calc(var(--u)*68);line-height:1.1}
 .solo[data-l=hero] .star,.solo[data-l=act] .star:not(:empty){order:2;position:relative;display:block;flex:1 1 0;min-height:0;padding:calc(var(--u)*18) 0 calc(var(--u)*10)}
 .solo .star>svg{position:relative;margin:auto;max-width:calc(var(--u)*320)}
 .solo .star .burst{display:none}
-.solo[data-l=hero]:has(.prize) .star .burst{display:block;position:absolute;left:50%;top:50%;width:calc(var(--u)*410);max-width:none;height:140%;translate:-50% -50%;fill:var(--red);animation:none}
-.solo[data-l=hero] .stage{order:3;flex:0 1 auto;position:relative;z-index:1;max-height:30cqh;justify-content:flex-start;padding-top:0;padding-bottom:var(--foot)}
-.solo[data-l=hero] .stage:has(.heads){max-height:47cqh}
-.solo[data-l=hero]:has(.keys) .stage{display:none}
-.solo[data-l=hero]:has(.prize) .stage{max-height:24cqh;padding-bottom:calc(var(--u)*24)}
+.solo[data-l=hero][data-has~=prize] .star .burst{display:block;position:absolute;left:50%;top:50%;width:calc(var(--u)*410);max-width:none;height:140%;transform:translate(-50%,-50%);fill:var(--red);animation:none}
+.solo[data-l=hero] .stage{order:3;flex:0 1 auto;position:relative;z-index:1;max-height:calc(var(--ch)*30);justify-content:flex-start;padding-top:0;padding-bottom:var(--foot)}
+.solo[data-l=hero][data-has~=heads] .stage{max-height:calc(var(--ch)*47)}
+.solo[data-l=hero][data-has~=keys] .stage{display:none}
+.solo[data-l=hero][data-has~=prize] .stage{max-height:calc(var(--ch)*24);padding-bottom:calc(var(--u)*24)}
 .solo .prize{order:4;flex:none;position:relative;z-index:3;display:grid;gap:calc(var(--u)*2);margin-top:calc(var(--u)*-12);padding:calc(var(--u)*30) var(--side) calc(var(--u)*24 + env(safe-area-inset-bottom));background:var(--ink);color:#fff;clip-path:polygon(0 calc(var(--u)*14),100% 0,100% 100%,0 100%)}
 .solo .prize b{font-size:calc(var(--u)*var(--fs));line-height:1.2;color:var(--butter);overflow-wrap:anywhere}
 .solo .keys{order:5;flex:none;display:grid;gap:calc(var(--u)*10);padding:0 var(--side) var(--foot);background:var(--ink)}
@@ -66,7 +68,7 @@
 .solo .k:active,.solo .keys9 button:active{transform:scale(.97)}
 /* before it starts: your name as large as it fits, and you on a circle of sky */
 .solo[data-l=hero][data-ground=red]:not([data-tone=gold]) .star{margin-bottom:calc(var(--u)*-50)}
-.solo[data-l=hero][data-ground=red]:not([data-tone=gold]) .star::before{content:"";position:absolute;left:50%;top:0;width:calc(var(--u)*480);aspect-ratio:1;translate:-50% 0;border-radius:50%;background:var(--sky)}
+.solo[data-l=hero][data-ground=red]:not([data-tone=gold]) .star::before{content:"";position:absolute;left:50%;top:0;width:calc(var(--u)*480);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:var(--sky)}
 .solo[data-ground=red] .star>svg{max-width:calc(var(--u)*380)}
 .solo[data-l=hero] .stage[data-p=lobby]{order:0;padding:0 var(--side);font-size:var(--t2)}
 
@@ -82,7 +84,7 @@
 .solo .heads li{min-width:0;transition:opacity .4s}
 .solo .heads svg,.solo .pile svg,.solo .swarm svg{display:block;width:100%;aspect-ratio:240/214;max-height:calc(var(--u)*92);overflow:visible}
 .solo .heads b{display:block;font-size:var(--t1);font-weight:500;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.solo[data-l=hero] .heads svg{width:auto;max-width:100%;margin:auto;height:min(calc(var(--u)*92),calc((47cqh - var(--foot) - var(--u)*14)/var(--rows) - var(--t1)*1.4 - var(--u)*8))}   /* every row fits, however many are still in */
+.solo[data-l=hero] .heads svg{width:auto;max-width:100%;margin:auto;height:min(calc(var(--u)*92),calc((var(--ch)*47 - var(--foot) - var(--u)*14)/var(--rows) - var(--t1)*1.4 - var(--u)*8))}   /* every row fits, however many are still in */
 .solo .heads.tiny b{display:none}
 .solo :is(.heads,.pile,.swarm) .mine svg{border-radius:50%;background:#fff;box-shadow:0 0 0 calc(var(--u)*4) #fff}
 .solo .heads .off{opacity:.2}
@@ -106,14 +108,14 @@
 .solo .sum{font-size:calc(var(--u)*76);line-height:1.05;font-variant-numeric:tabular-nums}
 .solo .ans{font-size:var(--t3);font-weight:600}
 /* more than seven places: the rows need the room */
-.solo .stage:has(.top li:nth-child(8)){gap:calc(var(--u)*6);padding-top:0}
-.solo .stage:has(.top li:nth-child(8)) .sum{font-size:calc(var(--u)*44)}
-.solo .stage:has(.top li:nth-child(8)) .top{gap:calc(var(--u)*3)}
+.solo .stage.many{gap:calc(var(--u)*6);padding-top:0}
+.solo .stage.many .sum{font-size:calc(var(--u)*44)}
+.solo .stage.many .top{gap:calc(var(--u)*3)}
 
 .solo .luck{flex:0 0 auto;display:grid;gap:calc(var(--u)*6)}
-.solo .luck li{display:grid;grid-template-columns:calc(var(--u)*46) minmax(0,1fr) auto;gap:0 calc(var(--u)*12);align-items:center;align-content:center;min-height:calc(var(--u)*58);padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*10);background:color-mix(in srgb,currentColor 11%,transparent);line-height:1.25}
+.solo .luck li{display:grid;grid-template-columns:calc(var(--u)*46) minmax(0,1fr) auto;gap:0 calc(var(--u)*12);align-items:center;align-content:center;min-height:calc(var(--u)*58);padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*10);background:rgba(128,128,128,.2);background:color-mix(in srgb,currentColor 11%,transparent);line-height:1.25}
 .solo .luck svg{width:100%;overflow:visible}
-.solo .luck li:has(small) svg{grid-row:span 2}
+.solo .luck .two svg{grid-row:span 2}
 .solo .luck b{font-size:var(--t2)}
 .solo .luck span{text-align:right;max-width:calc(var(--u)*170);font-size:var(--t1)}
 .solo .luck small{grid-column:2/-1;font-size:var(--t1)}
@@ -137,9 +139,9 @@
 .solo .poster .lead{margin-top:calc(var(--u)*6)}
 .solo .gifts2{display:flex;flex-wrap:wrap;gap:calc(var(--u)*6)}
 .solo .gifts2 li{padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*6);background:#fff;color:var(--ink);font-size:calc(var(--u)*16)}
-.solo:has(.gifts2 li:nth-child(6)) .stage{gap:calc(var(--u)*8)}
-.solo:has(.gifts2 li:nth-child(6)) .gifts2 li{padding:calc(var(--u)*3) calc(var(--u)*9);font-size:var(--t1)}
-.solo:has(.gifts2 li:nth-child(6)) .demo{flex-basis:calc(var(--u)*150)}
+.solo[data-has~=gifts6] .stage{gap:calc(var(--u)*8)}
+.solo[data-has~=gifts6] .gifts2 li{padding:calc(var(--u)*3) calc(var(--u)*9);font-size:var(--t1)}
+.solo[data-has~=gifts6] .demo{flex-basis:calc(var(--u)*150)}
 .solo .demo{flex:0 1 calc(var(--u)*220);min-height:0;overflow:visible}
 .solo svg.demo{width:calc(100% + var(--side)*2);margin:0 calc(var(--side)*-1)}
 .demo svg{display:block;overflow:visible}
@@ -148,7 +150,7 @@
 .solo .hush{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgb(27 26 30/.9);color:#fff;font-size:var(--t5);font-weight:600}
 .solo .bits{position:absolute;inset:0;z-index:5;overflow:hidden;pointer-events:none}
 .bits i{position:absolute;top:-20px;width:12px;height:16px;background:var(--c);animation:fall var(--t) var(--d) linear both}
-@keyframes fall{to{transform:translate(var(--x),110cqh) rotate(720deg)}}
+@keyframes fall{to{transform:translate(var(--x),calc(var(--ch)*110)) rotate(720deg)}}
 @media (prefers-reduced-motion:reduce) {
   .solo *{animation:none!important;transition:none!important}
 }

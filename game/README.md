@@ -51,7 +51,7 @@ The guest list and prizes can change only before the first round. Upload a newer
 
 ## The games
 
-- **Odd ones in.** Two choices and 20 seconds. The smaller side stays in, and whoever has not picked in time is out. Once no more than twice the number of prizes are left, the lights go out one by one until the winners remain. If everyone agrees, nobody is out. If the smaller side has fewer guests than prizes, all of it wins and the rest are drawn from the side that just went out.
+- **Odd ones in.** Two choices and 20 seconds. The smaller side stays in, and whoever has not picked in time is out. Once no more than twice the number of prizes are left, the lights go out one by one until the winners remain. If everyone agrees, nobody is out. If the smaller side has fewer guests than prizes, all of it wins and the rest are drawn at random from the other side. There are then no lights out, and every display says so: the smaller side reads You win!, the other side reads that it still has a chance and how many prizes are left, and it keeps its bright colour until they are drawn.
 - **Sell at the top.** One share each, one sale, 40 seconds. The highest prices win, the earlier sale on a tie. Whoever has not sold gets the closing price.
 - **Closest guess.** One question, answered with a number. The closest win, the earlier guess on a tie. The host writes the question and answer under Prizes until the question is shown. The answer in the trial is made up. Meant for the last round.
 - **Stop the clock.** Everyone gets the same time, between 8 and 13 seconds, such as 9.347. The clock can be seen for 3 seconds and then hides. One press each, and the closest win, early or late. Whoever never presses gives up the round. Each phone measures its own time, so a slow signal costs nothing. Then the best times show without their last digits, and the names come up from the last place.
@@ -64,9 +64,15 @@ At the desk, Space goes on, P pauses and T adds 10 seconds. The phone in the mid
 
 **Practice first.** Before any round, the Practice first button plays that game for real, with everyone's own phone, and gives no prizes. It is marked Practice on the big screen and on every phone. End practice returns to the same round, at any moment, and it can be played as often as you like. Closest guess practises with another question, so yours stays secret. Odd ones in keeps Floor 7 or Floor 8 for the real round. There is no practice when there are enough prizes for everyone left.
 
+## Which phones work
+
+An iPhone with iOS 15 or newer, and an Android phone whose Chrome is version 88 (2021) or newer, are what it is written for. An older phone may open the page and look broken: check that guest in with No phone and the board plays for them. The host's desk and the big screen need a browser from the last two years.
+
+Every scene of every game was looked at in Chrome 92 and in a current WebKit, the engine of every browser on an iPhone. Those ran on a computer, not on a phone.
+
 ## Before the night
 
-It has not been tried on real phones on the venue's network, on a real projector, or in Safari and Firefox. An iPhone does not shake for a web page. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.
+It has not been tried on real phones on the venue's network, on a real projector, on an iPhone with iOS 15, or in Firefox. Bring the oldest phone you can find, and also open the QR code from inside LINE, which has a browser of its own. An iPhone does not shake for a web page. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.
 
 ## Change it
 

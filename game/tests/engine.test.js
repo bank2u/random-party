@@ -343,3 +343,40 @@ test('a guest who said there is no phone is not waited for, until one connects',
   E.act(s, { type: 'here', id: 1, on: true, noPhone: true }, seeded(1));
   assert.ok(!p.noPhone, 'the phone is right there');
 });
+
+/* Guests bring phones of many ages. The oldest that must work is an iPhone with iOS 15 and Chrome 88, see AGENTS.md.
+   Each of these came later, and an older phone drops the whole line without a word */
+test('the page for guests uses nothing that an older phone does not know', () => {
+  const fs = require('node:fs'),
+    path = require('node:path'),
+    home = path.join(__dirname, '..'),
+    page = fs.readFileSync(path.join(home, 'play.html'), 'utf8'),
+    files = [...page.matchAll(/(?:href|src)="([^"]+\.(?:css|js))"/g)].map((m) => m[1]),
+    found = [];
+  assert.ok(files.length > 20);
+  const CSS = [
+      [/:has\(/, ':has(). Say it with a class, or with data-has from js/solo.js'],
+      [
+        /(?<!@supports \(width:)\b1?\d*cq[whib]\b/,
+        'container units. Use var(--cw) and var(--ch)',
+        /^@supports \(width:1cqw\)/,
+      ],
+      [/[;{\s](?:translate|rotate|scale):/, 'translate, rotate or scale by itself. Use transform'],
+      [/@layer|@container|@scope|&/, 'nesting, layers or container queries'],
+    ],
+    JS = [
+      [/\.at\(/, '.at()'],
+      [/Object\.(hasOwn|groupBy)\(/, 'Object.hasOwn or groupBy'],
+      [/structuredClone|\.findLast|\.toSorted|\.toReversed|\.toSpliced|randomUUID|AbortSignal/, 'a new function'],
+      [/\(\?<[=!]/, 'a look behind in a pattern, which stops the whole file on an iPhone before 16.4'],
+    ];
+  for (const f of files)
+    for (const [i, line] of fs.readFileSync(path.join(home, f), 'utf8').split('\n').entries()) {
+      for (const [bad, why, but] of f.endsWith('.css') ? CSS : JS)
+        if (bad.test(line) && !(but && but.test(line))) found.push(`${f}:${i + 1} ${why}`);
+      const tall = /([a-z-]+):[^;}]*\ddvh/.exec(line);
+      if (tall && !new RegExp(tall[1] + ':[^;}]*\\dvh[^;}]*;').test(line))
+        found.push(`${f}:${i + 1} dvh without vh before it`);
+    }
+  assert.deepEqual(found, []);
+});

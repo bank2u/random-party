@@ -88,6 +88,47 @@ const lit =
     await p.context().close();
   };
 
+/* the smaller side has fewer people than there are prizes: both sides are told what happens to them, and it fits */
+const few = async ({ open, press, phase, assert }) => {
+  const p = await open(390, 844, { reducedMotion: 'reduce' });
+  for (const lang of ['en', 'th']) {
+    for (const [phones, small, mine, key] of [
+      [true, 4, true, 'youWin'],
+      [true, 4, false, 'minority_phone_spareForYou'],
+      [true, 7, false, 'outThisRound'],
+      [false, 4, true, 'minority_screen_spareHere'],
+    ]) {
+      const words = await p.evaluate(
+        ([phones, small, mine, key]) => {
+          const s = Engine.create(Sample.make()),
+            go = () => Engine.act(s, { type: 'next' }, Math.random),
+            less = (i) => (mine ? i < small : i > 0 && i <= small);
+          s.rounds[0] = { ...s.rounds[0], game: 'minority', prizes: Array(7).fill('Cup|แก้ว') };
+          s.phones = phones;
+          go();
+          go();
+          s.g.alive.forEach((id, i) => Engine.act(s, { type: 'pick', id, choice: less(i) ? 0 : 1 }, Math.random));
+          Engine.tick(s, 20000, Math.random);
+          Trial.state = s;
+          return Text.t(key, 7 - small);
+        },
+        [phones, small, mine, key],
+      );
+      await p.waitForTimeout(400); // for the drawing: with reduced motion nothing slides
+      assert.equal(await phase(p), 'reveal');
+      const [said, over] = await p.evaluate((phones) => {
+        const e = document.querySelector(phones ? '.one' : '#screen'),
+          s = document.querySelector('.one .stage');
+        return [e.textContent, phones ? s.scrollHeight - s.clientHeight : 0];
+      }, phones);
+      assert.ok(said.includes(words), `${lang}, ${small} people: "${words}" is not in "${said}"`);
+      assert.ok(over <= 1, `${lang}, ${small} people: ${over} too tall`);
+    }
+    await press(p, '#lang');
+  }
+  await p.context().close();
+};
+
 module.exports = {
   wait: { pick: 9000, cut: 2500 },
   still: { reveal: 2100 },
@@ -95,5 +136,5 @@ module.exports = {
   online: (v) =>
     v.phase === 'pick' &&
     v.alive.length && { after: [200, 3200], a: () => ({ type: 'pick', choice: Math.random() < 0.5 ? 0 : 1 }) },
-  extra: [questions(1440, 900), questions(390, 844), lit(360, 640), lit(390, 844)],
+  extra: [questions(1440, 900), questions(390, 844), lit(360, 640), lit(390, 844), few],
 };

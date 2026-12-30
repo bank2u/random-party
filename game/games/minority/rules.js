@@ -108,6 +108,8 @@
       if (s.phase === 'reveal') {
         const quit = g.quit.filter((id) => !(id in g.picks) && v.pool.includes(id));
         Object.assign(v, { picks: { ...g.picks }, stay: g.res.stay, tie: !!g.res.tie, none: !!g.res.none, quit });
+        // no more people than prizes: all of them win, and this many prizes go to the side that lost
+        if (g.line && !cutTotal(s)) v.spare = need(s) - g.last;
       }
       if (s.phase === 'cut') {
         const out = g.line.slice(need(s), g.last).reverse().slice(0, g.cut);
@@ -120,8 +122,10 @@
       }
     },
     show: (v) =>
-      ['stay', 'tie', 'none', 'cutDone', 'final', 'out'].concat(v.phase === 'reveal' ? ['pool', 'picks', 'alive'] : []),
-    own: ['stay', 'cutDone'],
+      ['stay', 'tie', 'none', 'spare', 'cutDone', 'final', 'out'].concat(
+        v.phase === 'reveal' ? ['pool', 'picks', 'alive'] : [],
+      ),
+    own: ['stay', 'spare', 'cutDone'],
     mine: (s, id, v) => ({ pick: (s.g.picks || {})[id], quit: !!v.quit && v.quit.includes(id) }),
     desk: () => ['picks'],
   });

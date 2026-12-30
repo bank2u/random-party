@@ -1,0 +1,7 @@
+# Read by Cloudflare only. A font never changes under the same name, so a phone keeps it.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+# The guest's page: fetch the two fonts of its first words together with the page
+/play
+  Link: </fonts/mitr-thai-600-normal.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin
+  Link: </fonts/ibm-plex-sans-thai-thai-500-normal.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin

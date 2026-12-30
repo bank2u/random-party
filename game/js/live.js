@@ -32,8 +32,14 @@
     history.replaceState(null, '', location.pathname);
   } // the code does not stay in the address bar
 
+  const hidden = (i, on) => {
+    const e = typeof i === 'string' ? $(i) : i;
+    if (e.hidden !== on) e.hidden = on; // saying it again makes the browser look at the whole page again
+  };
+
   /* ---- the line to the server ---- */
   function net(key) {
+    if ($('net').dataset.k === (key || '')) return;
     $('net').hidden = !key;
     $('net').textContent = key ? t(key) : '';
     $('net').dataset.k = key || '';
@@ -131,7 +137,7 @@
     document.documentElement.lang = T.lang;
     for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
     $('lang').textContent = T.lang === 'th' ? 'English' : 'ไทย';
-    if ($('net').dataset.k) net($('net').dataset.k);
+    if ($('net').dataset.k) $('net').textContent = t($('net').dataset.k);
   }
   $('lang').onclick = () => {
     T.lang = T.lang === 'th' ? 'en' : 'th';
@@ -140,7 +146,7 @@
     relang();
     if (last) show();
   };
-  if ($('cast')) $('cast').innerHTML = root.Cast.sheet();
+  if ($('cast')) root.Cast.attach($('cast'));
 
   /* ---- the four pages ---- */
   let show, hide, relang;
@@ -179,14 +185,14 @@
           left == null || last.m.v.paused
             ? last.m
             : { ...last.m, v: { ...last.m.v, left: Math.max(0, left - (performance.now() - at)) } };
-      $('solo').hidden = false;
-      $('mute').hidden = !m.phones;
-      foot.hidden = !CALM.includes(m.v.phase); // nothing to hit by mistake next to the game's button
+      hidden('solo', false);
+      hidden('mute', !m.phones);
+      hidden(foot, !CALM.includes(m.v.phase)); // nothing to hit by mistake next to the game's button
       solo.render(m, m.phones ? { ...last.v, names } : null);
     };
     show = () => {
       if (last.names) names = last.names;
-      $('leave').hidden = false;
+      hidden('leave', false);
       draw();
     };
     hide = () => {
@@ -208,9 +214,22 @@
       Fx.sound.set(loud);
       hear();
     };
+    /* between two messages only the seconds and the first moments of a scene change by themselves */
+    let second = '';
     setInterval(() => {
-      if (last) draw();
+      if (!last) return;
+      const { left, paused } = last.m.v,
+        now = left == null || paused ? '' : Math.ceil(Math.max(0, left - (performance.now() - at)) / 500);
+      if (now === second && !solo.moving()) return;
+      second = now;
+      draw();
     }, 100);
+    const again = () => {
+      solo.relang();
+      if (last) draw();
+    };
+    addEventListener('resize', again);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', again); // sizes were measured with other letters
     $('leave').onclick = () => {
       const w = ws;
       ws = null;
@@ -243,9 +262,9 @@
     let started = false;
     Screen.attach($('screen'));
     show = () => {
-      $('empty').hidden = !last.empty;
-      $('screen').hidden = !!last.empty;
-      $('begin').hidden = started;
+      hidden('empty', !last.empty);
+      hidden('screen', !!last.empty);
+      hidden('begin', started);
       if (!last.empty) Screen.render(last.v);
       else Screen.reset();
     };

@@ -31,6 +31,8 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **Say plainly that a guest is out**, and kindly: sorry, you are out, no prize. The owner found the older words too soft to understand.
 - **Sell at the top does not write the highest price of the chart at the close.** It said little, and gave away the hidden digits of the best sales.
 - **A start that runs by itself counts down in numbers that fill the screen**, on the big screen and on every phone.
+- **Smooth comes before fine.** The owner accepts slightly plainer pictures if the game runs better, and guests bring many kinds of phones. So paper bits are drawn at half size, a phone rests between messages, and an iPhone with iOS 15 or Chrome 88 is the oldest that must work.
+- **Fewer people on the smaller side than prizes**: all of them win, and what is left is drawn from the other side. The rule is from the start. The owner asked how anyone would understand it, so every display now says it, and nobody is told they are out while they can still win.
 
 ## Lucky draw: look
 

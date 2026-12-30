@@ -30,23 +30,24 @@
       num = (n) => n.toFixed(1);
     const open = v.phase !== 'closed',
       beside = (n) => open && Math.abs(y(n) - 6 - y(last)) < size * 1.2; // the tag stands there
-    let out = rules
-      .map(
-        (n) =>
-          `<path class="rule" d="M0 ${num(y(n))}H${w}"/>${beside(n) ? '' : `<text x="${w - 8}" y="${num(y(n) - 6)}" text-anchor="end">${n}</text>`}`,
-      )
-      .join('');
+    // [what is done, what still moves]: a candle that is done is not drawn again
+    let done = rules.map((n) => `<path class="rule" d="M0 ${num(y(n))}H${w}"/>`).join(''),
+      moves = rules
+        .map((n) => (beside(n) ? '' : `<text x="${w - 8}" y="${num(y(n) - 6)}" text-anchor="end">${n}</text>`))
+        .join('');
     for (let i = 0; i * BEATS < Math.max(1, c.length - 1); i++) {
       const part = c.slice(i * BEATS, (i + 1) * BEATS + 1),
         a = part[0],
         b = part[part.length - 1],
         x = x0 + i * step,
         body = Math.max(3, Math.abs(y(a) - y(b)));
-      out += `<g class="${b < a ? 'fall' : 'rise'}"><path d="M${num(x + step * 0.45)} ${num(y(Math.max(...part)))}V${num(y(Math.min(...part)))}"/><rect x="${num(x)}" y="${num(y(Math.max(a, b)))}" width="${num(step * 0.9)}" height="${num(body)}" rx="1.5"/></g>`;
+      const candle = `<g class="${b < a ? 'fall' : 'rise'}"><path d="M${num(x + step * 0.45)} ${num(y(Math.max(...part)))}V${num(y(Math.min(...part)))}"/><rect x="${num(x)}" y="${num(y(Math.max(a, b)))}" width="${num(step * 0.9)}" height="${num(body)}" rx="1.5"/></g>`;
+      if (part.length > BEATS) done += candle;
+      else moves += candle;
     }
     if (open)
-      out += `<path class="now" d="M0 ${num(y(last))}H${w}"/><rect class="tag" x="${w - tag}" y="${num(y(last) - size * 0.8)}" width="${tag}" height="${size * 1.6}"/><text class="tagged" x="${w - tag / 2}" y="${num(y(last) + size * 0.36)}" text-anchor="middle" font-size="${size}">${T.baht(last)}</text>`;
-    return out;
+      moves += `<path class="now" d="M0 ${num(y(last))}H${w}"/><rect class="tag" x="${w - tag}" y="${num(y(last) - size * 0.8)}" width="${tag}" height="${size * 1.6}"/><text class="tagged" x="${w - tag / 2}" y="${num(y(last) + size * 0.36)}" text-anchor="middle" font-size="${size}">${T.baht(last)}</text>`;
+    return [done, moves];
   }
   const spot = (v, { w, h, x0, right }, i, n) => [x0 + (i / v.beats) * (w - x0 - right), scale(v, h).y(n)];
   const draw = (g, html) => {
@@ -54,6 +55,7 @@
     g.dataset.now = html;
     g.innerHTML = html;
   };
+  const paint = (svg, v, box) => candles(v, box).forEach((x, i) => draw(svg.children[i], x));
 
   /* ---- the big screen ---- */
   const BIG = { w: 1300, h: 550, x0: 4, right: 128, tag: 124, size: 34 };
@@ -63,14 +65,14 @@
       beside(v, (id) => v.phase === 'closed' || v.sold.includes(id), v.phase === 'bell' ? 'idle' : 'nervous'),
     build: (v, { head, board }) =>
       head(v, v.phase === 'closed' ? t('sell_all_closed') : ' ') +
-      `<div class="plot low"><svg class="chart candles" viewBox="0 0 ${BIG.w} ${BIG.h}" style="width:${BIG.w}px;height:${BIG.h}px"><g></g></svg></div>` +
+      `<div class="plot low"><svg class="chart candles" viewBox="0 0 ${BIG.w} ${BIG.h}" style="width:${BIG.w}px;height:${BIG.h}px"><g></g><g></g></svg></div>` +
       board(t('sell_screen_bestSales')),
     live(v, { $, text }) {
       if (v.phase === 'trade') {
         text('header h1', t('sell_screen_price', T.baht(now(v))));
         $('header h1').style.fontSize = '112px';
       }
-      if ($('.candles')) draw($('.candles g'), candles(v, BIG));
+      if ($('.candles')) paint($('.candles'), v, BIG);
     },
     sound(v, was, { sound, burst, entered }) {
       if (v.phase === 'trade' && v.sold.length > (was.phase === 'trade' ? was.sold.length : 0)) sound.tap();
@@ -82,13 +84,16 @@
   /* ---- a phone: the price, the prices to beat, the candles ---- */
   /* as high as the room that is left, so that it always fills the width */
   const small = (svg) => {
-    const { width, height } = svg.getBoundingClientRect(),
-      h = Math.round(Math.max(110, Math.min(360, (390 * height) / (width || 390))) / 10) * 10;
-    if (svg.dataset.h !== String(h)) {
-      svg.dataset.h = h;
-      svg.setAttribute('viewBox', `0 0 390 ${h}`);
+    const d = svg.dataset,
+      at = [root.innerWidth, root.innerHeight, !!svg.previousElementSibling.firstChild].join();
+    if (d.at !== at) {
+      // asking for the size makes the browser lay out the page there and then, so only when it can have changed
+      const { width, height } = svg.getBoundingClientRect();
+      d.at = at;
+      d.h = Math.round(Math.max(110, Math.min(360, (390 * height) / (width || 390))) / 10) * 10;
+      svg.setAttribute('viewBox', `0 0 390 ${d.h}`);
     }
-    return { w: 390, h, x0: 4, right: 48, tag: 66, size: 18 };
+    return { w: 390, h: +d.h, x0: 4, right: 48, tag: 66, size: 18 };
   };
   const tile = (x, i, me, v) =>
     `<li class="${x && x.id === me ? 'mine' : ''} ${x && x.id != null ? 'told' : ''}"><i>${i + 1}</i><b>${x ? price(x, v) : '–'}</b>${v.phase === 'closed' ? `<span>${x && x.id != null ? root.Screen.esc(v.names[x.id]) : '?'}</span>` : ''}</li>`;
@@ -101,7 +106,7 @@
     shape: (v, m) => (v.phase === 'trade' && m.pool && !m.sale && !m.auto ? 'act' : null),
     scene(v, m, { shape }) {
       if (v.lean) return shape === 'act' ? '<h1 class="price"></h1>' : '';
-      return `<h1 class="price"></h1><p class="lead bids-of"></p><ol class="bids"></ol><svg class="plot2 candles" viewBox="0 0 390 250" preserveAspectRatio="xMidYMax"><g></g><g class="sold"></g></svg>`;
+      return `<h1 class="price"></h1><p class="lead bids-of"></p><ol class="bids"></ol><svg class="plot2 candles" viewBox="0 0 390 250" preserveAspectRatio="xMidYMax"><g></g><g></g><g class="sold"></g></svg>`;
     },
     live(v, m, { $, put, shape, svg }) {
       const p = v.phase,
@@ -113,7 +118,7 @@
       }
       if (!$('.candles')) return;
       const box = small($('.candles'));
-      draw($('.candles g'), candles(v, box));
+      paint($('.candles'), v, box);
       if (m.sale && m.sale.i != null) {
         // you stand where you sold
         const [x, y] = spot(v, box, m.sale.i, m.sale.p),

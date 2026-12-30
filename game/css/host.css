@@ -199,3 +199,4 @@
 #ready small{font-size:15px;color:var(--mute)}
 #host #ready .btn{min-height:60px;font-size:18px;background:var(--grey)}
 #host #ready .main{background:var(--butter)}
+.modes label:has(:checked){background:var(--cream);border-color:var(--ink)}

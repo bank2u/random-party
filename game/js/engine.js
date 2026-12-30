@@ -296,7 +296,7 @@
         // a guest's move in the game
         if (!live || !g.alive.includes(a.id)) return false;
         const { moves } = game(s);
-        return Object.hasOwn(moves, a.type) && moves[a.type](s, a, rng);
+        return Object.prototype.hasOwnProperty.call(moves, a.type) && moves[a.type](s, a, rng);
       }
     }
   }

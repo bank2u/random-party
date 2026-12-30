@@ -1,6 +1,6 @@
 /* The check-in page. One column, so that a computer, a tablet and a phone at the door all work the same way:
    the box to type in stays on top, and a name is a large button. Butter is the way on, as at the host's desk. */
-body[data-page=checkin]{height:100dvh;overflow:hidden;background:var(--grey)}
+body[data-page=checkin]{height:100vh;height:100dvh;overflow:hidden;background:var(--grey)}
 [data-page=checkin] .top{background:var(--ink)!important}
 [data-page=checkin] #gate{color:var(--ink)}
 [data-page=checkin] #gate input{border:1px solid var(--edge)}
@@ -37,13 +37,13 @@ body[data-page=checkin]{height:100dvh;overflow:hidden;background:var(--grey)}
 .folks .none{padding:18px 14px;color:var(--mute);font-size:18px}
 #new{flex:none;width:auto;min-width:220px;margin:10px auto max(14px,env(safe-area-inset-bottom))}
 
-#checkin dialog{width:min(440px,100vw - 24px);max-width:none;max-height:calc(100dvh - 16px);margin:auto;padding:20px 24px;border:0;border-radius:20px;background:#fff;color:var(--ink);text-align:center;overflow:auto}
+#checkin dialog{width:min(440px,100vw - 24px);max-width:none;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);margin:auto;padding:20px 24px;border:0;border-radius:20px;background:#fff;color:var(--ink);text-align:center;overflow:auto}
 #checkin dialog::backdrop{background:rgb(27 26 30/.8)}
 #checkin dialog h2{font-size:28px;line-height:1.3}
 #checkin dialog .btn{width:100%;background:var(--grey)}
 #checkin dialog .main{background:var(--butter);margin-top:10px}
 #qr .about{font-size:18px;color:var(--mute)}
-#qr svg{width:min(100%,100dvh - 400px);min-width:200px;margin:4px auto}
+#qr svg{width:min(100%,100vh - 400px);width:min(100%,100dvh - 400px);min-width:200px;margin:4px auto}
 .pair{display:flex;gap:10px;margin-top:10px}
 #add form{display:grid;gap:12px}
 #add label{display:grid;gap:4px;text-align:left;font-weight:600}

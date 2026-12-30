@@ -171,7 +171,7 @@
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') tools(false);
   });
-  $('cast').innerHTML = root.Cast.sheet();
+  root.Cast.attach($('cast'));
   load();
   if (!s) s = E.create(Sample.make());
   trio = [...document.querySelectorAll('#trio .one,#trio .two,#trio .three')].map((n, i) =>

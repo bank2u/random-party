@@ -73,6 +73,8 @@ If the game has a `v.board`, `value(n)` writes its number (on the big screen als
 
 If play starts by itself after a few seconds, `countdown(v)` returns `[what is coming, what to know]` during that phase, else false. The shared code then fills the big screen and the phone with the seconds, ticks each one and rings when it ends; `build` and `scene` are not asked.
 
+The big screen shows the seconds in its corner. Put the class `noclock` on something in your scene to hide them.
+
 **screen**: the big screen, 1920 x 1080.
 
 | Part | What |
@@ -91,7 +93,8 @@ If play starts by itself after a few seconds, `countdown(v)` returns `[what is c
 | `demo(kit)` | A picture of how to play. `kit.few(ids)` draws small characters |
 | `shape(v, m)` | `full` or `act` when it is this guest's turn, `hero` when it is about them, else nothing |
 | `scene(v, m, kit)` | The HTML of the upper part. Return `''` for `v.lean`, unless the buttons are here. `<ol class="top">` becomes the board: a row for each place, on the colour of the game. Put `<p class="ans"><strong class="sum">` above it for the number everyone waits for. |
-| `live(v, m, kit)` | What changes without building again. `kit.put(selector, words)`, `kit.age` (ms since the phase began) |
+| `live(v, m, kit)` | What changes without building again. `kit.put(selector, words)`, `kit.age` (ms since the phase began), `kit.slide(parts, change)`: `change()` sets new sizes at once and the parts glide there |
+| `lasts: { phase: ms }` | How long `live` moves things by itself from the start of a phase, such as a drum roll. Between messages the phone draws only during this time and when the seconds change |
 | `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''`. `kit.lost` is the shared line for someone who is out |
 | `todo(v, m)` | True while this guest has not answered: the last 3 seconds tick |
 | `cheer(v)` | True when a gold phone should also throw paper |
@@ -115,7 +118,7 @@ If play starts by itself after a few seconds, `countdown(v)` returns `[what is c
 
 ## style.css
 
-Loaded after the shared styles. Put a class of your own on what you draw. Colours are `var(--red)`, `--sky`, `--pink`, `--butter`, `--ink`, `--night`, `--leaf`. On a phone, sizes are `var(--t1)` to `var(--t5)` and `calc(var(--u)*n)`.
+Loaded after the shared styles. Put a class of your own on what you draw. Colours are `var(--red)`, `--sky`, `--pink`, `--butter`, `--ink`, `--night`, `--leaf`. On a phone, sizes are `var(--t1)` to `var(--t5)` and `calc(var(--u)*n)`. Old phones must understand it too: see Smooth on every phone in `AGENTS.md`.
 
 ## test.js and play.js
 

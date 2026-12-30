@@ -32,6 +32,6 @@
 .solo .bids .mine{background:#fff;color:var(--ink)}
 .solo .bids .mine b{color:inherit}
 .solo .plot2{flex:1 1 0;min-height:0;width:calc(100% + var(--side)*2);margin:auto calc(var(--side)*-1) 0;overflow:visible}
-.solo .stage[data-g=sell]:has(.candles){justify-content:flex-start;padding-bottom:calc(var(--u)*8)}
+.solo[data-has~=candles] .stage[data-g=sell]{justify-content:flex-start;padding-bottom:calc(var(--u)*8)}
 .plot2 .sold circle{fill:var(--red);stroke:#fff;stroke-width:3}
 .plot2 .sold svg{overflow:visible}

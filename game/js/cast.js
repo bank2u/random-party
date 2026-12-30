@@ -283,20 +283,33 @@
         .concat([])
         .map(([d, f]) => fill(d, f, 7.5))
         .join('')}${ears(behind.map(([d, f]) => fill(d, f, 7.5)).join('') + (c.inner || ''))}` +
-      `${fill(shape, M)}<g clip-path="url(#k-${full ? 'body' : 'head'})">${full ? fill(lion ? oval(1, 86, 32, 17) : oval(1, 72, 34, 26), S) : ''}${c.mark}</g>${line(shape, 7.5)}${mane}${eyes(mood)}${c.face(mood)}${over.map(([d]) => fill(d, S, 7)).join('')}</g>`
+      `${fill(shape, M)}${full || c.mark ? `<g clip-path="url(#k-${full ? 'body' : 'head'})">${full ? fill(lion ? oval(1, 86, 32, 17) : oval(1, 72, 34, 26), S) : ''}${c.mark}</g>` : ''}${line(shape, 7.5)}${mane}${eyes(mood)}${c.face(mood)}${over.map(([d]) => fill(d, S, 7)).join('')}</g>`
     );
   }
 
-  /* Every drawing once; the colours come from the place that uses it. */
-  const sheet = () =>
-    `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="k-head"><path d="${HEAD}"/></clipPath><clipPath id="k-body"><path d="${BODY}"/></clipPath></defs>${list
-      .flatMap((c) =>
-        MOODS.flatMap((m) => [
-          `<symbol overflow="visible" id="h-${c.id}-${m}" viewBox="-120 -136 240 214"><g${c.id === 'lion' ? ' transform="translate(0 -13) scale(.9)"' : ''}>${draw(c, m, false)}</g></symbol>`,
-          `<symbol overflow="visible" id="b-${c.id}-${m}" viewBox="-126 -136 252 280">${draw(c, m, true)}</symbol>`,
-        ]),
-      )
-      .join('')}</svg>`;
+  /* Every drawing once, on a sheet in the page; the colours come from the place that uses it. All 80 are 2000 elements, and a
+     slow phone feels that, so a drawing joins the sheet when it is first used. */
+  let sheet = null;
+  const drawn = new Set();
+  function attach(node) {
+    node.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="k-head"><path d="${HEAD}"/></clipPath><clipPath id="k-body"><path d="${BODY}"/></clipPath></defs></svg>`;
+    sheet = node.firstChild;
+    drawn.clear();
+  }
+  function use(animal, mood, full) {
+    const id = `${full ? 'b' : 'h'}-${animal}-${mood}`;
+    if (sheet && !drawn.has(id)) {
+      drawn.add(id);
+      const c = list.find((x) => x.id === animal);
+      sheet.insertAdjacentHTML(
+        'beforeend',
+        full
+          ? `<symbol overflow="visible" id="${id}" viewBox="-126 -136 252 280">${draw(c, mood, true)}</symbol>`
+          : `<symbol overflow="visible" id="${id}" viewBox="-120 -136 240 214"><g${animal === 'lion' ? ' transform="translate(0 -13) scale(.9)"' : ''}>${draw(c, mood, false)}</g></symbol>`,
+      );
+    }
+    return `<use href="#${id}"/>`;
+  }
 
   /* Who is who: dealt like cards from a pack that is always shuffled the same way, so a guest looks the same on every screen.
      Ten guests in a row are ten animals. The first 100 guests of one animal all differ in main colour; 200 guests differ in something. */
@@ -320,9 +333,9 @@
   const of = (guest) => pack[(guest - 1) % pack.length];
   const svg = (guest, mood, full) => {
     const c = of(guest);
-    return `<svg viewBox="0 0 ${full ? '252 280' : '240 214'}" style="--m:${c.m};--s:${c.s}" aria-hidden="true"><use href="#${full ? 'b' : 'h'}-${c.id}-${mood || 'idle'}"/></svg>`;
+    return `<svg viewBox="0 0 ${full ? '252 280' : '240 214'}" style="--m:${c.m};--s:${c.s}" aria-hidden="true">${use(c.id, mood || 'idle', full)}</svg>`;
   };
   const beast = (id, m, s, mood) =>
-    `<svg viewBox="0 0 240 214" style="--m:${m};--s:${s}" aria-hidden="true"><use href="#h-${id}-${mood}"/></svg>`;
-  root.Cast = { beast, sheet, svg, of, list, pack, PAINT, MOODS };
+    `<svg viewBox="0 0 240 214" style="--m:${m};--s:${s}" aria-hidden="true">${use(id, mood)}</svg>`;
+  root.Cast = { beast, attach, svg, of, list, pack, PAINT, MOODS };
 })(globalThis);

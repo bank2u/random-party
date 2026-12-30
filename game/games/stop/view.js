@@ -31,18 +31,23 @@
     }
     c.paused = paused;
     c.node = node;
-    if (c.on) return;
     c.on = true;
-    const step = () => {
-      if (!c.on) return;
-      const ms = read(c);
-      if (c.node && !c.paused) {
-        const now = ms < rules.seen ? secs(Math.max(0, ms)) : HIDDEN;
-        if (c.node.textContent !== now) c.node.textContent = now;
-      }
-      requestAnimationFrame(step);
-    };
-    step();
+    if (!c.loop) step(c);
+  }
+  /* 30 pictures a second, which looks the same as 60. Once the clock hides there is nothing to draw, so the phone rests */
+  function step(c, now) {
+    c.loop = false;
+    if (!c.on || !c.node || c.paused) return;
+    const ms = read(c),
+      seen = ms < rules.seen;
+    if (!seen || !now || now - c.drew > 25) {
+      const text = seen ? secs(Math.max(0, ms)) : HIDDEN;
+      if (c.node.textContent !== text) c.node.textContent = text;
+      c.drew = now || 0;
+    }
+    if (!seen) return;
+    c.loop = true;
+    requestAnimationFrame((at) => step(c, at));
   }
   const rest = (owner) => {
     clock(owner).on = false;
@@ -60,12 +65,12 @@
       if (v.phase === 'times')
         return (
           head(v, t('stop_all_whoIsClosest')) +
-          `<div class="goal won"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div>` +
+          `<div class="goal won noclock"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div>` +
           board(t('stop_screen_closestList'))
         );
       return (
         head(v, v.phase === 'locked' ? t('locked') : t('stop_all_stopAt')) +
-        `<div class="goal"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
+        `<div class="goal noclock"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
       );
     },
     live(v, { $ }) {
@@ -80,6 +85,7 @@
 
   /* ---- a phone: the whole display is the button ---- */
   const phone = {
+    lasts: { run: rules.seen },
     demo: ({ few }) =>
       `<div class="demo dial"><b>9.347</b><span>${few([4])}</span><i>9.<u>?</u><u>?</u><u>?</u></i></div>`,
     shape(v, m) {

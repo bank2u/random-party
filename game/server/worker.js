@@ -58,6 +58,7 @@ export class Party extends DurableObject {
     this.d = null;
     this.sent = new Map();
     this.named = new Map();
+    this.byCode = { of: null, map: new Map() };
     this.clock = null;
     this.last = Date.now();
     this.beats = 0;
@@ -111,10 +112,13 @@ export class Party extends DurableObject {
   fillCodes() {
     for (const p of this.d.s.guests) if (!this.d.codes[p.id]) this.d.codes[p.id] = newCode();
   }
+  /* who has this code. Asked for every phone at every message, so the list is turned round once and kept */
   idOf(code) {
     if (!this.d || !code) return null;
-    const x = Object.entries(this.d.codes).find(([, c]) => c === code);
-    return x ? +x[0] : null;
+    const { codes } = this.d;
+    if (this.byCode.of !== codes || !this.byCode.map.has(code))
+      this.byCode = { of: codes, map: new Map(Object.entries(codes).map(([id, c]) => [c, +id])) };
+    return this.byCode.map.get(code) || null;
   }
   who(ws) {
     return ws.deserializeAttachment() || {};
@@ -188,7 +192,7 @@ export class Party extends DurableObject {
     if (m.hello) return this.hello(ws, m);
     if (!at.role || !m.a || typeof m.a !== 'object') return;
     try {
-      await this.does(at, m.a);
+      await this.does(at, m.a, ws);
     } catch (e) {
       console.error('Action failed', m.a.type, e);
     }
@@ -244,7 +248,7 @@ export class Party extends DurableObject {
       }, AWAY); // a short drop is forgiven
   }
 
-  async does(at, a) {
+  async does(at, a, ws) {
     const d = this.d;
     if (at.role === 'phone') {
       const id = this.idOf(at.code);
@@ -252,7 +256,9 @@ export class Party extends DurableObject {
       this.tick();
       if (!E.act(d.s, { ...a, id }, rng)) return;
       this.save();
-      this.push();
+      // while time runs everyone hears it at the next beat, a fifth of a second away at most, but whoever pressed hears it now.
+      // Seventy presses in one moment were seventy rounds of messages to seventy phones
+      this.push(false, this.clock ? ws : null);
       return;
     }
     if (at.role === 'host' && ['setup', 'again', 'erase'].includes(a.type)) return this.manage(a);
@@ -343,13 +349,13 @@ export class Party extends DurableObject {
   }
 
   /* ---- each one gets its own view, and only when it changed ---- */
-  push(all) {
+  push(all, only) {
     const d = this.d,
       v = d && E.view(d.s),
       stage = d && d.s.phones ? JSON.stringify(E.show(v)) : null,
       names = stage && JSON.stringify(v.names);
     let desk, door;
-    for (const ws of this.ctx.getWebSockets()) {
+    for (const ws of only ? [only] : this.ctx.getWebSockets()) {
       const { role, code } = this.who(ws);
       let out, same;
       if (!role || ws.readyState !== 1) continue;

@@ -44,7 +44,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .screen::before{content:"";position:absolute;inset:0 -960px auto;height:52px;background:radial-gradient(circle at 48px 0,var(--gold) 47px,transparent 48px) 0 0/192px 60px repeat-x,radial-gradient(circle at 48px 0,#fff 47px,transparent 48px) 96px 0/192px 60px repeat-x}
 .screen::after{content:"";position:absolute;inset:auto -968px 0;height:420px;background:radial-gradient(circle,#121115 5.5px,transparent 6.5px) 0 0/22px 22px;-webkit-mask:linear-gradient(transparent,#000);mask:linear-gradient(transparent,#000);z-index:0}
 .scene,.folk{position:absolute;inset:0;z-index:1}
-.paper{position:absolute;inset:0;z-index:4;pointer-events:none}
+.paper{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
 .over{position:absolute;inset:-1080px -1920px;z-index:5;display:none;place-items:center;background:rgb(27 26 30/.78)}
 .paused .over{display:grid}
 .over h1{font-size:190px}
@@ -60,7 +60,8 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .who.out .body{animation:none}
 .who.gone{opacity:.42}
 .who.dark{opacity:.16}
-.who.hide{opacity:0}
+.who.hide{opacity:0;visibility:hidden;transition:transform .8s cubic-bezier(.3,1.25,.5,1),opacity .5s,visibility 0s .5s}
+.who.hide .body{animation:none}   /* nobody sees it, so it rests */
 .who.quick{transition:transform .3s ease-out,opacity .3s}
 .who.bare b{display:none}
 .who.inky b{color:var(--ink)}
@@ -138,7 +139,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 #coach .btn:hover{background:var(--ink);border-color:var(--ink);color:#fff}
 #coach .main{background:var(--gold);border-color:var(--gold);min-height:56px;font-size:20px;padding:8px 22px}
 #coach :focus-visible{outline-color:var(--red)}
-.who.mine::before{content:attr(data-you);position:absolute;left:50%;top:-34px;translate:-50% 0;padding:0 14px;border-radius:12px;background:#fff;color:var(--ink);font-size:30px;font-weight:700;line-height:40px;box-shadow:0 0 0 5px var(--coral)}
+.who.mine::before{content:attr(data-you);position:absolute;left:50%;top:-34px;transform:translateX(-50%);padding:0 14px;border-radius:12px;background:#fff;color:var(--ink);font-size:30px;font-weight:700;line-height:40px;box-shadow:0 0 0 5px var(--coral)}
 .who.mine.star::before{display:none}
 
 /* a narrow or short window: screen on top, then phone or host */
@@ -179,13 +180,13 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 #gate input{min-height:60px;padding:4px 16px;border:0;border-radius:12px;background:#fff;color:var(--ink);font-size:26px;font-weight:700}
 #gate .btn{min-height:60px;background:var(--gold);border-color:var(--gold);color:var(--ink);font-size:20px}
 .wrong{color:#ffb3a1;font-weight:700;min-height:1.4em}
-.live[data-page=phone]{height:100dvh;overflow:auto;background:var(--night)}
+.live[data-page=phone]{height:100vh;height:100dvh;overflow:auto;background:var(--night)}
 
 [data-page=phone] .foot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:6px 12px max(6px,env(safe-area-inset-bottom));background:var(--ink)}
 .foot .btn{border:0;font-weight:500;font-size:15px;color:var(--soft)}
 
 [data-page=screen] #screen{position:fixed;inset:0;border-radius:0;height:auto;max-height:none;width:auto;aspect-ratio:auto}
-#begin{position:fixed;left:50%;bottom:6vh;translate:-50% 0;z-index:20;min-height:72px;padding:12px 32px;font-size:24px;background:var(--gold);border-color:var(--gold);color:var(--ink)}
+#begin{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);z-index:20;min-height:72px;padding:12px 32px;font-size:24px;background:var(--gold);border-color:var(--gold);color:var(--ink)}
 [data-page=screen] #lang{position:fixed;right:12px;bottom:12px;z-index:20;opacity:0}
 [data-page=screen] #lang:is(:hover,:focus-visible){opacity:1}
 #empty{margin:auto;font-size:32px}
@@ -266,15 +267,14 @@ a.btn:hover{color:var(--ink)}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px}
 .modes h2{grid-column:1/-1;margin:0!important}
 .modes label{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;padding:12px 14px;border:2px solid var(--edge);border-radius:10px;cursor:pointer}
-.modes label:has(:checked){background:var(--cream);border-color:var(--ink)}
 #setup .modes input{width:20px;min-height:20px;height:20px;accent-color:var(--ink)}
 .modes span{grid-column:2;color:var(--mute);font-size:15px}
 @media (max-width:1080px) {
   .noscreen main{display:block;padding:0}
   #trio{display:block}
   #trio>div:not(:first-child),#trio>div>p{display:none}
-  #trio .solo{max-width:none;max-height:none;width:100%;height:calc(100dvh - 232px);min-height:470px;border:0;border-radius:0;outline:0;flex:none}
-  .noscreen.trying #trio .solo{height:calc(100dvh - 300px);min-height:440px}
+  #trio .solo{max-width:none;max-height:none;width:100%;height:calc(100vh - 232px);height:calc(100dvh - 232px);min-height:470px;border:0;border-radius:0;outline:0;flex:none}
+  .noscreen.trying #trio .solo{height:calc(100vh - 300px);height:calc(100dvh - 300px);min-height:440px}
   .noscreen #coach{margin:8px 12px}
   .noscreen[data-tab=host] #trio{display:none}
   .trying:not(.noscreen) .which{display:none}
@@ -293,9 +293,9 @@ a.btn:hover{color:var(--ink)}
 .thumb,.games,#scrim{display:none}
 @media (max-width:700px) {
   html,body{height:100%}
-  body{height:100dvh;overflow:hidden;overscroll-behavior:none}
+  body{height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none}
   body main{flex:1;display:grid!important;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)!important;gap:0;padding:0!important}
-  body #screen{position:relative;grid-row:1;aspect-ratio:16/9;max-height:34dvh;width:100%}
+  body #screen{position:relative;grid-row:1;aspect-ratio:16/9;max-height:34vh;max-height:34dvh;width:100%}
   body .hand,body #trio{grid-row:2;grid-column:1;padding:0;display:block;min-height:0}
   body #trio>div{height:100%}
   body .hand #pad,body #trio .solo,body.noscreen #trio .solo{height:100%!important;min-height:0!important;max-height:none;max-width:none;width:100%;border:0;border-radius:0;outline:0}
@@ -350,9 +350,8 @@ a.btn:hover{color:var(--ink)}
 .scene .soon p{font-size:64px}
 .scene .soon b{width:470px;font-size:360px}
 .scene .soon strong{font-size:84px;font-weight:600}
-.scene:has(.soon) .clock{display:none}
 .solo .soon{flex:1;align-content:center;gap:calc(var(--u)*14)}
 .solo .soon p{font-size:var(--t4)}
 .solo .soon b{width:calc(var(--u)*270);font-size:calc(var(--u)*210)}
 .solo .soon strong{font-size:calc(var(--u)*40);font-weight:600}
-.solo:has(.soon) header strong{display:none}
+.solo[data-has~=soon] header strong{display:none}

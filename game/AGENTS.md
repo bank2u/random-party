@@ -26,7 +26,7 @@ Shared code. It must not name a game, and a test checks that:
 | `js/main.js`, `js/coach.js`, `js/sample.js` | Only the trial: the page, the tips while practising, the made-up guests and evening |
 | `css/game.css` | Colours, the trial's page, and shared pieces of the big screen |
 | `js/live.js` | Only the real party: signing in, joining again after a lost signal |
-| `server/worker.js`, `wrangler.jsonc`, `.assetsignore` | The server: one Durable Object holds the party. The last file lists what is served |
+| `server/worker.js`, `wrangler.jsonc`, `.assetsignore`, `_headers` | The server: one Durable Object holds the party. `.assetsignore` lists what is served, `_headers` how long a phone keeps it |
 
 Pages: `index.html` is the trial. `play.html`, `host.html`, `screen.html` and `checkin.html` are the real party. The game tags between the marks on each page are written by `node game/tools/games.js`.
 
@@ -60,6 +60,19 @@ A phone has one of four shapes: `full` (the whole display is the button), `act` 
 - An Excel file is read in the browser. It is never sent, and no Excel file is in the repository: the example is made by `js/lists.js`.
 - No network requests in the trial, and it opens from `file://`: classic scripts, no modules, own fonts.
 - Raise `VERSION` in `js/engine.js` when the saved state changes shape. A running party then starts its draw over, with guests, codes and check-ins kept, so never merge such a change on the day.
+
+## Smooth on every phone
+
+Guests bring what they have, so the slowest phone in the room sets the pace. The floor is iOS 15 and Chrome 88.
+
+- **Nothing newer than the floor in the files of `play.html`.** A test looks for the usual ones. No `:has()`: use a class, or `data-has` on `.solo`, which `js/solo.js` fills from its list `PARTS`. No bare `cqw`, `cqh`: use `var(--cw)`, `var(--ch)`. Write `vh` before `dvh`, and `transform`, not `translate` alone.
+- **Write to the page only when something changed.** `kit.put`, `kit.text` and `hidden` compare first. Setting the same value again still costs a look at the whole page.
+- **Let the browser move things.** Animate `transform` and `opacity` only. For sizes that change use `kit.slide`.
+- **At rest a phone does nothing.** It draws on a message, twice a second while time runs, and for as long as `phone.lasts` says. A loop of your own must stop once there is nothing to see.
+- **A character is drawn into the page the first time it is used**, by `Cast.use`. Do not put all of them in.
+- **While time runs the server tells everyone together**, five times a second. Only the phone that pressed is answered at once.
+
+`node game/tests/perf.js [phone,screen,host] [games] [folder of another copy of game/]` plays a round to a slowed-down browser and prints the work for each second. Run it before and after, on the same machine with nothing else running. Compare the ALL line and the longest task.
 
 ## Look
 
