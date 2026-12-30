@@ -51,33 +51,40 @@ const questions =
     }
   };
 
-/* lights out: everyone still in has a place on a small phone, from 8 people to 14 */
+/* lights out: everyone still in has a place on a small phone, from 8 people to 14.
+   The phone of someone who is out says more at the bottom, so it has less room for them */
 const lit =
   (width, height) =>
   async ({ open, phase, assert }) => {
     const p = await open(width, height, { reducedMotion: 'reduce' });
-    for (let n = 8; n <= 14; n++) {
-      await p.evaluate((n) => {
-        const s = Engine.create(Sample.make()),
-          go = () => Engine.act(s, { type: 'next' }, Math.random);
-        s.rounds[0].game = 'minority';
-        s.phones = true;
-        go();
-        go();
-        s.g.alive.forEach((id, i) => Engine.act(s, { type: 'pick', id, choice: i < n ? 0 : 1 }, Math.random));
-        Engine.tick(s, 20000, Math.random);
-        go();
-        s.g.q = n % 12;
-        Trial.state = s;
-      }, n);
-      await p.waitForTimeout(200);
-      assert.equal(await phase(p), 'cut');
-      const over = await p.evaluate(() => {
-        const e = document.querySelector('.one .stage');
-        return e.scrollHeight - e.clientHeight;
-      });
-      assert.ok(over <= 1, `${n} people do not fit ${width}`);
-    }
+    for (const mine of [true, false])
+      for (let n = 8; n <= 14; n++) {
+        await p.evaluate(
+          ([n, mine]) => {
+            const s = Engine.create(Sample.make()),
+              go = () => Engine.act(s, { type: 'next' }, Math.random),
+              stays = (i) => (mine ? i < n : i > 0 && i <= n); // the phone here is that of the first guest
+            s.rounds[0].game = 'minority';
+            s.phones = true;
+            go();
+            go();
+            s.g.alive.forEach((id, i) => Engine.act(s, { type: 'pick', id, choice: stays(i) ? 0 : 1 }, Math.random));
+            Engine.tick(s, 20000, Math.random);
+            go();
+            s.g.q = n % 12;
+            Trial.state = s;
+          },
+          [n, mine],
+        );
+        await p.waitForTimeout(200);
+        assert.equal(await phase(p), 'cut');
+        const [over, still] = await p.evaluate(() => {
+          const e = document.querySelector('.one .stage');
+          return [e.scrollHeight - e.clientHeight, !!e.querySelector('.mine')];
+        });
+        assert.equal(still, mine);
+        assert.ok(over <= 1, `${n} people do not fit ${width} on the phone of someone ${mine ? 'still in' : 'out'}`);
+      }
     await p.context().close();
   };
 
