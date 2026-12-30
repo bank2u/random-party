@@ -39,7 +39,7 @@ No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t`
 
 Every game can be practised without prizes, and you get that for free. Look at `s.g.demo` only if a practice would spoil the real round: `guess` asks another question then, and `minority` saves its first one.
 
-Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now), `q` (change it to draw the page again within a phase).
+Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now; on the big screen an `id` of null is drawn as "?"), `q` (change it to draw the page again within a phase).
 
 Helpers in `Engine`: `need(s)` (how many prizes this round), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`).
 

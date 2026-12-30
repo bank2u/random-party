@@ -5,48 +5,50 @@
     t = (...a) => T.t(...a);
   const now = (v) => v.chart[v.chart.length - 1];
 
-  /* ---- the big screen: the picture has a fixed scale, so its size never hints at what is coming ---- */
-  const BOX = [1240, 520, 0, 34];
-  const spot = (v, i, n) => {
-    const [w, h, lo, hi] = BOX;
-    return [(i / v.beats) * (w - 90) + 70, h - ((Math.max(lo, Math.min(hi, n)) - lo) / (hi - lo)) * h];
-  };
-  const chart = (v) => {
-    const [w, h] = BOX,
-      rule = (n) => {
-        const y = spot(v, 0, n)[1];
-        return `<path d="M70 ${y} H${w}" stroke="currentColor" stroke-opacity=".3" stroke-width="2"/><text x="58" y="${y + 10}" text-anchor="end">${n}</text>`;
-      };
-    return `<svg class="chart" viewBox="0 0 ${w} ${h}" style="width:${w}px;height:${h}px">${[10, 20, 30].map(rule).join('')}<path class="hill"/><path class="ln"/><g class="dots"></g><circle class="tip" r="13"/></svg>`;
-  };
-  function draw(v, $) {
-    const p = v.chart.map((n, i) =>
-        spot(v, i, n)
-          .map((x) => x.toFixed(1))
-          .join(' '),
-      ),
-      end = p[p.length - 1].split(' ');
-    $('.ln').setAttribute('d', 'M' + p.join(' L'));
-    $('.hill').setAttribute('d', `M${p.join(' L')} L${end[0]} ${BOX[1]} L70 ${BOX[1]}Z`);
-    $('.tip').setAttribute('cx', end[0]);
-    $('.tip').setAttribute('cy', end[1]);
-    const dots = $('.dots');
-    if (dots.childElementCount !== v.sales.length)
-      dots.innerHTML = v.sales
-        .map((x) => {
-          const [a, b] = spot(v, root.Games.rules.sell.spotOf(v, x.at), x.n);
-          return `<circle cx="${a}" cy="${b}" r="9"/>`;
-        })
-        .join('');
+  /* ---- the price as candles: each one is two seconds, from its first price to its last. A closed market shows 20.
+     The scale is fixed, so the picture never hints at what is coming ---- */
+  const BEATS = 8,
+    TOP = 34;
+  const scale = (h) => (n) => h - 8 - (Math.min(TOP, Math.max(0, n)) / TOP) * (h - 24);
+  /* box: { w, h, x0, right, tag, size }: the width and height, where the first candle stands, room for the numbers, the price tag and its letters */
+  function candles(v, box) {
+    const { w, h, x0, right, tag, size } = box,
+      y = scale(h),
+      step = (w - x0 - right) / (v.beats / BEATS),
+      c = v.chart,
+      price = now(v),
+      num = (n) => n.toFixed(1);
+    let out = [10, 20, 30]
+      .map(
+        (n) =>
+          `<path class="rule" d="M0 ${num(y(n))}H${w}"/><text x="${w - 8}" y="${num(y(n) - 6)}" text-anchor="end">${n}</text>`,
+      )
+      .join('');
+    for (let i = 0; i * BEATS < Math.max(1, c.length - 1); i++) {
+      const part = c.slice(i * BEATS, (i + 1) * BEATS + 1),
+        a = part[0],
+        b = part[part.length - 1],
+        x = x0 + i * step,
+        body = Math.max(3, Math.abs(y(a) - y(b)));
+      out += `<g class="${b < a ? 'fall' : 'rise'}"><path d="M${num(x + step * 0.45)} ${num(y(Math.max(...part)))}V${num(y(Math.min(...part)))}"/><rect x="${num(x)}" y="${num(y(Math.max(a, b)))}" width="${num(step * 0.9)}" height="${num(body)}" rx="1.5"/></g>`;
+    }
+    if (v.phase !== 'closed')
+      out += `<path class="now" d="M0 ${num(y(price))}H${w}"/><rect class="tag" x="${w - tag}" y="${num(y(price) - size * 0.8)}" width="${tag}" height="${size * 1.6}"/><text class="tagged" x="${w - tag / 2}" y="${num(y(price) + size * 0.36)}" text-anchor="middle" font-size="${size}">${T.baht(price)}</text>`;
+    return out;
   }
+  const spot = (v, { w, h, x0, right }, i, n) => [x0 + (i / v.beats) * (w - x0 - right), scale(h)(n)];
+  const draw = (g, html) => {
+    if (g.dataset.now === html) return;
+    g.dataset.now = html;
+    g.innerHTML = html;
+  };
+
+  /* ---- the big screen ---- */
+  const BIG = { w: 1240, h: 520, x0: 10, right: 120, tag: 116, size: 36 };
   const screen = {
     ground: () => 'sky',
     place: (v, { beside }) =>
-      beside(
-        v,
-        (id) => v.phase === 'closed' || v.sales.some((x) => x.id === id),
-        v.phase === 'bell' ? 'idle' : 'nervous',
-      ),
+      beside(v, (id) => v.phase === 'closed' || v.sold.includes(id), v.phase === 'bell' ? 'idle' : 'nervous'),
     build: (v, { head, board }) =>
       head(
         v,
@@ -56,27 +58,33 @@
             ? t('sell_all_closedAtTop', T.baht(Math.max(...v.chart)))
             : ' ',
       ) +
-      `<div class="plot low">${chart(v)}</div>` +
+      `<div class="plot low"><svg class="chart candles" viewBox="0 0 ${BIG.w} ${BIG.h}" style="width:${BIG.w}px;height:${BIG.h}px"><g></g></svg></div>` +
       board(t('sell_screen_bestSales')),
     live(v, { $, text }) {
       if (v.phase === 'trade') {
         text('header h1', t('sell_screen_price', T.baht(now(v))));
         $('header h1').style.fontSize = '112px';
       }
-      draw(v, $);
+      draw($('.candles g'), candles(v, BIG));
     },
-    sound(v, was, { sound, entered }) {
-      if (v.phase === 'trade' && v.sales.length > (was.phase === 'trade' ? was.sales.length : 0)) sound.tap();
+    sound(v, was, { sound, burst, entered }) {
+      if (v.phase === 'trade' && v.sold.length > (was.phase === 'trade' ? was.sold.length : 0)) sound.tap();
       if (entered && v.phase === 'trade') sound.open();
-      if (entered && v.phase === 'closed') sound.good();
+      if (entered && v.phase === 'closed') sound.lock();
+      else if (v.phase === 'closed' && was.phase === 'closed' && v.named > was.named) {
+        if (v.named < v.n) sound.tap();
+        else {
+          sound.good();
+          burst(1600, 420, 90, 1200, 2.4);
+        }
+      }
     },
   };
 
-  /* ---- a phone: the price is a hill, and you stand on it ---- */
-  const W = 390,
-    TOP = 34; // a fixed scale here too
-  const high = (v, shape) => (shape === 'watch' && v.phase !== 'bell' ? (v.n > 5 ? 130 : 170) : 250);
-  const point = (v, h) => (i, n) => [(i / v.beats) * (W - 36) + 26, h - 8 - (Math.min(TOP, n) / TOP) * (h - 16)];
+  /* ---- a phone: the price, the prices to beat, the candles ---- */
+  const SMALL = (shape) => ({ w: 390, h: shape === 'act' ? 250 : 270, x0: 8, right: 54, tag: 66, size: 19 });
+  const tile = (x, i, me, v) =>
+    `<li class="${i === me ? 'mine' : ''} ${x && x.id != null ? 'told' : ''}"><i>${i + 1}</i><b>${x ? T.baht(x.n) : '–'}</b>${v.phase === 'closed' ? `<span>${x && x.id != null ? root.Screen.esc(v.names[x.id]) : '?'}</span>` : ''}</li>`;
 
   const phone = {
     demo: ({ few }) =>
@@ -84,17 +92,12 @@
       few([1]) +
       '</g></svg>',
     shape: (v, m) => (v.phase === 'trade' && m.pool && !m.sale && !m.auto ? 'act' : null),
-    scene(v, m, { shape, svg }) {
+    scene(v, m, { shape }) {
       if (v.lean) return shape === 'act' ? '<h1 class="price"></h1>' : '';
-      const h = high(v, shape),
-        xy = point(v, h),
-        rule = (n) => {
-          const y = xy(0, n)[1];
-          return `<path d="M0 ${y} H${W}" class="rule"/><text x="8" y="${y - 5}">${n}</text>`;
-        };
-      return `<h1 class="price"></h1>${shape === 'act' ? '<p class="lead now2"></p>' : '<ol class="top"></ol>'}<svg class="plot2" viewBox="0 0 ${W} ${h}" preserveAspectRatio="xMidYMax">${[10, 20, 30].map(rule).join('')}<path class="hill"/><path class="ln"/><g></g><circle class="tip" r="7"/>${m.pool ? `<g class="climb">${svg(m.id, 'nervous').replace('<svg', '<svg width="68" height="61"')}</g>` : ''}</svg>`;
+      const { w, h } = SMALL(shape);
+      return `<h1 class="price"></h1>${v.phase === 'bell' ? '' : '<p class="lead bids-of"></p><ol class="bids"></ol>'}<svg class="plot2 candles" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMax"><g></g><g class="sold"></g></svg>`;
     },
-    live(v, m, { $, put, shape }) {
+    live(v, m, { $, put, shape, svg }) {
       const p = v.phase,
         price = v.chart ? now(v) : m.v.price;
       put('.px', m.v.price != null ? t('sell_phone_buttonPrice', T.baht(m.v.price)) : '');
@@ -102,48 +105,29 @@
         put('.price', p === 'closed' ? t('sell_all_closedAtTop', T.baht(Math.max(...v.chart))) : T.baht(price));
         $('.price').classList.toggle('long', p === 'closed');
       }
-      if (!$('.ln')) return;
-      const h = high(v, shape),
-        xy = point(v, h),
-        c = v.chart,
-        end = xy(c.length - 1, price),
-        sale = m.sale && m.sale.i != null ? xy(m.sale.i, m.sale.p) : null;
-      const way =
-        `M0 ${xy(0, c[0])[1].toFixed(1)} L` +
-        c
-          .map((n, i) =>
-            xy(i, n)
-              .map((x) => x.toFixed(1))
-              .join(' '),
-          )
-          .join(' L');
-      $('.ln').setAttribute('d', way);
-      $('.hill').setAttribute('d', `${way} L${end[0].toFixed(1)} ${h} L0 ${h}Z`);
-      const me = $('.climb'),
-        at = sale || end;
-      if (me)
-        me.setAttribute(
-          'transform',
-          `translate(${(Math.min(W - 40, Math.max(36, at[0])) - 34).toFixed(1)} ${(at[1] - 60).toFixed(1)})`,
+      if (!$('.candles')) return;
+      const box = SMALL(shape);
+      draw($('.candles g'), candles(v, box));
+      if (m.sale && m.sale.i != null) {
+        // you stand where you sold
+        const [x, y] = spot(v, box, m.sale.i, m.sale.p),
+          left = Math.min(box.w - 72, Math.max(4, x - 34)),
+          under = y < 80; // near the top there is no room above
+        draw(
+          $('.sold'),
+          `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8"/><g transform="translate(${left.toFixed(1)} ${(under ? y + 6 : y - 68).toFixed(1)})">${svg(m.id, m.top ? 'happy' : 'nervous').replace('<svg', '<svg width="68" height="61"')}</g>`,
         );
-      $('.tip').setAttribute('cx', end[0]);
-      $('.tip').setAttribute('cy', end[1]);
-      const dot = ([a, b], r, cls) => `<circle${cls || ''} cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="${r}"/>`,
-        dots = (v.dots || []).map(([i, n]) => dot(xy(i, n), 4)).join('') + (sale ? dot(sale, 10, ' class="mine"') : '');
-      const g = $('.plot2 g');
-      if (g.dataset.now !== dots) {
-        g.dataset.now = dots;
-        g.innerHTML = dots;
       }
-      const best = v.board && v.board[0];
+      if (!$('.bids')) return;
       put(
-        '.now2',
-        best
-          ? t('sell_phone_bestSoFar', v.names[best.id], T.baht(best.n), v.sold)
-          : p === 'trade'
-            ? t('sell_all_nobodySold')
-            : '',
+        '.bids-of',
+        p === 'trade'
+          ? t('sell_phone_topPrices', v.n, v.sold)
+          : v.named < v.n
+            ? t('sell_phone_namesComing')
+            : t('sell_phone_theseSoldHighest'),
       );
+      draw($('.bids'), Array.from({ length: v.n }, (_, i) => tile(v.board[i], i, m.rank - 1, v)).join(''));
     },
     you(v, m, { more }) {
       if (v.phase === 'bell') return ['idle', '', t('sell_phone_youHaveOneShare'), t('sell_phone_onlyOnce')];
@@ -160,7 +144,9 @@
       const at = t('sell_all_youSoldAt', T.baht(m.sale.p));
       if (v.phase === 'closed')
         return m.top
-          ? ['happy', 'gold', t('youWin'), at]
+          ? m.told
+            ? ['happy', 'gold', t('youWin'), at]
+            : ['nervous', '', at, t('sell_phone_yourNameSoon')]
           : ['out', '', at, t('outThisRound') + (more ? '. ' + more : '')];
       return [
         m.top ? 'happy' : 'out',
@@ -179,7 +165,7 @@
   /* ---- the host's desk ---- */
   const host = {
     then: { bell: 'trade', trade: 'closed' },
-    acted: (v) => (v.phase === 'trade' ? v.sales.length : null),
+    acted: (v) => (v.phase === 'trade' ? v.sold.length : null),
     status(id, v, g) {
       if (v.phase !== 'bell') return g.sold[id] ? ['done', T.baht(g.sold[id].p)] : ['todo', t('status_todo')];
     },
@@ -193,7 +179,10 @@
     goal: ['sell_coach_goal', 'sell_coach_goalMore'],
     say(v, g, me, go) {
       const mine = g.sold && g.sold[me],
-        top = v.board.some((x) => x.id === me);
+        rank = root.Games.rules.sell.rank(g, me),
+        top = rank > 0 && rank <= v.n;
+      if (v.phase === 'closed' && v.named < v.n)
+        return [t('sell_coach_namesComing'), t('sell_all_youSoldAt', T.baht(mine.p))];
       if (v.phase === 'bell') return [t('sell_coach_getReady'), t('sell_coach_goalMore', v.n)];
       if (v.phase === 'closed')
         return [

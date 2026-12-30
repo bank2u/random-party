@@ -1,10 +1,12 @@
 /* Sell at the top: everyone holds one share and sells it once while a made-up price moves. The highest prices win.
-   Phases: bell, trade, closed. */
+   Phases: bell, trade, closed. While the market is open everyone sees the best prices, but not whose they are.
+   After the bell the names come up one by one, the last place first. */
 (function (root) {
   'use strict';
   const { guest, need, note, spread } = root.Engine;
   const TIME = { bell: 5000, trade: 40000 };
-  const BEAT = 250; // one point on the chart every so many ms
+  const BEAT = 250; // one point of the price every so many ms
+  const NAMES = { wait: 1500, each: 1000, all: 6000 }; // after the bell: the first name, then one every so often, and never longer than this
 
   /* a made-up price: random turning points joined by curves, with a little shake */
   function walk(turns, points, shake, rng) {
@@ -53,13 +55,25 @@
     s.phase = 'closed';
     note(s, 'sell_log_closed', held.length);
   }
-  /* which point of the chart a sale belongs to */
+  /* how many places have their name by now */
+  const named = (s) => {
+    const n = need(s),
+      since = s.t - s.g.openAt - TIME.trade - NAMES.wait;
+    return since < 0 ? 0 : Math.min(n, 1 + Math.floor(since / Math.min(NAMES.each, NAMES.all / n)));
+  };
+  /* the place of one guest among those who have sold, or 0 */
+  const rank = (g, id) => {
+    const a = (g.sold || {})[id],
+      ahead = ([k, b]) => b.p > a.p || (b.p === a.p && (b.at < a.at || (b.at === a.at && +k < id)));
+    return a ? 1 + Object.entries(g.sold).filter(ahead).length : 0;
+  };
+  /* which point of the price a sale belongs to */
   const spotOf = (v, at) => Math.max(0, Math.min(v.beats, Math.round((at - v.opened) / BEAT)));
 
   root.Games.add('sell', {
     time: TIME,
 
-    step: (s) => ({ intro: 'bell', closed: 'winners' })[s.phase],
+    step: (s) => (s.phase === 'intro' ? 'bell' : s.phase === 'closed' && named(s) === need(s) ? 'winners' : null),
     go: {
       bell(s) {
         s.phase = 'bell';
@@ -86,29 +100,37 @@
       if (!['bell', 'trade', 'closed'].includes(s.phase)) return;
       const g = s.g,
         on = s.phase !== 'bell',
-        list = on ? dearest(s) : [];
+        n = need(s),
+        known = s.phase === 'closed' ? named(s) : 0;
       Object.assign(v, {
         beats: TIME.trade / BEAT,
         chart: !on ? [10] : s.phase === 'trade' ? g.path.slice(0, beat(s) + 1) : g.path,
         opened: g.openAt,
-        sales: list,
-        board: list.slice(0, need(s)),
+        sold: on ? Object.keys(g.sold).map(Number) : [], // who, in no order that tells anything
+        named: known,
+        board: on
+          ? dearest(s)
+              .slice(0, n)
+              .map((x, i) => ({ id: i >= n - known ? x.id : null, n: x.n }))
+          : [],
       });
       if (s.phase === 'trade') v.left = Math.max(0, g.openAt + TIME.trade - s.t);
     },
-    spotOf,
-    show: () => ['beats', 'chart', 'board'],
-    shown: (v) => v.sales && { sold: v.sales.length, dots: v.sales.map((x) => [spotOf(v, x.at), x.n]) },
+    rank,
+    show: () => ['beats', 'chart', 'board', 'named'],
+    shown: (v) => v.sold && { sold: v.sold.length },
     mine(s, id, v, own) {
       if (v.phase === 'trade') {
         own.price = v.chart[v.chart.length - 1];
         own.beat = v.chart.length - 1;
       }
-      const sale = (s.g.sold || {})[id];
+      const sale = (s.g.sold || {})[id],
+        place = v.board ? rank(s.g, id) : 0;
       return {
         sale: sale && s.phones && v.opened != null ? { ...sale, i: spotOf(v, sale.at) } : sale,
-        rank: s.phones && v.sales ? v.sales.findIndex((x) => x.id === id) + 1 : 0,
-        top: !!v.board && v.board.some((x) => x.id === id),
+        rank: s.phones ? place : 0,
+        top: place > 0 && place <= v.n,
+        told: v.phase === 'closed' && place > v.n - v.named && place <= v.n, // the name of this place is up
       };
     },
     desk: ['sold'],

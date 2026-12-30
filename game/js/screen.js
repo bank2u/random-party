@@ -80,6 +80,7 @@
     for (const [id, p] of Object.entries(crowd(v.pool)))
       all[id] = gone(+id) ? { ...p, mood: 'out', cls: 'gone' } : { ...p, mood };
     v.board.forEach((x, i) => {
+      if (x.id == null) return; // whose it is comes later
       all[x.id] = { x: 1440, y: 268 + (i + 1) * ROW + 8, s: 0.56, mood: 'happy', cls: 'bare quick' };
     });
     return all;
@@ -297,7 +298,7 @@
         rows =
           (v.board || [])
             .map((x) => {
-              const name = v.names[x.id];
+              const name = x.id == null ? '?' : v.names[x.id];
               return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(value(x.n), 44, 170)}px">${value(x.n)}</strong></li>`;
             })
             .join('') || `<li class="none">${empty(v)}</li>`;

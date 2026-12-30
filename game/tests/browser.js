@@ -162,6 +162,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
           delete s.quiz;
         }
         if (change === 'broken') delete s.g.path;
+        if (change === 'winners' || change === 'closed') while (!Engine.step(s)) Engine.tick(s, 200, Math.random);
         if (change === 'winners') go();
         addEventListener('pagehide', () =>
           localStorage.setItem('lucky-draw-trial-v1', JSON.stringify({ s, me: 1, kept: null, lang: 'th' })),
@@ -190,6 +191,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     };
     assert.deepEqual(await visit('old'), ['lobby', 0, 'th']);
     assert.deepEqual(await visit('broken'), ['lobby', 0, 'th']);
+    assert.deepEqual(await visit('closed'), ['closed', 0, 'th'], 'no paper for names that were already up');
     assert.deepEqual(await visit('winners'), ['winners', 0, 'th']);
     await p.evaluate(() => {
       while (Trial.state.phase !== 'intro') Trial.act({ type: 'next' });
