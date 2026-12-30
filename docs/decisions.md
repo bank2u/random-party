@@ -31,6 +31,7 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 ## Lucky draw: look
 
 - **Cut paper**: flat colour, slanted cuts, one large character. The first design was plain, and the owner asked for a real look. Red, sky, pink, black and yellow, no gradients or glow.
+- **Winners always stand on a bright ground**, also on the phone of a guest who is out. Only that guest's own part at the bottom is dark. Yellow is kept for the phones that won.
 - **Ten animals, coloured so that no two guests match.** Shapes that were hard to name were dropped, among them food and the frog. The faces are not random.
 - **The guest's page is for phones only. The host's desk is for a computer first**, and works on a phone.
 

@@ -320,7 +320,9 @@
       if (el.dataset.tone !== tone) el.dataset.tone = tone;
       {
         const own = playing() && playing().ground && playing().ground(v),
-          g = (v.lean && mood === 'out') || OVER.includes(v.phase) ? 'ink' : own || ground(v);
+          done = v.over || OVER.includes(v.phase),
+          // the winners stand on a bright ground, also on the phone of a guest who is out: only the lower part is dark
+          g = v.lean && (mood === 'out' || done) ? 'ink' : done ? 'party' : own || ground(v);
         if (el.dataset.ground !== g) el.dataset.ground = g;
       }
       {

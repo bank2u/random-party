@@ -9,6 +9,7 @@
 .solo[data-tone=gold]{--bg:var(--butter);--fg:var(--ink);--panel:var(--ink)}
 .solo[data-tone=coral]{--bg:var(--pink);--fg:var(--ink);--panel:var(--ink)}
 .solo[data-tone=dark]{--bg:var(--ink);--fg:#fff;--panel:var(--night)}
+.solo[data-ground=party]:not([data-tone=gold]){--bg:var(--sky);--fg:var(--ink);--panel:var(--ink)}
 
 .solo :focus-visible{outline:4px solid currentColor;outline-offset:3px}
 .solo h1,.solo h2,.solo h3,.solo b,.solo strong{font-weight:600}
@@ -106,6 +107,7 @@
 .solo .luck b{font-size:var(--t2)}
 .solo .luck span{text-align:right;max-width:calc(var(--u)*170);font-size:var(--t1)}
 .solo .luck small{grid-column:2/-1;font-size:var(--t1)}
+.solo[data-ground=party]:not([data-tone=gold]) .luck li:not(.risk){background:#fff}
 .solo .luck .risk{background:var(--red);color:#fff}
 .solo .spot{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;min-height:calc(var(--u)*260);padding:calc(var(--u)*14);border-radius:calc(var(--u)*10);background:var(--butter);color:var(--ink);text-align:center;animation:unfold .5s cubic-bezier(.3,1.5,.5,1)}
 .solo .spot>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
