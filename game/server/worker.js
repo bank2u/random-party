@@ -2,8 +2,8 @@
    Phones and screens say what they want over a WebSocket; this decides, and sends each of them only what it may know. */
 import { DurableObject } from 'cloudflare:workers';
 import '../js/engine.js';
-const E = globalThis.Engine, QUESTIONS = 12, PHONE = ['pick', 'sell', 'guess', 'tap', 'hold', 'release', 'answer'], HOST = ['next', 'pause', 'more', 'risk', 'mode', 'game', 'add', 'here', 'got', 'pick', 'sell', 'guess', 'quiz', 'answer', 'redraw'];
-const TIMED = ['pick', 'ready', 'offer', 'cut', 'blow', 'run', 'bell', 'trade', 'guess', 'roll', 'huddle', 'rush'], AWAY = 5000;
+const E = globalThis.Engine, QUESTIONS = 12, PHONE = ['pick', 'sell', 'guess', 'answer'], HOST = ['next', 'pause', 'more', 'risk', 'mode', 'game', 'add', 'here', 'got', 'pick', 'sell', 'guess', 'quiz', 'answer', 'redraw'];
+const TIMED = ['pick', 'offer', 'cut', 'bell', 'trade', 'guess', 'roll'], AWAY = 5000;
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';                 // no 0/O, 1/I/L or U
 const newCode = () => Array.from({ length: 8 }, () => LETTERS[Math.floor(rng() * LETTERS.length)]).join('');
@@ -127,14 +127,13 @@ export class Party extends DurableObject {
       if (!id || !PHONE.includes(a.type)) return;
       this.tick();
       if (!E.act(d.s, { ...a, id }, rng, QUESTIONS)) return;
-      if (a.type !== 'tap') { this.save(); this.push(); }
+      this.save(); this.push();
       return;
     }
     if (at.role === 'host' && ['setup', 'again', 'erase'].includes(a.type)) return this.manage(a);
     if (!d || !(at.role === 'host' ? HOST : ['next']).includes(a.type)) return;
     this.tick();
     if (a.type === 'next' && a.turn !== d.turn) return;            // two hosts, or a double press: only the first counts
-    if (a.type === 'game' && !E.LIVE.includes(a.game)) return;
     if (!E.act(d.s, a, rng, QUESTIONS)) return this.push(true);
     if (a.type === 'next') d.turn++;
     if (a.type === 'mode') d.setup.phones = d.s.phones;
@@ -147,7 +146,7 @@ export class Party extends DurableObject {
     if (a.type === 'setup') {
       if (this.d && this.d.s.phase !== 'lobby') return;
       const guests = (Array.isArray(a.guests) ? a.guests : []).map((x) => line(x, 40)).filter(Boolean).slice(0, 150);
-      const rounds = (Array.isArray(a.rounds) ? a.rounds : []).slice(0, 12).map((r) => ({ game: E.LIVE.includes(r.game) ? r.game : 'minority', slow: !!r.slow, prizes: (Array.isArray(r.prizes) ? r.prizes : []).map((x) => line(x, 60)).filter(Boolean).slice(0, 10) })).filter((r) => r.prizes.length);
+      const rounds = (Array.isArray(a.rounds) ? a.rounds : []).slice(0, 12).map((r) => ({ game: E.GAMES.includes(r.game) ? r.game : 'minority', slow: !!r.slow, prizes: (Array.isArray(r.prizes) ? r.prizes : []).map((x) => line(x, 60)).filter(Boolean).slice(0, 10) })).filter((r) => r.prizes.length);
       const q = a.quiz || {};
       if (!guests.length || !rounds.length || (rounds.some((r) => r.game === 'guess') && !line(q.ask, 120))) return;
       const old = this.d; this.d = { codes: old ? old.codes : {}, turn: old ? old.turn : 0, setup: { guests, rounds, phones: !!a.phones, quiz: { ask: line(q.ask, 120), unit: line(q.unit, 24), answer: Number.isInteger(q.answer) && q.answer >= 0 && q.answer <= 999999999 ? q.answer : 0 } } };

@@ -21,23 +21,21 @@
   const once = (k, v, f) => { const j = JSON.stringify([T.lang, v]); if (sig[k] !== j) { sig[k] = j; f(); } };
 
   function doing() {
-    const todo = s.todo, game = s.rounds[Math.max(0, s.r)].game;
+    const todo = s.todo;
     if (!todo) return s.phase === 'end' ? t('do_done') : t('do_wait');
     if (todo === 'round') return t('do_round', s.r + 2);
-    if (todo === 'pick') return s.phase === 'reveal' ? t(game === 'bulls' ? 'do_againBulls' : 'do_again') : t({ doors: 'do_pickDoors', lift: 'do_pickLift' }[game] || 'do_pick');
-    if (todo === 'close' && game === 'lift') return t('do_closeLift');
+    if (todo === 'pick') return s.phase === 'reveal' ? t('do_again') : t('do_pick');
     return t('do_' + todo);
   }
   /* with no big screen the host is the voice of the show: what to say now, and what is happening on the phones */
   function cue(v) {
     const p = v.phase, k = p === 'pick' || p === 'locked' ? `q_${v.game}_${p}` : p === 'reveal' ? (v.stay == null ? 'q_same' : 'q_reveal') : p === 'winners' && v.slow ? 'q_slow' : 'q_' + p;
-    if (!T.words[k]) return [t('q_draft')];
     if (!s.phones && s.r >= 0 && p !== 'end') return [t(v.game), t(v.game + 'How')];   // the big screen does the talking
-    const a = { pick: () => [T.side(v, 0), T.side(v, 1)], guess: () => [T.two(v.ask)], reveal: () => (v.stay == null ? [] : [T.side(v, v.stay), v.alive.length, v.n]), intro: () => [t(v.game + 'How')], rushed: () => [T.team(v.first)], answer: () => [T.num(v.count), T.two(v.unit)] }[p];
+    const a = { pick: () => [T.side(v, 0), T.side(v, 1)], guess: () => [T.two(v.ask)], reveal: () => (v.stay == null ? [] : [T.side(v, v.stay), v.alive.length, v.n]), intro: () => [t(v.game + 'How')], answer: () => [T.num(v.count), T.two(v.unit)] }[p];
     return [t(k, ...(a ? a() : [])), T.words[k + '_'] ? t(k + '_') : ''];
   }
   /* the words after the next press, when they do not depend on what the guests do, so the host can read ahead */
-  const THEN = { pick: 'locked', bell: 'trade', trade: 'closed', huddle: 'rush', guess: 'locked' };
+  const THEN = { pick: 'locked', bell: 'trade', trade: 'closed', guess: 'locked' };
   /* where each guest stands, in one word */
   function status(p, v) {
     const g = s.g;
@@ -45,9 +43,6 @@
     if (!p.here) return ['absent', t('st_absent')];
     if (!g || s.phase === 'end' || s.phase === 'intro' || !g.pool.includes(p.id)) return ['wait', t('st_wait')];
     if (v.winners) return v.alive.includes(p.id) ? ['win', t('st_win')] : ['out', t('st_out')];
-    if (v.skipped && v.skipped.includes(p.id)) return ['out', t('st_skip')];
-    if (v.game === 'balloon') return s.phase === 'ready' ? (g.hold[p.id] ? ['done', t('st_done')] : ['todo', t('st_todo')]) : v.released.includes(p.id) ? [v.lead.includes(p.id) ? 'done' : 'out', v.lead.includes(p.id) ? t('st_done') : t('st_out')] : s.phase === 'popped' ? ['out', t('st_out')] : ['in', t('st_in')];
-    if (v.phase === 'huddle' || v.phase === 'rush') return ['in', T.team(v.team[p.id])];
     if (v.phase === 'trade' || v.phase === 'closed') return g.sold[p.id] ? ['done', T.baht(g.sold[p.id].p)] : ['todo', t('st_todo')];
     if (g.guess && v.game === 'guess') return g.guess[p.id] ? ['done', T.num(g.guess[p.id].n)] : ['todo', t('st_todo')];
     if (!v.alive.includes(p.id)) return ['out', t('st_out')];
@@ -63,8 +58,8 @@
     $('#more').disabled = !(g && g.endsAt); $('#risk').checked = s.risk; $('#phones').checked = s.phones; at = performance.now();
     const where = s.phase === 'end' || s.r < 0 ? '' : `${t('round', s.r + 1, s.rounds.length)}  ${s.phones ? t(v.game) : ''}`, then = s.phones && THEN[s.phase] ? cue({ ...v, phase: THEN[s.phase] })[0] : '';
     once('cue', [where, cue(v), then], () => { const [say, look] = cue(v); $('.cue').innerHTML = `<p>${esc(where)}</p><b>${esc(say)}</b>${look ? `<span>${esc(look)}</span>` : ''}${then ? `<em>${t('thenSay')} <q>${esc(then)}</q></em>` : ''}`; });
-    once('rounds', [s.r, s.phase === 'end', s.rounds], () => { $('.rounds').innerHTML = s.rounds.map((r, i) => `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${(opts.drafts ? E.GAMES : E.LIVE).concat(opts.drafts || E.LIVE.includes(r.game) ? [] : r.game).map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>` : `<span>${t(r.game)}</span>`}<small>${t('pcs', r.prizes.length)}</small>${i === s.r && s.phase !== 'end' ? `<p>${r.prizes.map((x) => esc(T.two(x))).join(', ')}</p>` : ''}</li>`).join(''); });
-    const alive = v.alive || [], acted = !g ? 0 : s.phase === 'pick' ? alive.filter((id) => g.picks[id] != null).length : s.phase === 'trade' ? v.sales.length : s.phase === 'guess' ? v.done.length : s.phase === 'ready' ? v.holding.length : s.phase === 'blow' ? v.released.length : null;
+    once('rounds', [s.r, s.phase === 'end', s.rounds], () => { $('.rounds').innerHTML = s.rounds.map((r, i) => `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${E.GAMES.map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>` : `<span>${t(r.game)}</span>`}<small>${t('pcs', r.prizes.length)}</small>${i === s.r && s.phase !== 'end' ? `<p>${r.prizes.map((x) => esc(T.two(x))).join(', ')}</p>` : ''}</li>`).join(''); });
+    const alive = v.alive || [], acted = !g ? 0 : s.phase === 'pick' ? alive.filter((id) => g.picks[id] != null).length : s.phase === 'trade' ? v.sales.length : s.phase === 'guess' ? v.done.length : null;
     const st = [['s_here', `${here.length}/${s.guests.length}`], ['s_phone', `${here.filter((p) => p.phone === 'on').length}/${here.length}`], ['s_prizes', total - prev]], part = acted == null || !g ? null : [acted, alive.length];
     once('stats', st, () => { $('.stats').innerHTML = st.map(([k, n]) => `<div><dt>${t(k)}</dt><dd>${n}</dd></div>`).join(''); });
     once('nums', [part, alive.length, v.n, !!g, s.phase === 'end', v.left == null], () => {
@@ -81,11 +76,11 @@
       ul.innerHTML = rows.map(([id, name, phone, on, k, word, mine]) => `<li><button data-id="${id}" class="${k}" aria-pressed="${mine}"><b>${esc(name)}</b><i class="${on ? phone : 'none'}" title="${t('p_' + phone)}"></i><span>${esc(word)}</span></button></li>`).join('') || `<li class="none">${t('nobody')}</li>`;
       ul.scrollTop = at; if (had) { const b = ul.querySelector(`[data-id="${had}"]`); if (b) b.focus({ preventScroll: true }); }
     });
-    const p = E.guest(s, me), can = { sell: s.phase === 'trade' && g.pool.includes(me) && !g.sold[me], guess: s.phase === 'guess' && alive.includes(me), pick: s.phase === 'pick' && alive.includes(me), ready: s.phase === 'ready', w: v.winners && v.winners.some((w) => w.id === me) && !(p.won && p.got) };
+    const p = E.guest(s, me), can = { sell: s.phase === 'trade' && g.pool.includes(me) && !g.sold[me], guess: s.phase === 'guess' && alive.includes(me), pick: s.phase === 'pick' && alive.includes(me), w: v.winners && v.winners.some((w) => w.id === me) && !(p.won && p.got) };
     if (p) once('chosen', [p, can, g && g.picks[me], g && g.guess && g.guess[me], g && g.answers[me], s.phase, s.paused], () => {
       const b = (a, label, x) => `<button class="btn" data-do="${a}" ${x || ''} ${s.paused && a !== 'here' ? 'disabled' : ''}>${label}</button>`;
       $('.chosen').innerHTML = `<b>${esc(p.name)}</b><span>${t('p_' + p.phone)}</span>` + (!p.won ? b('here', p.here ? t('undoIn') : t('checkIn')) : '') + (opts.qr && p.here ? b('qr', t('showQr')) : '')
-        + (can.pick ? `<em>${t('playFor')}</em>` + Array.from({ length: E.choices(s) }, (_, d) => b('pick', E.choices(s) === 4 ? d + 1 : esc(T.side(v, d)), `data-c="${d}" aria-pressed="${g.picks[me] === d}"`)).join('') : '')
+        + (can.pick ? `<em>${t('playFor')}</em>` + [0, 1].map((d) => b('pick', esc(T.side(v, d)), `data-c="${d}" aria-pressed="${g.picks[me] === d}"`)).join('') : '')
         + (can.sell ? `<em>${t('playFor')}</em>` + b('sell', t('sellNow')) : '') + (can.guess ? `<em>${t('playFor')}</em><form id="for"><input name="n" inputmode="numeric" aria-label="${t('yourGuess')}" value="${g.guess[me] ? g.guess[me].n : ''}"><button class="btn">${t('send')}</button></form>` : '')
         + (s.phase === 'offer' && can.w ? `<em>${t('playFor')}</em>` + b('keep', t('keeping'), `aria-pressed="${g.answers[me] === false}"`) + b('risk', t('risking'), `aria-pressed="${g.answers[me] === true}"`) : '') + (can.w ? b('redraw', t('redraw')) : '');
     });

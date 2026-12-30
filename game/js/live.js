@@ -57,16 +57,7 @@
   if (page === 'phone') {
     let names = {}, loud = store('quiet') !== '1';
     const foot = document.querySelector('.foot'), CALM = ['lobby', 'intro', 'settled', 'end'];
-    let taps = 0, tapped = null, due = 0;
-    const flush = () => { clearTimeout(due); due = 0; if (tapped) send({ ...tapped, n: taps }); tapped = null; taps = 0; };
-    const play = (a) => {
-      if (a.type !== 'tap') return send(a);
-      if (tapped && tapped.lamp !== a.lamp) flush();
-      const first = !tapped; tapped = first ? a : tapped; taps++;
-      if (last && last.m.v.light === 'stop') flush(); else if (!due) due = setTimeout(flush, 500);   // half a second of taps in one message: the free plan counts messages
-      return true;
-    };
-    const solo = root.Solo.make($('solo'), play);
+    const solo = root.Solo.make($('solo'), send);
     const draw = () => {
       const left = last.m.v.left, m = left == null || last.m.v.paused ? last.m : { ...last.m, v: { ...last.m.v, left: Math.max(0, left - (performance.now() - at)) } };
       $('solo').hidden = false; $('mute').hidden = !m.phones;

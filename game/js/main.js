@@ -1,14 +1,14 @@
 /* The trial: one page holds the big screen, one phone and the host. The state lives here; later a server will hold it. */
 (function (root) {
   'use strict';
-  const { Engine: E, Sample, Screen, Phone, Host, Coach, Text: T, Fx } = root, KEY = 'lucky-draw-trial-v1', drafts = root.SHOW_DRAFTS || location.hash === '#drafts', $ = (i) => document.getElementById(i);
+  const { Engine: E, Sample, Screen, Host, Coach, Text: T, Fx } = root, KEY = 'lucky-draw-trial-v1', $ = (i) => document.getElementById(i);
   const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
   let s, me = 1, saved = 0, last = performance.now(), sure = 0, loud = false, kept = null;   // kept: the whole party, set aside while one game is tried
 
   const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) T.lang = d.lang === 'th' ? 'th' : 'en'; if (d && d.s && d.s.v === E.VERSION && (!d.kept || d.kept.s.v === E.VERSION)) { s = d.s; me = d.me || 1; kept = d.kept || null; } } catch (e) { /* start fresh */ } };
   const save = () => { saved = performance.now(); try { localStorage.setItem(KEY, JSON.stringify({ s, me, kept, lang: T.lang })); } catch (e) { /* a private window still plays */ } };
-  const act = (a) => { const ok = E.act(s, a, rng, T.questions.length); if (ok) { if (a.type !== 'tap') save(); draw(); } return ok; };
-  const look = (id) => { if (id !== me && s.g && s.g.hold && s.g.hold[me]) E.act(s, { type: 'release', id: me }, rng, T.questions.length); me = id; save(); draw(); };
+  const act = (a) => { const ok = E.act(s, a, rng, T.questions.length); if (ok) { save(); draw(); } return ok; };
+  const look = (id) => { me = id; save(); draw(); };
   /* No big screen: three phones side by side, so that both sides of every moment can be seen. The other two follow someone still in and someone out. */
   let pad, trio, others = [0, 0];
   function solo(v) {
@@ -19,11 +19,10 @@
     const shown = { ...E.show(v), names: v.names };
     [me, ...others].forEach((id, i) => trio[i].render(E.mine(s, id, v), shown));
   }
-  const alone = () => !!s.phones && (!s.g || E.LIVE.includes(s.rounds[s.r].game));   // the drafts have no scene for phones only
   function draw() {
-    const v = E.view(s), no = alone(); document.body.classList.toggle('noscreen', no); $('screen').hidden = no; $('trio').hidden = !no;
+    const v = E.view(s), no = !!s.phones; document.body.classList.toggle('noscreen', no); $('screen').hidden = no; $('trio').hidden = !no;
     document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.mode === 'phones') === !!s.phones));
-    if (no) solo(v); else { const mine = E.mine(s, me, v), real = !s.g || E.LIVE.includes(s.rounds[s.r].game); Screen.render(v); $('phone').hidden = real; $('pad').hidden = !real; if (real) pad.render(mine, null); else Phone.render(mine); }
+    if (no) solo(v); else { Screen.render(v); pad.render(E.mine(s, me, v), null); }
     if (kept) Coach.render(s, me); else Host.render(E.desk(s), me);
     { const go = $('go'), b = $('step'), w = go ? go.firstChild.textContent : ''; if (b.lastChild.textContent !== w) b.lastChild.textContent = w; b.disabled = !go || go.disabled; }
   }
@@ -34,8 +33,8 @@
   function words() {
     document.documentElement.lang = T.lang; document.title = T.t('title');
     for (const e of document.querySelectorAll('[data-t]')) e.textContent = T.t(e.dataset.t);
-    $('try').innerHTML = `<option value="">${T.t('pickGame')}</option>` + E.LIVE.map((g) => `<option value="${g}">${T.t(g)}</option>`).join('') + (drafts ? `<optgroup label="${T.t('drafts')}">${E.GAMES.filter((g) => !E.LIVE.includes(g)).map((g) => `<option value="${g}">${T.t(g)}</option>`).join('')}</optgroup>` : '');
-    document.querySelector('.games').innerHTML = E.LIVE.map((g) => `<button type="button" data-game="${g}">${T.t(g)}</button>`).join('') + `<button type="button" data-game="" class="all">${T.t('wholeParty')}</button>`; turn();
+    $('try').innerHTML = `<option value="">${T.t('pickGame')}</option>` + E.GAMES.map((g) => `<option value="${g}">${T.t(g)}</option>`).join('');
+    document.querySelector('.games').innerHTML = E.GAMES.map((g) => `<button type="button" data-game="${g}">${T.t(g)}</button>`).join('') + `<button type="button" data-game="" class="all">${T.t('wholeParty')}</button>`; turn();
     $('lang').textContent = T.lang === 'th' ? 'English' : 'ไทย'; $('over').textContent = T.t('over');
   }
   /* on a phone the game has the whole display: one bar under the thumb, and everything else in a sheet */
@@ -51,12 +50,12 @@
   trio = [...document.querySelectorAll('#trio .one,#trio .two,#trio .three')].map((n, i) => root.Solo.make(n, act, i === 0));
   pad = root.Solo.make($('pad'), act);
   for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => { act({ type: 'mode', phones: b.dataset.mode === 'phones' }); tools(false); scrollTo(0, 0); };
-  words(); Screen.attach($('screen')); Phone.attach($('phone'), act); Host.attach($('host'), act, look, { drafts });
+  words(); Screen.attach($('screen')); Host.attach($('host'), act, look, {});
   Coach.attach($('coach'), (what) => { if (what === 'next') act({ type: 'next' }); else if (what === 'leave') leave(); else { const g = s.rounds[0].game; tryOne(what === 'again' ? g : Coach.after(g)); } });
   $('try').onchange = (e) => { const g = e.target.value; e.target.value = ''; e.target.blur(); if (g) tryOne(g); };
   mode();
 
-  $('lang').onclick = () => { T.lang = T.lang === 'th' ? 'en' : 'th'; words(); Screen.relang(); Phone.relang(); trio.forEach((x) => x.relang()); pad.relang(); Host.relang(); save(); draw(); };
+  $('lang').onclick = () => { T.lang = T.lang === 'th' ? 'en' : 'th'; words(); Screen.relang(); trio.forEach((x) => x.relang()); pad.relang(); Host.relang(); save(); draw(); };
   $('sound').onclick = () => { loud = !loud; $('sound').setAttribute('aria-pressed', loud); Fx.sound.set(loud); };
   $('full').onclick = () => { const f = $('screen'); if (document.fullscreenElement) document.exitFullscreen(); else if (f.requestFullscreen) f.requestFullscreen().catch(() => {}); };
   $('over').onclick = () => {

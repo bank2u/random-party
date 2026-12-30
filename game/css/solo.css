@@ -3,9 +3,9 @@
 .solo,.solo *{box-sizing:border-box}
 .solo{--bg:var(--red);--fg:#fff;--panel:var(--ink);container-type:size;position:relative;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:500 18px/1.35 Mitr,Tahoma,sans-serif;text-align:left;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color .25s}
 .solo>*{--u:min(100cqw/390,100cqh/620);--t1:calc(var(--u)*15);--t2:calc(var(--u)*18);--t3:calc(var(--u)*24);--t4:calc(var(--u)*34);--t5:calc(var(--u)*60);--side:calc(var(--u)*24);--foot:max(calc(var(--u)*16),env(safe-area-inset-bottom))}
-.solo[data-ground=sky]{--bg:var(--sky);--fg:var(--ink)}.solo[data-ground=pink]{--bg:var(--pink);--fg:var(--ink)}.solo[data-ground=leaf]{--bg:var(--leaf)}.solo[data-ground=ink]{--bg:var(--ink);--panel:var(--night)}
-.solo[data-tone=gold]{--bg:var(--butter);--fg:var(--ink);--panel:var(--ink)}.solo[data-tone=coral]{--bg:var(--pink);--fg:var(--ink);--panel:var(--ink)}.solo[data-tone=dark]{--bg:var(--ink);--fg:#fff;--panel:var(--night)}.solo[data-tone=team]{--bg:var(--team);--fg:var(--ink)}
-.solo[data-tone=go]{--bg:var(--mint);--fg:var(--ink)}.solo[data-tone=wait]{--bg:var(--butter);--fg:var(--ink)}.solo[data-tone=stop]{--bg:var(--stop);--fg:#fff}
+.solo[data-ground=sky]{--bg:var(--sky);--fg:var(--ink)}.solo[data-ground=pink]{--bg:var(--pink);--fg:var(--ink)}.solo[data-ground=ink]{--bg:var(--ink);--panel:var(--night)}
+.solo[data-tone=gold]{--bg:var(--butter);--fg:var(--ink);--panel:var(--ink)}.solo[data-tone=coral]{--bg:var(--pink);--fg:var(--ink);--panel:var(--ink)}.solo[data-tone=dark]{--bg:var(--ink);--fg:#fff;--panel:var(--night)}
+
 .solo :focus-visible{outline:4px solid currentColor;outline-offset:3px}
 .solo h1,.solo h2,.solo h3,.solo b,.solo strong{font-weight:600}
 .solo h1{font-size:var(--t5);line-height:1.15}.solo h2{font-size:var(--t3);line-height:1.3}.solo h3{font-size:var(--t2)}.solo .lead{font-size:var(--t2);line-height:1.4}
@@ -56,14 +56,6 @@
 .solo .half .n{font-size:calc(var(--u)*110);line-height:.95;font-variant-numeric:tabular-nums}.solo .half:has(.n) b{font-size:var(--t3)}.solo .lose .pile{display:none}.solo .lose .n{font-size:calc(var(--u)*46)}
 .solo .pile{display:flex;flex-wrap:wrap;justify-content:center;gap:0 calc(var(--u)*3);overflow:hidden;min-height:0}.solo .pile i{width:calc(var(--u)*38)}
 
-/* full: tap anywhere */
-.solo .crews3{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:calc(var(--u)*6);padding:calc(var(--u)*10) calc(var(--u)*16) 0}
-.solo .crews3 li,.solo .crews2 li{background:linear-gradient(var(--c),var(--c)) left bottom/var(--w) calc(var(--u)*6) no-repeat var(--ink);color:#fff;border-radius:calc(var(--u)*8);transition:background-size .25s linear}.solo .crews3 li{display:grid;justify-items:center;padding:calc(var(--u)*6) 2px calc(var(--u)*9)}.solo .crews3 b{font-size:calc(var(--u)*13);white-space:nowrap}.solo .crews3 strong{font-size:var(--t3);line-height:1.1;font-variant-numeric:tabular-nums}.solo :is(.crews3,.crews2) .mine{outline:calc(var(--u)*3) solid #fff}
-.solo:has(.crews3) header{min-height:calc(var(--u)*72 + env(safe-area-inset-top))}
-.solo .pad2{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*6);border:0;background:none;color:inherit;padding:calc(var(--u)*10) calc(var(--u)*16) var(--foot);text-align:center;touch-action:none}.solo .pad2 h1{font-size:calc(var(--u)*72)}
-.solo .bounce{flex:0 1 calc(var(--u)*280);min-height:0;aspect-ratio:252/280}.solo .bounce svg{width:100%;height:100%;overflow:visible}.solo .bounce.up svg{animation:boing .22s ease-out}@keyframes boing{0%{transform:scale(1.14,.82)}60%{transform:translateY(-7%) scale(.94,1.08)}}
-.solo .twice2{min-height:1.4em;font-size:var(--t3);font-weight:600}.solo .hits{font-size:var(--t2);font-variant-numeric:tabular-nums}
-
 /* full: numbers, with keys of our own so nothing slides over the question */
 .solo .ask2{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(var(--u)*8);padding:0 calc(var(--u)*16) var(--foot)}.solo .ask2 h2{flex:1 1 0;display:grid;align-content:center;font-size:calc(var(--u)*28);padding:0 calc(var(--u)*8)}.solo .ask2 p{min-height:1.4em;padding:0 calc(var(--u)*8);font-size:var(--t2)}
 .solo .ask2 label{display:flex;align-items:baseline;gap:calc(var(--u)*12);padding:0 calc(var(--u)*8);font-size:var(--t3);font-weight:600}.solo .ask2 input{flex:1;min-width:0;width:0;padding:0;border:0;border-bottom:calc(var(--u)*4) solid var(--ink);border-radius:0;background:none;color:var(--ink);font:600 var(--t5)/1.2 Mitr,Tahoma,sans-serif;font-variant-numeric:tabular-nums}.solo .ask2 input::placeholder{color:var(--ink);opacity:.35}.solo .ask2 input:focus{outline:0}
@@ -72,20 +64,21 @@
 /* people */
 .solo .heads{flex:0 1 auto;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:calc(var(--u)*8) calc(var(--u)*6);width:100%;text-align:center}
 .solo .heads li{min-width:0;transition:opacity .4s}.solo .heads svg,.solo .pile svg,.solo .swarm svg{display:block;width:100%;aspect-ratio:240/214;max-height:calc(var(--u)*92);overflow:visible}.solo .heads b{display:block;font-size:var(--t1);font-weight:500;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.solo[data-l=hero] .heads svg{width:auto;max-width:100%;margin:auto;height:min(calc(var(--u)*92),calc((47cqh - var(--foot) - var(--u)*14)/var(--rows) - var(--t1)*1.4 - var(--u)*8))}   /* every row fits, however many are still in */
 .solo .heads.tiny b{display:none}.solo :is(.heads,.pile,.swarm) .mine svg{border-radius:50%;background:#fff;box-shadow:0 0 0 calc(var(--u)*4) #fff}.solo .heads .off{opacity:.2}
 .solo .swarm{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*2)}.solo .swarm i{width:calc(var(--u)*34)}
 
 /* the price is a hill, and you stand on it */
-.solo .price{font-size:calc(var(--u)*104);line-height:1.05;font-variant-numeric:tabular-nums}.solo .price.long{font-size:var(--t4);line-height:1.3}.solo .sum{font-size:calc(var(--u)*96);line-height:1.05;font-variant-numeric:tabular-nums}.solo .ans{font-size:var(--t3);font-weight:600}.solo .won2{font-size:var(--t4)}
+.solo .price{font-size:calc(var(--u)*104);line-height:1.05;font-variant-numeric:tabular-nums}.solo .price.long{font-size:var(--t4);line-height:1.3}.solo .sum{font-size:calc(var(--u)*96);line-height:1.05;font-variant-numeric:tabular-nums}.solo .ans{font-size:var(--t3);font-weight:600}
 .solo .plot2{flex:0 1 auto;min-height:0;width:calc(100% + var(--side)*2);margin:0 calc(var(--side)*-1);max-height:48cqh;overflow:visible}.plot2 path{fill:none;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}.plot2 .rule{stroke:currentColor;stroke-opacity:.35;stroke-width:1.5;stroke-dasharray:2 7}.plot2 text{fill:currentColor;font-size:15px}.plot2 .hill{fill:var(--leaf);stroke:none}.plot2 .ln{stroke:var(--ink);stroke-width:4}.plot2 .us{stroke-width:10}
 .solo .stage[data-g=sell]:has(.hill){justify-content:flex-start;padding-bottom:0}.solo .stage[data-g=sell] .plot2{flex:1 1 0;max-height:none;margin-top:auto}
-.solo .crews2~*,.solo:has(.crews2) .plot2{background:var(--ink);color:#fff}
+
 .plot2 circle{fill:#fff;stroke:var(--ink);stroke-width:2}.plot2 .tip{fill:var(--butter);stroke-width:3}.plot2 .mine{fill:var(--red);stroke:#fff;stroke-width:3}.plot2 .climb svg{overflow:visible}
 
 /* lists: rows on the paper itself, and your own row is a white strip */
 .solo .top{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*2) calc(var(--u)*8);margin:0 calc(var(--u)*-8)}.solo .top li{display:grid;grid-template-columns:auto calc(var(--u)*32) minmax(0,1fr) auto;gap:calc(var(--u)*6);align-items:center;min-height:calc(var(--u)*42);font-size:var(--t1);padding:0 calc(var(--u)*8);border-radius:calc(var(--u)*8)}.solo .top svg{width:100%;overflow:visible}.solo .top i{font-style:normal}.solo .top b,.solo .luck b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.solo .top strong{font-variant-numeric:tabular-nums}.solo .top .none{display:block;grid-column:1/-1;font-size:var(--t2)}
 .solo .top .mine,.solo .luck .mine{background:#fff;color:var(--ink)}
-.solo .crews2{display:grid;gap:calc(var(--u)*8)}.solo .crews2 li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:calc(var(--u)*10);align-items:center;min-height:calc(var(--u)*48);padding:0 calc(var(--u)*14) calc(var(--u)*5);background-color:var(--night)}.solo .crews2 strong{font-size:var(--t3);font-variant-numeric:tabular-nums}
+
 .solo .luck{flex:0 0 auto;display:grid;gap:calc(var(--u)*6)}.solo .luck li{display:grid;grid-template-columns:calc(var(--u)*46) minmax(0,1fr) auto;gap:0 calc(var(--u)*12);align-items:center;align-content:center;min-height:calc(var(--u)*58);padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*10);background:color-mix(in srgb,currentColor 11%,transparent);line-height:1.25}.solo .luck svg{width:100%;overflow:visible}.solo .luck li:has(small) svg{grid-row:span 2}.solo .luck b{font-size:var(--t2)}.solo .luck span{text-align:right;max-width:calc(var(--u)*170);font-size:var(--t1)}.solo .luck small{grid-column:2/-1;font-size:var(--t1)}.solo .luck .risk{background:var(--red);color:#fff}
 .solo .spot{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;min-height:calc(var(--u)*260);padding:calc(var(--u)*14);border-radius:calc(var(--u)*10);background:var(--butter);color:var(--ink);text-align:center;animation:unfold .5s cubic-bezier(.3,1.5,.5,1)}.solo .spot>*{min-width:0;max-width:100%;overflow-wrap:anywhere}.solo .spot svg{height:calc(var(--u)*150);overflow:visible}.solo .spot b{font-size:var(--t2)}.solo .spot strong{font-size:var(--t4);line-height:1.25}.solo .spot .ask1{font-size:calc(var(--u)*150)!important;line-height:1}
 .solo[data-l=hero] .spot{min-height:calc(var(--u)*96);display:flex;gap:calc(var(--u)*12);align-items:center;justify-content:center;background:#fff}.solo[data-l=hero] .spot svg{flex:none;width:calc(var(--u)*66);height:calc(var(--u)*72)}.solo[data-l=hero] .spot strong{font-size:var(--t2)}.solo[data-l=hero] .spot .ask1{font-size:calc(var(--u)*64)!important}
@@ -97,7 +90,7 @@
 .solo:has(.gifts2 li:nth-child(6)) .stage{gap:calc(var(--u)*8)}.solo:has(.gifts2 li:nth-child(6)) .gifts2 li{padding:calc(var(--u)*3) calc(var(--u)*9);font-size:var(--t1)}.solo:has(.gifts2 li:nth-child(6)) .demo{flex-basis:calc(var(--u)*150)}
 .solo .demo{flex:0 1 calc(var(--u)*220);min-height:0;overflow:visible}.solo svg.demo{width:calc(100% + var(--side)*2);margin:0 calc(var(--side)*-1)}.demo svg{display:block;overflow:visible}.demo path{stroke-linejoin:round}
 .solo .sides2{display:grid;grid-template-rows:1fr 1.25fr;margin:0 calc(var(--side)*-1)}.sides2 span{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*4);background:var(--sky)}.sides2 span svg{width:calc(var(--u)*52)}.sides2 .win{background:var(--butter);margin-top:calc(var(--u)*-16);clip-path:polygon(0 calc(var(--u)*16),100% 0,100% 100%,0 100%)}.sides2 .win svg{width:calc(var(--u)*76)}
-.solo .lamps{display:flex;gap:calc(var(--u)*20);align-items:center;justify-content:center}.lamps span{width:calc(var(--u)*150);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;border:calc(var(--u)*6) solid #fff;font-size:var(--t4);font-weight:600;background:var(--mint);color:var(--ink)}.lamps span+span{background:var(--stop);color:#fff}
+
 .solo .ruler{position:relative;flex-basis:calc(var(--u)*140)}.ruler>i{position:absolute;inset:auto 0 calc(var(--u)*10);height:calc(var(--u)*34);background:linear-gradient(var(--red),var(--red)) 66% 0/calc(var(--u)*6) 100% no-repeat,linear-gradient(var(--ink),var(--ink)) 0 100%/100% calc(var(--u)*6) no-repeat}.ruler span{position:absolute;bottom:calc(var(--u)*18);width:calc(var(--u)*56);margin-left:calc(var(--u)*-28);opacity:.55}.ruler .win{opacity:1;width:calc(var(--u)*96);margin-left:calc(var(--u)*-48)}
 
 .solo .hush{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgb(27 26 30/.9);color:#fff;font-size:var(--t5);font-weight:600}

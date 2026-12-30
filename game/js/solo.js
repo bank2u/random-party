@@ -4,13 +4,13 @@
    The colour of the whole phone tells how that guest stands, so phones held up in the air can take the place of a big screen. */
 (function (root) {
   'use strict';
-  const T = root.Text, t = (...a) => T.t(...a), { esc, TEAM, fit, ground } = root.Screen, { calm } = root.Fx;
+  const T = root.Text, t = (...a) => T.t(...a), { esc, fit, ground } = root.Screen, { calm } = root.Fx;
   const DRUM = 1700, OVER = ['winners', 'offer', 'settled'];
   const BURST = `<svg class="burst" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M${Array.from({ length: 32 }, (_, i) => { const a = (i * Math.PI) / 16, k = i % 2 ? 66 : 92 + ((i * 7) % 5) * 2; return `${(Math.sin(a) * k).toFixed(1)} ${(-Math.cos(a) * k).toFixed(1)}`; }).join(' L')}Z"/></svg>`;   // the paper star behind a winner
   const W = 390, TOP = 34;                                // the price chart. A fixed scale, so its size hints at nothing
 
   function make(el, act, own) {                                    // own: false for a phone that is only watched
-    let H = 250, key = '', low = '', m = null, v = null, was = null, since = 0, late = true, lamp = -1, lit = 0, tickAt = 0, shape = '';
+    let H = 250, key = '', low = '', m = null, v = null, was = null, since = 0, late = true, tickAt = 0, shape = '';
     const $ = (q) => el.querySelector(q), put = (q, x) => { const e = $(q); if (e && e.textContent !== String(x)) e.textContent = x; };
     el.classList.add('solo');
     el.innerHTML = '<header><b></b><strong></strong></header><div class="star"></div><section class="stage"></section><section class="dock" aria-live="polite"></section><div class="hush"></div><div class="bits" aria-hidden="true"></div>';
@@ -33,7 +33,6 @@
     const DEMO = {
       minority: () => `<div class="demo sides2"><span>${few([5, 14, 23, 32, 41])}</span><span class="win">${few([2, 11, 20])}</span></div>`,
       sell: () => '<svg class="demo" viewBox="0 0 300 150"><path d="M-30 150 V118 C40 128 62 60 104 74 S150 40 186 46 S236 136 330 122 V150Z" fill="#1f7a5a"/><path d="M-30 118 C40 128 62 60 104 74 S150 40 186 46 S236 136 330 122" fill="none" stroke="#1b1a1e" stroke-width="6"/><g transform="translate(142 -22) scale(.36)">' + few([1]) + '</g></svg>',
-      rush: () => `<div class="demo lamps"><span>${t('demoGo')}</span><span>${t('demoStop')}</span></div>`,
       guess: () => `<div class="demo ruler"><span style="left:14%">${few([7])}</span><span class="win" style="left:58%">${few([3])}</span><span style="left:88%">${few([9])}</span><i></i></div>`,
     };
 
@@ -48,10 +47,6 @@
         if (p === 'reveal') return told(halves((s) => { const who = count(s); return `<div class="half s${s}" data-s="${s}" data-n="${who.length}"><b>${esc(T.side(v, s))}</b><strong class="n">0</strong><div class="pile">${first(who).slice(0, 30).map((id) => `<i class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, 'idle')}</i>`).join('')}</div></div>`; }, '<h2 class="said2"></h2>'));
         return halves((s) => `<button class="half s${s}" data-a="pick" data-c="${s}">${word(T.side(v, s))}<i class="here">${root.Cast.svg(m.id, 'happy', true)}</i></button>`, `<h2 class="said2">${t('askMinority')}</h2><p class="tally2"></p>`);
       }
-      if (v.game === 'rush' && p === 'rush') {
-        const inside = `<h1></h1><i class="bounce">${root.Cast.svg(m.id, 'happy', true)}</i><p class="twice2"></p><p class="hits"></p>`;
-        return '<ul class="crews3"></ul>' + (shape === 'full' ? `<button class="pad2 tap" data-a="tap">${inside}</button>` : `<div class="pad2">${inside}</div>`);
-      }
       if (p === 'guess') return shape === 'full' ? `<form class="ask2" autocomplete="off"><h2>${esc(T.two(v.ask))}</h2><p class="tally2"></p><label><input name="n" inputmode="none" autocomplete="off" maxlength="9" aria-label="${t('yourGuess')}" placeholder="?" value="${m.guess ? m.guess.n : ''}"><span>${esc(T.two(v.unit))}</span></label><div class="keys9">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join('')}<button type="button" data-k="del" aria-label="${t('rub')}"><svg viewBox="0 0 32 24" width="32"><path d="M11 2h17a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H11L2 12Z M15 8l8 8 M23 8l-8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg></button><button type="button" data-k="0">0</button><button class="go2" data-a="guess">${t('sendIt')}</button></div></form>` : `<div class="mid"><h2 class="ask3">${esc(T.two(v.ask))}</h2><p class="lead tally2"></p></div>`;
       if (v.game === 'sell' && ['bell', 'trade', 'closed'].includes(p)) return v.lean ? (shape === 'act' ? '<h1 class="price"></h1>' : '') : `<h1 class="price"></h1>${shape === 'act' ? '<p class="lead now2"></p>' : '<ol class="top"></ol>'}<svg class="plot2" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax">${[10, 20, 30].map((n) => { const y = xy(0, n)[1]; return `<path d="M0 ${y} H${W}" class="rule"/><text x="8" y="${y - 5}">${n}</text>`; }).join('')}<path class="hill"/><path class="ln"/><g></g><circle class="tip" r="7"/>${m.pool ? `<g class="climb">${root.Cast.svg(m.id, 'nervous').replace('<svg', '<svg width="68" height="61"')}</g>` : ''}</svg>`;
       if (v.lean) return '';
@@ -65,22 +60,18 @@
       }
       if (p === 'end') return `<h2>${t('allWinners')}</h2><ul class="luck">${v.taken.filter((w) => !(hero && w.id === m.id)).map((w) => row(w.id, gift(w.prize))).join('')}</ul>`;
       if (p === 'cut') return (hero ? '' : `<h2>${t('lightsOut')}</h2>`) + heads(first(v.final), 'nervous');
-      if (p === 'huddle') return hero ? heads(first(v.pool.filter((id) => v.team[id] === v.team[m.id])), 'happy') : `<div class="mid"><h1>${t('teamsUp')}</h1></div>`;
-      if (p === 'rushed') return `<h1 class="won2">${t('teamWon', esc(T.team(v.first)))}</h1><svg class="plot2" viewBox="0 0 ${W} ${H}">${lines()}</svg><ul class="crews2"></ul>`;
       if (p === 'locked') return `<div class="mid"><h2 class="ask3">${esc(T.two(v.ask))}</h2><p class="lead">${t('locked')}</p></div>`;
       return `<p class="lead">${esc(T.two(v.ask))}</p><p class="ans"><strong class="sum"></strong> ${esc(T.two(v.unit))}</p><h3>${t('closest')}</h3><ol class="top"></ol>`;
     }
     /* which of the four shapes this moment has for this guest */
     function form() {
-      const p = v.phase, g = v.game, mineTeam = m.v.team && m.v.team[m.id] != null;
+      const p = v.phase, g = v.game;
       if (g === 'minority' && (p === 'pick' || (!v.lean && ['locked', 'reveal'].includes(p)))) return !v.lean || m.alive ? 'full' : 'hero';
-      if (p === 'rush' && m.pool && mineTeam && m.p.phone === 'on') return 'full';
       if (p === 'guess' && m.pool) return 'full';
       if (p === 'trade' && m.pool && !m.sale && !m.auto) return 'act';
-      if (v.lean || p === 'lobby' || (p === 'huddle' && mineTeam) || (OVER.includes(p) && m.w) || (p === 'end' && m.won) || (p === 'cut' && v.final.includes(m.id))) return 'hero';
+      if (v.lean || p === 'lobby' || (OVER.includes(p) && m.w) || (p === 'end' && m.won) || (p === 'cut' && v.final.includes(m.id))) return 'hero';
       return 'watch';
     }
-    function lines() { const top = Math.max(40, ...v.trail.map((x) => Math.max(...x))) * 1.1; return `<path d="M4 ${H - 4} H${W}" class="rule"/>` + v.trail.map((x, k) => `<path d="M${x.map((n, i) => `${((i / v.beats) * (W - 20) + 4).toFixed(1)} ${(H - 4 - (n / top) * (H - 16)).toFixed(1)}`).join(' L')}" stroke="${TEAM[k]}" class="${m.v.team && m.v.team[m.id] === k ? 'us' : ''}"/>`).join(''); }
 
     /* what changes without building the stage again */
     function live(age) {
@@ -96,17 +87,6 @@
         put('.said2', drum ? t('counting2') : v.stay == null ? t('allSame') : v.tie ? t('tie') : `${T.side(v, v.stay)} ${t('stays')}`);
       }
       if (p === 'cut') for (const x of stage.querySelectorAll('.heads li')) { const off = v.out.includes(+x.dataset.id); if (off !== x.classList.contains('off')) { x.classList.toggle('off', off); x.firstChild.outerHTML = root.Cast.svg(+x.dataset.id, off ? 'out' : 'nervous'); } }
-      const us = m.v.team ? m.v.team[m.id] : null, crews = $('.crews2,.crews3');
-      if (crews) {
-        const best = Math.max(1, ...(v.score || [1])), list = v.score ? v.score.map((n, k) => ({ n, k })) : us == null ? [] : [{ n: null, k: us }];
-        const rows = (crews.matches('.crews2') ? list.sort((a, b) => b.n - a.n) : list).map(({ n, k }) => `<li class="${k === us ? 'mine' : ''}" style="--c:${TEAM[k]};--w:${n == null ? 100 : Math.round((n / best) * 100)}%"><b>${esc(T.team(k))}</b>${crews.matches('.crews2') && v.slip[k] ? `<small>${t('slipsN', v.slip[k])}</small>` : ''}${n == null ? '' : `<strong>${n}</strong>`}</li>`).join('');
-        if (crews.dataset.now !== rows) { crews.dataset.now = rows; crews.innerHTML = rows; }
-      }
-      if (p === 'rush') {
-        const slip = m.v.slipped.includes(m.id), mood = slip ? 'out' : v.light === 'go' ? 'happy' : 'nervous', b = $('.bounce');
-        put('.pad2 h1', slip ? t('slipShort') : t({ go: 'l_go', wait: 'l_wait', stop: 'l_stop' }[v.light])); put('.twice2', v.light === 'stop' && v.slipped ? t('someSlipped', v.slipped) : v.twice ? t('twice') : v.light === 'wait' ? t('tapWait') : '');
-        if (b.dataset.mood !== mood) { b.dataset.mood = mood; b.innerHTML = root.Cast.svg(m.id, mood, true); }
-      }
       const price = v.chart ? v.chart[v.chart.length - 1] : m.v.price;
       if ($('.price') && price != null) { put('.price', p === 'closed' ? t('marketEnd', T.baht(Math.max(...v.chart))) : T.baht(price)); $('.price').classList.toggle('long', p === 'closed'); }
       if ($('.ln')) {
@@ -140,9 +120,6 @@
       if (OVER.includes(p)) return ['out', '', t('outNow'), more];
       if (!m.pool) return ['idle', '', t('joinNext')];
       if (p === 'intro') return v.lean ? ['idle', '', t(v.game), t(v.game + 'How')] : ['idle', '', t('getSet'), t('hostStarts')];
-      if (p === 'huddle') return ['happy', 'team', m.v.team && m.v.team[m.id] != null ? esc(T.team(m.v.team[m.id])) : t('teamsUp'), v.lean ? t('rushHow') : t('matesFind')];
-      if (p === 'rush') return m.p.phone === 'on' ? ['happy', v.light, ''] : ['nervous', v.light, t('boardPlays')];
-      if (p === 'rushed') return m.alive ? ['happy', 'gold', t('teamWins'), t('fewSlips')] : ['out', '', t('teamLost'), more];
       if (p === 'bell') return ['idle', '', t('oneShare'), t('sellOnce')];
       if (v.game === 'sell') {
         if (!m.sale) return m.auto ? ['nervous', '', t('boardPlays')] : ['nervous', '', '', '', `<button data-a="sell" class="k sell"><b>${t('sellNow')}</b><span class="px"></span></button>`];
@@ -167,8 +144,6 @@
       if (own === false || !was) return;
       const sound = v.lean ? new Proxy({}, { get: () => () => {} }) : root.Fx.sound;   // the hall has its own loudspeakers
       const shake = (x) => { try { if (navigator.vibrate && !calm.matches) navigator.vibrate(x); } catch (e) { /* not on this phone */ } };
-      if (v.light && v.light !== was.light) { (v.light === 'stop' ? sound.slam : sound.tick)(); shake(v.light === 'stop' ? [90, 40, 90] : 30); }
-      const slip = v.phase === 'rush' && m.v.slipped.includes(m.id); if (slip && !was.slip) { sound.off(); shake(300); }
       if (tone === 'gold' && was.tone !== 'gold' && !(m.w && was.won)) { const big = m.w && m.w.prize; (big ? sound.grand : sound.good)(); shake(big ? [120, 60, 120, 60, 300] : 80); if (m.w || v.cutDone) bits(); }
       else if (m.w && m.w.prize && !was.won) { sound.grand(); shake([120, 60, 120, 60, 300]); bits(); }
       if (tone === 'dark' && was.tone !== 'dark') { sound.off(); shake(200); }
@@ -180,9 +155,8 @@
     function render(mine, shown) {
       if (!mine) return;
       if (m && m.id !== mine.id) { was = null; key = ''; }
-      m = { ...mine, alive: mine.v.alive.length > 0 }; v = shown || { ...mine.v, lean: true, names: {}, final: [], out: [], swaps: [], slipped: 0, stock: 0 };
+      m = { ...mine, alive: mine.v.alive.length > 0 }; v = shown || { ...mine.v, lean: true, names: {}, final: [], out: [], swaps: [] };
       shape = form(); if (el.dataset.l !== shape) el.dataset.l = shape; el.classList.toggle('lean', !!v.lean);
-      if (v.lamp !== lamp) { lamp = v.lamp; lit = performance.now(); }
       const step = [v.r, v.phase, v.q, m.id].join('/');
       if (el.dataset.step !== step) { late = !el.dataset.step || !was; el.dataset.step = step; since = performance.now(); }
       const age = late || calm.matches || v.lean ? 1e9 : performance.now() - since;   // a page that opens in the middle gets the result at once
@@ -193,24 +167,20 @@
       if (html !== low) { const at = document.activeElement && dock.contains(document.activeElement) ? document.activeElement.dataset.a : ''; low = html; dock.innerHTML = html; dock.classList.toggle('busy', !!button); if (at) { const b = dock.querySelector(`[data-a="${at}"]`); if (b) b.focus(); } }
       { const s = $('.star'), k = shape === 'hero' || (v.lean && shape === 'act') ? m.id + mood : ''; if (s.dataset.k !== k) { s.dataset.k = k; s.className = 'star me2 ' + mood; s.innerHTML = k ? BURST + root.Cast.svg(m.id, mood, true) : ''; } }
       dock.hidden = !big && !button; put('.px', m.v.price != null ? t('atPrice', T.baht(m.v.price)) : '');
-      if (m.hits) put('.hits', t('hits', ...m.hits));
-      if (el.dataset.tone !== tone) el.dataset.tone = tone; { const g = v.lean && mood === 'out' ? 'ink' : OVER.includes(v.phase) ? 'ink' : v.game === 'minority' && ['pick', 'locked', 'reveal'].includes(v.phase) ? 'sky' : ground(v); if (el.dataset.ground !== g) el.dataset.ground = g; } el.style.setProperty('--team', TEAM[(m.v.team || {})[m.id]] || '');
+      if (el.dataset.tone !== tone) el.dataset.tone = tone; { const g = v.lean && mood === 'out' ? 'ink' : OVER.includes(v.phase) ? 'ink' : v.game === 'minority' && ['pick', 'locked', 'reveal'].includes(v.phase) ? 'sky' : ground(v); if (el.dataset.ground !== g) el.dataset.ground = g; }
       { const b = $('header b'), size = v.phase === 'lobby' ? Math.max(28, fit(m.p.name, 60, 340, 600)) : 18; put('header b', m.p.name); if (b.dataset.s !== String(size)) { b.dataset.s = size; b.style.setProperty('--fs', size); } } put('header strong', v.phase !== 'lobby' && v.phase !== 'end' && m.v.left != null ? Math.ceil(m.v.left / 1000) : '');
-      el.classList.toggle('hot', m.v.left != null && m.v.left < 5500 && v.phase !== 'rush'); put('.hush', v.paused ? t('paused') : ''); $('.hush').hidden = !v.paused;
-      feel(tone); was = { light: v.light, tone, won: !!(m.w && m.w.prize) || !!m.won, slip: v.phase === 'rush' && m.v.slipped.includes(m.id) };
+      el.classList.toggle('hot', m.v.left != null && m.v.left < 5500); put('.hush', v.paused ? t('paused') : ''); $('.hush').hidden = !v.paused;
+      feel(tone); was = { tone, won: !!(m.w && m.w.prize) || !!m.won };
     }
 
     const does = { sell: () => ({ type: 'sell', beat: m.v.beat }), pick: (b) => ({ type: 'pick', choice: +b.dataset.c }), keep: () => ({ type: 'answer', risk: false }), risk: () => ({ type: 'answer', risk: true }) };
-    const tap = () => act({ type: 'tap', id: m.id, n: 1, lamp, late: Math.round(performance.now() - lit) });
     if (own !== false) {
       el.addEventListener('click', (e) => { const b = e.target.closest('button'), f = b && does[b.dataset.a]; if (f) act({ ...f(b), id: m.id }); });
       const keyed = (b) => { const n = $('.ask2').n; n.value = b.dataset.k === 'del' ? n.value.slice(0, -1) : (n.value + b.dataset.k).slice(0, 9); live(1e9); };
       el.addEventListener('pointerdown', (e) => {
         const k = e.target.closest('[data-k]'); if (k) { e.preventDefault(); keyed(k); return; }
-        const b = e.target.closest('.tap'); if (!b) return;
-        e.preventDefault(); tap(); const i = $('.bounce'); i.classList.remove('up'); i.getBoundingClientRect(); i.classList.add('up');
       });
-      el.addEventListener('keydown', (e) => { { const k = e.target.closest('[data-k]'); if (k && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); keyed(k); return; } } if (e.target.closest('.tap') && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) tap(); } });
+      el.addEventListener('keydown', (e) => { { const k = e.target.closest('[data-k]'); if (k && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); keyed(k); return; } } });
       el.addEventListener('submit', (e) => { e.preventDefault(); if (act({ type: 'guess', id: m.id, n: e.target.n.value.replace(/[,\s]/g, '') }) !== false && document.activeElement === e.target.n) e.target.n.blur(); });
       el.addEventListener('contextmenu', (e) => e.preventDefault());
     } else el.inert = true;
