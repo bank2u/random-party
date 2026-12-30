@@ -5,6 +5,7 @@ Keep this page short. Remove what is done.
 ## Open
 
 - **Cloudflare is not connected.** The owner does this: import the repository, name `lucky-draw`, root directory `game`, no build command, and a secret named `HOST_KEY`. Steps are in `game/README.md`.
+- **Once, the test server did not start on GitHub** (first run of pull request 9, `online`). The cause is not known: the log was not kept, the next run passed, and installing `wrangler` four times at once on an empty cache did not bring it back in 7 tries. The tests now print the server's log, so read that first if it happens again.
 
 ## Not tested
 
