@@ -85,6 +85,7 @@
     function scene() {
       const p = v.phase,
         hero = shape === 'hero';
+      if (soon()) return root.Screen.countdown(soon());
       if (playing()) return playing().scene(v, m, { ...kit, shape });
       if (v.lean) return '';
       if (p === 'lobby') return `<p class="lead"><strong class="n">${v.here}</strong> ${t('guestsHere')}</p>`;
@@ -133,16 +134,19 @@
         .map((w) => row(w.id, gift(w.prize)))
         .join('')}</ul>`;
     }
+    /* a game about to start counts down in big numbers, on every phone */
+    const soon = () => !!playing() && !!view().countdown && view().countdown(v);
     /* which of the four shapes this moment has for this guest */
     function form() {
       const p = v.phase,
-        own = playing() && playing().shape(v, m);
+        own = soon() ? 'full' : playing() && playing().shape(v, m);
       if (own) return own;
       return v.lean || p === 'lobby' || (OVER.includes(p) && m.w) || (p === 'end' && m.won) ? 'hero' : 'watch';
     }
 
     /* what changes without building the stage again */
     function live(age) {
+      if (soon()) root.Screen.count($('.soon b'), m.v.left);
       if (playing()) playing().live(v, m, { ...kit, shape, age });
       const top = $('.top');
       if (top) {
@@ -158,6 +162,7 @@
     function you(age) {
       const p = v.phase,
         more = m.v.demo ? t('realNext') : v.last ? '' : t('backNext'),
+        lost = `${t('outThisRound')} ${more}`.trim(),
         look = t('lookUp'),
         left = v.lean ? '' : t('leftFor', v.in, v.n);
       if (!m.p.here && !m.won) return ['idle', '', t('notHere')];
@@ -201,7 +206,7 @@
         return v.lean
           ? ['idle', '', t(v.game + '_name'), t(v.game + '_how')]
           : ['idle', '', t('getReady'), t('hostStarts')];
-      const own = playing().you(v, m, { ...kit, age, more, left, look });
+      const own = playing().you(v, m, { ...kit, age, more, lost, left, look });
       if (m.v.demo && own[2] === t('youWin')) own[2] = t('youWinDemo'); // nobody may think they have a prize
       return own;
     }
@@ -232,8 +237,10 @@
         shake(200);
       }
       const s = m.v.left == null ? 9 : Math.ceil(m.v.left / 1000),
-        todo = playing() && playing().todo && playing().todo(v, m);
-      if (todo && s <= 3 && s > 0 && s !== tickAt) {
+        starts = soon(),
+        todo = starts || (playing() && playing().todo && playing().todo(v, m));
+      if (was.starts && !starts && playing()) sound.open();
+      if (todo && s <= (starts ? 9 : 3) && s > 0 && s !== tickAt) {
         tickAt = s;
         sound.tick();
         shake(20);
@@ -334,7 +341,7 @@
       put('.hush', v.paused ? t('paused') : '');
       $('.hush').hidden = !v.paused;
       feel(tone);
-      was = { tone, won: !!(m.w && m.w.prize) || !!m.won };
+      was = { tone, starts: !!soon(), won: !!(m.w && m.w.prize) || !!m.won };
     }
 
     const does = {

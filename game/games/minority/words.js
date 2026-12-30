@@ -34,13 +34,13 @@
       'ฝั่งที่คนน้อยกว่าได้ไปต่อ ถามซ้ำจนเหลือคนพอดีกับของ {0} ชิ้น',
     ],
     minority_coach_youAreIn: ['You are still in!', 'คุณได้ไปต่อ!'],
-    minority_coach_youAreOut: ['You are out', 'คุณตกรอบแล้ว'],
+    minority_coach_youAreOut: ['Sorry, you are out', 'เสียใจด้วย คุณ\u2060ตก\u2060รอบ'],
     minority_coach_peopleLeft: ['{0} people left for {1} prizes.', 'เหลือ {0} คน ของ {1} ชิ้น'],
     minority_coach_startLightsOut: ['Lights out', 'ดับไฟ'],
     minority_coach_lightsGoOut: ['Lights out, one by one', 'กำลังดับไฟทีละคน'],
     minority_coach_lightsGoOutMore: ['The last {0} still lit win.', '{0} คนสุดท้ายที่ไฟยังติดได้ของรางวัล'],
     minority_coach_yourLightIsOn: ['Your light is still on!', 'ไฟของคุณยังติดอยู่!'],
-    minority_coach_yourLightWentOut: ['You are not among the last', 'คุณไม่ได้อยู่ในกลุ่มสุดท้าย'],
+    minority_coach_yourLightWentOut: ['Sorry, your light went out', 'เสียใจด้วย ไฟของคุณดับแล้ว'],
     minority_coach_lastOnesWin: ['These {0} win.', '{0} คนนี้คือผู้ชนะ'],
   });
 

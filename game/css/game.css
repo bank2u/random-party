@@ -328,3 +328,20 @@ a.btn:hover{color:var(--ink)}
   [data-page=host] div.top h1{display:block!important}
   [data-page=host]{height:auto;overflow:auto}
 }
+
+/* the seconds before a game starts, on the big screen and on a phone */
+.soon{display:grid;justify-items:center;text-align:center;line-height:1.1;font-family:Mitr,sans-serif;font-weight:600}
+.soon b{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;background:var(--ink);color:var(--butter);line-height:1;font-weight:600;font-variant-numeric:tabular-nums;animation:land .45s cubic-bezier(.2,1.5,.4,1)}
+.soon b.last{background:var(--butter);color:var(--ink)}
+@keyframes land{from{transform:scale(1.45)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.soon b{animation:none}}
+.scene .soon{position:absolute;inset:70px 0 auto;gap:18px}
+.scene .soon p{font-size:64px}
+.scene .soon b{width:470px;font-size:360px}
+.scene .soon strong{font-size:84px;font-weight:600}
+.scene:has(.soon) .clock{display:none}
+.solo .soon{flex:1;align-content:center;gap:calc(var(--u)*14)}
+.solo .soon p{font-size:var(--t4)}
+.solo .soon b{width:calc(var(--u)*270);font-size:calc(var(--u)*210)}
+.solo .soon strong{font-size:calc(var(--u)*40);font-weight:600}
+.solo:has(.soon) header strong{display:none}

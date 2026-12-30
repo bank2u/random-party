@@ -67,9 +67,11 @@ Two keys have no `<where>`: `<game>_name`, the title, and `<game>_how`, the rule
 
 ## view.js: what people see
 
-`Games.view(name, { screen, phone, host, coach, bot, value, empty })`. `v` is the view, `m` one phone, `t` words.
+`Games.view(name, { screen, phone, host, coach, bot, value, empty, countdown })`. `v` is the view, `m` one phone, `t` words.
 
 If the game has a `v.board`, `value(n)` writes its number (on the big screen also `value(n, entry, v)`) and `empty(v, onPhone)` its words when nobody is on it.
+
+If play starts by itself after a few seconds, `countdown(v)` returns `[what is coming, what to know]` during that phase, else false. The shared code then fills the big screen and the phone with the seconds, ticks each one and rings when it ends; `build` and `scene` are not asked.
 
 **screen**: the big screen, 1920 x 1080.
 

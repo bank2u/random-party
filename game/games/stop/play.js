@@ -11,7 +11,8 @@ const watch = async ({ open, press, choose, skip, phase, assert, shot }) => {
   await choose(p, 'stop');
   await p.click('#coach .main');
   assert.equal(await phase(p), 'ready');
-  assert.ok(await p.locator('#pad .halt').isDisabled());
+  assert.ok(await p.locator('#pad .soon').isVisible());
+  assert.equal(await p.locator('#pad .halt').count(), 0, 'nothing to press while it counts down');
   await skip(p, 3000);
   await p.waitForTimeout(700);
   const clock = async () => p.locator('#pad .watch2').textContent();

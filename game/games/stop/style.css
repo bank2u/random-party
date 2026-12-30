@@ -17,7 +17,6 @@
 .solo .halt span{font-size:var(--t3)}
 .solo .halt b{font-size:calc(var(--u)*104);line-height:1;font-variant-numeric:tabular-nums}
 .solo .watch2{align-self:stretch;margin-top:calc(var(--u)*18);padding:calc(var(--u)*50) 0;border-radius:calc(var(--u)*28);background:var(--butter);color:var(--ink);font-style:normal;font-weight:600;font-size:calc(var(--u)*76);line-height:1.1;font-variant-numeric:tabular-nums}
-.solo .halt:disabled .watch2{background:var(--ink);color:#fff}
 .solo .halt:active .watch2{transform:scale(.97)}
 .solo .halt strong{margin-top:calc(var(--u)*14);min-height:1.4em;font-size:var(--t3);line-height:1.4}
 .solo .goal2 b{font-variant-numeric:tabular-nums}

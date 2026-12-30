@@ -62,14 +62,7 @@
     place: (v, { beside }) =>
       beside(v, (id) => v.phase === 'closed' || v.sold.includes(id), v.phase === 'bell' ? 'idle' : 'nervous'),
     build: (v, { head, board }) =>
-      head(
-        v,
-        v.phase === 'bell'
-          ? t('sell_screen_opensSoon')
-          : v.phase === 'closed'
-            ? t('sell_all_closedAtTop', T.baht(Math.max(...v.chart)))
-            : ' ',
-      ) +
+      head(v, v.phase === 'closed' ? t('sell_all_closed') : ' ') +
       `<div class="plot low"><svg class="chart candles" viewBox="0 0 ${BIG.w} ${BIG.h}" style="width:${BIG.w}px;height:${BIG.h}px"><g></g></svg></div>` +
       board(t('sell_screen_bestSales')),
     live(v, { $, text }) {
@@ -77,7 +70,7 @@
         text('header h1', t('sell_screen_price', T.baht(now(v))));
         $('header h1').style.fontSize = '112px';
       }
-      draw($('.candles g'), candles(v, BIG));
+      if ($('.candles')) draw($('.candles g'), candles(v, BIG));
     },
     sound(v, was, { sound, burst, entered }) {
       if (v.phase === 'trade' && v.sold.length > (was.phase === 'trade' ? was.sold.length : 0)) sound.tap();
@@ -115,14 +108,14 @@
     shape: (v, m) => (v.phase === 'trade' && m.pool && !m.sale && !m.auto ? 'act' : null),
     scene(v, m, { shape }) {
       if (v.lean) return shape === 'act' ? '<h1 class="price"></h1>' : '';
-      return `<h1 class="price"></h1>${v.phase === 'bell' ? '' : '<p class="lead bids-of"></p><ol class="bids"></ol>'}<svg class="plot2 candles" viewBox="0 0 390 250" preserveAspectRatio="xMidYMax"><g></g><g class="sold"></g></svg>`;
+      return `<h1 class="price"></h1><p class="lead bids-of"></p><ol class="bids"></ol><svg class="plot2 candles" viewBox="0 0 390 250" preserveAspectRatio="xMidYMax"><g></g><g class="sold"></g></svg>`;
     },
     live(v, m, { $, put, shape, svg }) {
       const p = v.phase,
         price = v.chart ? now(v) : m.v.price;
       put('.px', m.v.price != null ? t('sell_phone_buttonPrice', T.baht(m.v.price)) : '');
       if ($('.price') && price != null) {
-        put('.price', p === 'closed' ? t('sell_all_closedAtTop', T.baht(Math.max(...v.chart))) : T.baht(price));
+        put('.price', p === 'closed' ? t('sell_all_closed') : T.baht(price));
         $('.price').classList.toggle('long', p === 'closed');
       }
       if (!$('.candles')) return;
@@ -149,7 +142,7 @@
       );
       draw($('.bids'), Array.from({ length: v.n }, (_, i) => tile(v.board[i], i, m.id, v)).join(''));
     },
-    you(v, m, { more }) {
+    you(v, m, { lost }) {
       if (v.phase === 'bell') return ['idle', '', t('sell_phone_youHaveOneShare'), t('sell_phone_onlyOnce')];
       if (!m.sale)
         return m.auto
@@ -167,7 +160,7 @@
           ? ['happy', 'gold', t('youWin'), at]
           : m.stand !== 'out'
             ? ['nervous', '', at, t(m.stand === 'in' ? 'sell_phone_yourNameSoon' : 'sell_all_hiddenDigitsDecide')]
-            : ['out', '', at, t('outThisRound') + (more ? '. ' + more : '')];
+            : ['out', '', at, lost];
       return {
         in: ['happy', 'gold', at, t('sell_phone_youAreAmongBest')],
         close: ['nervous', '', at, t('sell_all_hiddenDigitsDecide')],
@@ -201,7 +194,11 @@
       if (v.phase === 'closed')
         return [
           t(stand === 'in' ? 'sell_coach_won' : 'coach_lost'),
-          t('sell_coach_result', T.baht(mine.p), T.baht(v.board[v.board.length - 1].n)),
+          t(
+            'sell_coach_result',
+            T.baht(mine.p),
+            [...new Set([v.board[v.board.length - 1], v.board[0]].map((x) => T.baht(x.n)))].join(' - '),
+          ),
           go,
         ];
       return !mine
@@ -227,6 +224,8 @@
   };
 
   root.Games.view('sell', {
+    countdown: (v) =>
+      v.phase === 'bell' && [t('sell_all_opensSoon'), v.chart ? t('sell_all_startsAt', v.chart[0]) : ''],
     screen,
     phone,
     host,

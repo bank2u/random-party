@@ -6,7 +6,6 @@
   const rules = root.Games.rules.stop;
   const secs = (ms) => (ms / 1000).toFixed(3);
   const HIDDEN = '?.???';
-  const count = (v) => Math.max(1, Math.ceil((v.left || 0) / 1000)); // 3, 2, 1
   /* "0.082 seconds too early" */
   const missed = (by) =>
     by == null
@@ -67,19 +66,18 @@
       if (v.over)
         return (
           head(v, t('stop_say_over')) +
-          `<div class="goal won"><b>${secs(v.target)}</b><span>${t('stop_screen_seconds')}</span></div>` +
+          `<div class="goal won"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div>` +
           board(t('stop_screen_closestList'))
         );
       if (v.phase === 'misses') return head(v, t('stop_all_whoIsFurthest')) + '<p class="latest"></p>';
       return (
         head(v, v.phase === 'locked' ? t('locked') : t('stop_all_stopAt')) +
-        `<div class="goal"><b>${secs(v.target)}</b><span>${t('stop_screen_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
+        `<div class="goal"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
       );
     },
     live(v, { $, text }) {
       if (v.phase === 'run') run(BIG, $('.watch'), v, v.paused);
       else rest(BIG);
-      if (v.phase === 'ready') text('.watch', count(v));
       if (v.latest && !v.over)
         text(
           '.latest',
@@ -105,7 +103,7 @@
     },
     scene(v, m, { shape }) {
       if (shape === 'full')
-        return `<button class="halt" data-halt ${v.phase === 'ready' ? 'disabled' : ''}><span>${t('stop_all_stopAt')}</span><b>${secs(v.target)}</b><i class="watch2">${HIDDEN}</i><strong></strong></button>`;
+        return `<button class="halt" data-halt><span>${t('stop_all_stopAt')}</span><b>${secs(v.target)}</b><i class="watch2">${HIDDEN}</i><strong></strong></button>`;
       if (v.lean) return '';
       if (v.over && shape === 'watch')
         return `<h2>${t('stop_phone_closestTo', secs(v.target))}</h2><ol class="top"></ol>`;
@@ -116,16 +114,8 @@
       const halt = $('.halt');
       if (v.phase === 'run') run(stage, halt && $('.watch2'), m.v, v.paused);
       else rest(stage);
-      if (halt && v.phase === 'ready') put('.watch2', count(m.v));
       if (halt)
-        put(
-          '.halt strong',
-          v.phase === 'ready'
-            ? t('stop_phone_getReady')
-            : read(clock(stage)) < rules.seen
-              ? t('stop_phone_tapToStop')
-              : t('stop_phone_keepCounting'),
-        );
+        put('.halt strong', read(clock(stage)) < rules.seen ? t('stop_phone_tapToStop') : t('stop_phone_keepCounting'));
       const line = $('.latest2');
       if (!line) return;
       const now = v.latest && !v.over ? `${v.latest.id} ${v.in}` : '';
@@ -137,13 +127,13 @@
       line.children[2].textContent =
         v.latest.by == null ? t('status_skip') : t('stop_all_missedBy', secs(Math.abs(v.latest.by)));
     },
-    you(v, m, { more, left, look }) {
+    you(v, m, { more, lost, left, look }) {
       if (m.auto && v.phase !== 'misses') return ['nervous', '', t('boardPlays')];
-      if (v.phase === 'locked' && !m.stopped) return ['out', '', t('status_skip'), more];
+      if (v.phase === 'locked' && !m.stopped) return ['out', '', t('status_skip'), lost];
       if (v.phase !== 'misses')
         return m.stopped ? ['nervous', '', t('stop_phone_youStopped'), t('stop_all_howClose')] : ['idle', '', ''];
       if (m.top) return ['happy', 'gold', t('youWin'), missed(m.by)];
-      if (m.out) return ['out', 'dark', m.by == null ? t('status_skip') : missed(m.by), more];
+      if (m.out) return ['out', 'dark', m.by == null ? t('status_skip') : missed(m.by), lost];
       return ['happy', 'gold', t('stop_phone_youAreStillIn'), left || look];
     },
     cheer: (v) => v.over,
@@ -203,5 +193,14 @@
     move: (s, p) => ({ type: 'stop', ms: p.at - s.g.runAt }),
   };
 
-  root.Games.view('stop', { screen, phone, host, coach, bot, value: secs, empty: () => t('status_skip') });
+  root.Games.view('stop', {
+    countdown: (v) => v.phase === 'ready' && [t('stop_all_stopAt'), `${secs(v.target)} ${t('stop_all_seconds')}`],
+    screen,
+    phone,
+    host,
+    coach,
+    bot,
+    value: secs,
+    empty: () => t('status_skip'),
+  });
 })(globalThis);

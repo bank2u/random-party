@@ -175,13 +175,13 @@
           }
         }
     },
-    you(v, m, { esc, age, more, left, look }) {
+    you(v, m, { esc, age, more, lost, left, look }) {
       const p = v.phase,
         picked = () =>
           `${t(m.auto ? 'minority_phone_boardPicked' : 'minority_phone_youPicked')} ${esc(T.side(v, m.pick))}`;
       if (p === 'cut')
         return !v.lean && v.out.includes(m.id)
-          ? ['out', 'dark', t('minority_phone_yourLightWentOut'), more]
+          ? ['out', 'dark', t('minority_phone_yourLightWentOut'), lost]
           : m.alive
             ? [
                 'happy',

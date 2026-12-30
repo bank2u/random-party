@@ -24,6 +24,9 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **Keep or risk.** A winner may give a prize back for a bigger one later, except in the last round.
 - **A practice for every game.** The owner asked for one: the real game on the real phones, with no prizes. It lives in the shared code, so a new game has it too.
 - **Words** are simple. Finance jokes are gentle, and any guest must get them.
+- **Say plainly that a guest is out**, and kindly: sorry, you are out, no prize. The owner found the older words too soft to understand.
+- **Sell at the top does not write the highest price of the chart at the close.** It said little, and gave away the hidden digits of the best sales.
+- **A start that runs by itself counts down in numbers that fill the screen**, on the big screen and on every phone.
 
 ## Lucky draw: look
 
