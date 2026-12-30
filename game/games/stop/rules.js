@@ -28,7 +28,7 @@
     g.last = pressed.length;
     g.pressed = Object.fromEntries(pressed.map((id) => [id, true]));
     s.phase = 'locked';
-    note(s, 'stopped', gaveUp.length);
+    note(s, 'stop_log_stopped', gaveUp.length);
   }
 
   /* who is out so far. Quick at first, and slower as it gets close */

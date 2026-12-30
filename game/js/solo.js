@@ -87,9 +87,9 @@
         hero = shape === 'hero';
       if (playing()) return playing().scene(v, m, { ...kit, shape });
       if (v.lean) return '';
-      if (p === 'lobby') return `<p class="lead"><strong class="n">${v.here}</strong> ${t('here')}</p>`;
+      if (p === 'lobby') return `<p class="lead"><strong class="n">${v.here}</strong> ${t('guestsHere')}</p>`;
       if (p === 'intro')
-        return `<div class="poster"><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game), 64, 345, 600)}">${t(v.game)}</h1><p class="lead">${t(v.game + 'How')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${v.prizes.map((x) => `<li>${gift(x)}</li>`).join('')}</ul>`;
+        return `<div class="poster"><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${v.prizes.map((x) => `<li>${gift(x)}</li>`).join('')}</ul>`;
       if (OVER.includes(p)) {
         const open = v.winners.filter((w) => w.prize),
           turn = v.slow && p === 'winners',
@@ -111,7 +111,7 @@
                 : swap
                   ? t('tookOver', v.names[swap.from])
                   : w.extra
-                    ? t('lucky')
+                    ? t('luckyExtra')
                     : '',
               w.risk ? 'risk' : '',
             );
@@ -177,7 +177,7 @@
                 m.w.risk ? 'nervous' : 'happy',
                 m.w.risk ? 'coral' : 'gold',
                 m.w.risk ? t('risking') : t('keeping'),
-                t('change'),
+                t('canStillChange'),
                 `<div class="keys two"><button data-a="keep" class="k ink">${t('keep')}</button><button data-a="risk" class="k line">${t('risk')}</button></div>`,
               ];
         return prize
@@ -188,17 +188,19 @@
               '',
               got(m.w.prize, p === 'settled' ? t('collect') : v.lean ? '' : t('holdUp')),
             ]
-          : ['happy', 'gold', t('youWin'), v.lean ? t('boxOpens') : t('boxSoon')];
+          : ['happy', 'gold', t('youWin'), v.lean ? t('prizeOpensOnScreen') : t('prizeOpensSoon')];
       }
       if (m.won && (p === 'end' || p === 'settled')) return ['happy', 'gold', t('gotIt'), '', got(m.won, t('collect'))];
       if (m.won) return ['happy', '', `${t('youWon')} ${gift(m.won)}`, p === 'lobby' ? t('collect') : t('cheer')];
-      if (p === 'lobby') return ['happy', '', t('ready2'), v.lean ? look : t('ready2How')];
-      if (p === 'end') return ['idle', '', t('outEnd')];
-      if (m.risked) return ['nervous', '', t('riskedMe'), t('backNext')];
-      if (OVER.includes(p)) return ['out', '', t('outNow'), more];
+      if (p === 'lobby') return ['happy', '', t('youAreIn'), v.lean ? look : t('keepSoundOn')];
+      if (p === 'end') return ['idle', '', t('noPrizeTonight')];
+      if (m.risked) return ['nervous', '', t('youGaveItBack'), t('backNext')];
+      if (OVER.includes(p)) return ['out', '', t('outThisRound'), more];
       if (!m.pool) return ['idle', '', t('joinNext')];
       if (p === 'intro')
-        return v.lean ? ['idle', '', t(v.game), t(v.game + 'How')] : ['idle', '', t('getSet'), t('hostStarts')];
+        return v.lean
+          ? ['idle', '', t(v.game + '_name'), t(v.game + '_how')]
+          : ['idle', '', t('getReady'), t('hostStarts')];
       const own = playing().you(v, m, { ...kit, age, more, left, look });
       if (m.v.demo && own[2] === t('youWin')) own[2] = t('youWinDemo'); // nobody may think they have a prize
       return own;

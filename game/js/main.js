@@ -129,13 +129,13 @@
     for (const e of document.querySelectorAll('[data-t]')) e.textContent = T.t(e.dataset.t);
     $('try').innerHTML =
       `<option value="">${T.t('pickGame')}</option>` +
-      E.GAMES.map((g) => `<option value="${g}">${T.t(g)}</option>`).join('');
+      E.GAMES.map((g) => `<option value="${g}">${T.t(g + '_name')}</option>`).join('');
     document.querySelector('.games').innerHTML =
-      E.GAMES.map((g) => `<button type="button" data-game="${g}">${T.t(g)}</button>`).join('') +
+      E.GAMES.map((g) => `<button type="button" data-game="${g}">${T.t(g + '_name')}</button>`).join('') +
       `<button type="button" data-game="" class="all">${T.t('wholeParty')}</button>`;
     turn();
     $('lang').textContent = T.lang === 'th' ? 'English' : 'ไทย';
-    $('over').textContent = T.t('over');
+    $('over').textContent = T.t('startOver');
   }
   /* on a phone the game has the whole display: one bar under the thumb, and everything else in a sheet */
   const turn = (to) => {
@@ -225,16 +225,16 @@
   };
   $('over').onclick = () => {
     if (!sure) {
-      $('over').textContent = T.t('sure');
+      $('over').textContent = T.t('confirmStartOver');
       sure = setTimeout(() => {
         sure = 0;
-        $('over').textContent = T.t('over');
+        $('over').textContent = T.t('startOver');
       }, 4000);
       return;
     }
     clearTimeout(sure);
     sure = 0;
-    $('over').textContent = T.t('over');
+    $('over').textContent = T.t('startOver');
     {
       const { phones } = s;
       s = E.create(Sample.make());

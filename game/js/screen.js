@@ -191,10 +191,10 @@
   function build(v) {
     switch (v.phase) {
       case 'lobby':
-        return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('here')}</p></div>`;
+        return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('guestsHere')}</p></div>`;
       case 'intro': {
-        const name = t(v.game);
-        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + 'How'))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
+        const name = t(v.game + '_name');
+        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
       case 'winners':
       case 'offer':
@@ -216,7 +216,7 @@
                     : v.phase === 'settled' && v.swaps.find((x) => x.to === w.id)
                       ? t('tookOver', v.names[v.swaps.find((x) => x.to === w.id).from])
                       : w.extra
-                        ? t('lucky')
+                        ? t('luckyExtra')
                         : '';
               return `<div class="card ${w.prize ? 'open' : ''} ${w.risk ? 'risk' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
             })

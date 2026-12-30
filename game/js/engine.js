@@ -3,7 +3,7 @@
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
-  const VERSION = 3; // raise it whenever the saved state changes shape: an older save cannot be played on
+  const VERSION = 4; // raise it whenever the saved state changes shape: an older save cannot be played on
   const TIME = { offer: 10000, more: 10000 };
   const { Games } = root;
   const game = (s) => Games.rules[s.rounds[s.r].game];
@@ -73,8 +73,8 @@
       swaps: [],
       ...(game(s).round ? game(s).round() : {}),
     };
-    if (again) note(s, 'practised');
-    else note(s, 'round', s.r + 1, pool.length);
+    if (again) note(s, 'log_practised');
+    else note(s, 'log_round', s.r + 1, pool.length);
   }
 
   /* ---- winners ---- */
@@ -93,7 +93,7 @@
     g.next = n;
     g.shown = round.slow ? 0 : n;
     s.phase = 'winners';
-    note(s, 'winners', n);
+    note(s, 'log_winners', n);
   }
   function substitute(s) {
     const g = s.g;
@@ -110,7 +110,7 @@
         const id = substitute(s);
         if (id == null) continue; // nobody left to take it: the prize stays
         g.swaps.push({ from: w.id, to: id, prize: w.prize });
-        note(s, 'risked', guest(s, w.id).name, guest(s, id).name);
+        note(s, 'log_risked', guest(s, w.id).name, guest(s, id).name);
         w.id = id;
         w.new = true;
         w.extra = false;
@@ -168,7 +168,7 @@
     if (can === 'end') openRound(s, true);
     else {
       s.g.demo = true;
-      note(s, 'practice');
+      note(s, 'log_practice');
       const rules = game(s);
       rules.go[rules.step(s)](s, rng);
     }
@@ -224,13 +224,13 @@
           won: null,
           got: false,
         });
-        note(s, 'added', name);
+        note(s, 'log_added', name);
         return true;
       }
       case 'here':
         if (!p || p.won) return false;
         p.here = !!a.on;
-        note(s, a.on ? 'arrived' : 'left', p.name);
+        note(s, a.on ? 'log_arrived' : 'log_left', p.name);
         return true;
       case 'phone':
         if (!p) return false;
@@ -273,7 +273,7 @@
         w.new = true;
         w.extra = false;
         if (s.phase === 'settled') guest(s, id).won = { r: s.r, prize: w.prize };
-        note(s, 'redraw', p.name, guest(s, id).name);
+        note(s, 'log_redraw', p.name, guest(s, id).name);
         return true;
       }
       default: {

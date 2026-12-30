@@ -27,7 +27,7 @@ No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t`
 | `round()` | | Your fields at the start of a round |
 | `quiz: true` | | The game asks the host's own question, `s.quiz` |
 | `step(s)` | yes | What the host's button does next: a name in `go`, or `'winners'` when done. Nothing means wait. It is asked in `intro` too |
-| `go: { name(s, rng) }` | yes | Those steps. Each sets `s.phase`. The button's words are `do_<name>` |
+| `go: { name(s, rng) }` | yes | Those steps. Each sets `s.phase`. The button's words are `<game>_do_<name>` |
 | `tick(s, rng)` | yes | Moves time: lock when `s.t >= s.g.endsAt`, or go on when an animation ends |
 | `moves: { type(s, a, rng) }` | yes | What a guest may do. Return false to refuse. Already checked: not paused, still in. Check the phase and the value yourself: it comes from a phone |
 | `view(s, v)` | yes | Add what everyone may see now to `v`. Never anything that is settled but not shown |
@@ -41,15 +41,29 @@ Every game can be practised without prizes, and you get that for free. Look at `
 
 Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now), `q` (change it to draw the page again within a phase).
 
-Helpers in `Engine`: `need(s)` (how many prizes this round), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history, words `l_<key>`).
+Helpers in `Engine`: `need(s)` (how many prizes this round), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`).
 
 ## words.js: what is said
 
-`Text.add({ key: ['English', 'Thai'] })`. A key may exist only once in the project.
+`Text.add({ key: ['English', 'Thai'] })`. A key may exist only once in the project. Every key of a game is:
 
-- `<name>`: the title. `<name>How`: the rule in one short sentence.
-- `do_<step>` for each of your steps. `do_lock` and `do_winners` exist.
-- `q_<phase>`: what the host says aloud, and `q_<phase>_` a tip for the host. For `locked` return your own key from `host.say`.
+**`<game>_<where>_<what>`**, such as `sell_phone_onlyOnce`
+
+| `<where>` | Where people meet it | `<what>` |
+|---|---|---|
+| `do` | The host's main button | A step in `go`: `sell_do_bell`. Found by itself. `do_lock` and `do_winners` are shared |
+| `say` | The host reads it aloud | A phase: `sell_say_trade`. Found by itself |
+| `tip` | A hint for the host only | The same phase: `sell_tip_trade`. Found by itself |
+| `log` | The history | What happened |
+| `screen` | Only the big screen | What it says |
+| `phone` | Only a guest's phone | What it says |
+| `desk` | Only the host's desk | What it says |
+| `coach` | Only the trial's tips | What it says. `<what>More` is the detail under `<what>` |
+| `all` | More than one of these | What it says |
+
+Two keys have no `<where>`: `<game>_name`, the title, and `<game>_how`, the rule in one short sentence.
+
+`<what>` tells the meaning, in camelCase: `yourLightWentOut`, not `out2` or `msg`. Look in `js/text.js` first: words such as `youWin` and `locked` are shared. A test fails on a key of another shape, on one nobody uses, and on a word that does not exist.
 
 ## view.js: what people see
 
@@ -86,7 +100,7 @@ If the game has a `v.board`, `value(n)` writes its number and `empty(v, onPhone)
 
 | Part | What |
 |---|---|
-| `say(v)` | `[word key, ...values]` for the host to read aloud. Else `q_<phase>` |
+| `say(v)` | `[word key, ...values]` for the host to read aloud, when it needs values. Else `<name>_say_<phase>` |
 | `then: { phase: next }` | Which words can be shown early, because the result does not change them |
 | `button(step, v)` | Another word key for the main button |
 | `acted(v, g)` | How many have played, or null |

@@ -31,7 +31,7 @@
     g.line = nearest(s, g.goal).map((x) => x.id);
     g.endsAt = null;
     s.phase = 'locked';
-    note(s, 'locked', Object.keys(g.auto).length);
+    note(s, 'log_locked', Object.keys(g.auto).length);
   }
   const rolled = (s) => Math.round(s.g.goal * (1 - (1 - Math.min(1, (s.t - s.g.rollAt) / TIME.roll)) ** 3));
 

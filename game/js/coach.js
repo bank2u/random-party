@@ -41,17 +41,22 @@
       n = v.n,
       todo = E.step(s),
       { goal, waits } = coach(v),
-      on = { lock: 'c_lock', winners: 'c_show', ...coach(v).go }[todo],
+      on = { lock: 'coach_lock', winners: 'coach_show', ...coach(v).go }[todo],
       go = on && t(on);
-    if (v.phase === 'intro') return [t(goal[0]), t(goal[1], n), t('c_start')];
+    if (v.phase === 'intro') return [t(goal[0]), t(goal[1], n), t('coach_start')];
     if (!SHARED.includes(v.phase)) {
       const own = coach(v).say(v, g, me, go);
       if (own) return own;
-      if (v.phase === 'locked') return [t('c_lockedAll'), t(goal[1], n), go];
-      return waits(v, g, me) ? [t('c_pickNow'), t('c_pickWait')] : [t('c_picked'), t('c_pickedMore'), t('c_lock')];
+      if (v.phase === 'locked') return [t('coach_lockedAll'), t(goal[1], n), go];
+      return waits(v, g, me)
+        ? [t('coach_pickNow'), t('coach_pickWait')]
+        : [t('coach_picked'), t('coach_pickedMore'), t('coach_lock')];
     }
     const w = v.winners && v.winners.find((x) => x.id === me);
-    return [w ? t('c_won', w.prize ? T.two(w.prize) : '') : t('c_lost'), t(w && w.extra ? 'c_extra' : 'c_again2')];
+    return [
+      w ? t('coach_won', w.prize ? T.two(w.prize) : '') : t('coach_lost'),
+      t(w && w.extra ? 'coach_extra' : 'coach_tryAgain'),
+    ];
   }
 
   function render(s, me) {
@@ -62,7 +67,7 @@
     if (now === key) return;
     key = now;
     const had = el.contains(document.activeElement) && document.activeElement.dataset.c;
-    el.innerHTML = `<div><h2>${esc(head)}</h2><p>${esc(more)}</p></div><div class="moves">${end ? `<button class="btn main" data-c="again">${t('c_again')}</button><button class="btn" data-c="other">${t('c_nextGame')}<span>: ${t(after(v.game))}</span></button>` : go ? `<button class="btn main" data-c="next">${esc(go)}</button>` : ''}<button class="btn" data-c="leave">${t('c_leave')}</button></div>`;
+    el.innerHTML = `<div><h2>${esc(head)}</h2><p>${esc(more)}</p></div><div class="moves">${end ? `<button class="btn main" data-c="again">${t('coach_again')}</button><button class="btn" data-c="other">${t('coach_nextGame')}<span>: ${t(after(v.game) + '_name')}</span></button>` : go ? `<button class="btn main" data-c="next">${esc(go)}</button>` : ''}<button class="btn" data-c="leave">${t('coach_leave')}</button></div>`;
     if (had) {
       const b = el.querySelector('.main');
       if (b) b.focus();

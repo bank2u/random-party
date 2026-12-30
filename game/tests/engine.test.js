@@ -199,5 +199,46 @@ test('the shared code names no game', () => {
 test('every word is there in both languages, once', () => {
   const W = globalThis.Text.words;
   for (const k in W) assert.ok(W[k].length === 2 && W[k][0] && W[k][1], k);
-  for (const g of E.GAMES) for (const k of [g, g + 'How']) assert.ok(k in W, k);
+  for (const g of E.GAMES) for (const k of ['_name', '_how']) assert.ok(g + k in W, g + k);
+});
+
+test('a word of a game is named <game>_<where>_<what>', () => {
+  for (const g of E.GAMES)
+    for (const [, k] of read(`games/${g}/words.js`).matchAll(/^ {4}(\w+): \[/gm))
+      assert.match(k, new RegExp(`^${g}_(name|how|(do|say|tip|log|screen|phone|desk|coach|all)_[a-z][A-Za-z]*)$`));
+});
+
+test('every word is used, and every word asked for exists', () => {
+  const W = globalThis.Text.words,
+    own = E.GAMES.flatMap((g) => ['rules', 'view'].map((f) => `games/${g}/${f}.js`)),
+    shared = ['engine', 'screen', 'solo', 'host', 'setup', 'coach', 'main', 'live'].map((f) => `js/${f}.js`),
+    code = [...own, ...shared, 'index.html', 'play.html', 'host.html', 'screen.html'].map(read).join('\n');
+  const used = new Set();
+  // written out: t('locked'), data-t="fullScreen", or passed along: ['count_here', 3]
+  for (const [, k] of code.matchAll(/(?:\bt\(|data-t=)['"](\w+)['"]/g)) {
+    if (/_$/.test(k)) continue; // t('signal_' + x)
+    assert.ok(k in W, `there is no word "${k}"`);
+    used.add(k);
+  }
+  for (const [, k] of code.matchAll(/'(\w+)'/g)) if (/[A-Z_]/.test(k)) used.add(k);
+  for (const [, a, b] of code.matchAll(/\? '(\w+)' : '(\w+)'\)/g)) used.add(a).add(b); // t(x ? 'pause' : 'resume')
+  // put together while running
+  for (const g of E.GAMES) {
+    const { go, time } = globalThis.Games.rules[g];
+    for (const k of ['name', 'how']) used.add(`${g}_${k}`);
+    for (const k in go) used.add(`${g}_do_${k}`);
+    for (const k of [...Object.keys(time), ...read(`games/${g}/rules.js`).matchAll(/phase = '(\w+)'/g)].flat())
+      used.add(`${g}_say_${k}`).add(`${g}_tip_${k}`);
+  }
+  for (const k of ['round', 'lock', 'winners', 'open', 'offer', 'settle', 'end']) used.add('do_' + k);
+  for (const k of ['lobby', 'intro', 'winners', 'slow', 'offer', 'settled', 'end'])
+    used.add('say_' + k).add('tip_' + k);
+  for (const k of ['all', 'todo', 'lost']) used.add('filter_' + k);
+  for (const k of ['on', 'off', 'none']) used.add('signal_' + k);
+  for (const k of ['screen', 'phones']) used.add('mode_' + k).add(`mode_${k}How`);
+  for (const k of ['guests', 'prizes', 'history']) used.add(k); // the tabs of the desk
+  assert.deepEqual(
+    Object.keys(W).filter((k) => !used.has(k)),
+    [],
+  );
 });
