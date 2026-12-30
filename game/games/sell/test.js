@@ -38,3 +38,105 @@ test('sell: the chart never runs ahead of the clock', () => {
   });
   assert.equal(s.phase, 'end');
 });
+
+test('sell: the market stays open to the bell when all have sold, so the chart never jumps to its end', () => {
+  const rng = seeded(7),
+    s = party(30, ['sell'], [5]);
+  start(s, rng);
+  E.tick(s, 5000, rng);
+  for (const id of s.g.alive) E.act(s, { type: 'sell', id }, rng);
+  let shown = 1;
+  while (s.phase === 'trade') {
+    shown = E.view(s).chart.length;
+    E.tick(s, 250, rng);
+  }
+  assert.equal(s.t - s.g.openAt, 40000);
+  assert.equal(E.view(s).chart.length - shown, 1);
+});
+
+test('sell: the best prices show while trading, whose they are only after the bell, the last place first', () => {
+  const rng = seeded(4),
+    s = party(40, ['sell'], [4]);
+  s.phones = true;
+  const names = [];
+  play(
+    s,
+    rng,
+    () => {
+      const v = E.view(s);
+      if (s.phase === 'trade') {
+        assert.ok(
+          v.board.every((x) => x.id === null && x.n % v.unit === 0),
+          'no name and no last digits',
+        );
+        assert.deepEqual(
+          v.sold,
+          v.sold.slice().sort((a, b) => a - b),
+          'the order tells nothing',
+        );
+        for (const id of v.sold) {
+          const m = E.mine(s, id, v);
+          assert.equal(m.told, false);
+          assert.ok(!('rank' in m) && !('top' in m), 'only what the shown digits tell');
+        }
+      }
+      if (s.phase !== 'closed') return;
+      const up = v.board.map((x) => x.id != null);
+      assert.deepEqual(up, up.slice().sort(), 'from the last place up');
+      if (names[names.length - 1] !== v.named) names.push(v.named);
+      assert.equal(E.step(s), v.named === 4 ? 'winners' : null);
+      for (const id of s.g.line)
+        assert.equal(
+          E.mine(s, id, v).told,
+          v.board.some((x) => x.id === id),
+        );
+    },
+    () => s.phase === 'winners',
+  );
+  assert.deepEqual(names, [0, 1, 2, 3], 'and the host goes on as soon as the last name is up');
+});
+
+test('sell: nobody is told more than the shown digits tell, and the first name settles it', () => {
+  const { stand } = globalThis.Games.rules.sell,
+    g = {
+      start: 20,
+      sold: { 1: { p: 27.9, at: 1 }, 2: { p: 26.8, at: 2 }, 3: { p: 26.1, at: 3 }, 4: { p: 25.9, at: 4 } },
+    },
+    all = (n, known) => [1, 2, 3, 4].map((id) => stand(g, id, n, known));
+  assert.deepEqual(all(2, 0), ['in', 'close', 'close', 'out']);
+  assert.deepEqual(all(2, 1), ['in', 'in', 'out', 'out']);
+  assert.deepEqual(all(4, 0), ['in', 'in', 'in', 'in'], 'a place for everyone who sold');
+  assert.equal(stand(g, 9, 2, 0), null);
+  g.start = 100; // here the last whole digit hides too
+  assert.deepEqual(all(2, 0), ['close', 'close', 'close', 'close']);
+});
+
+test('sell: neither the top price nor its moment can be guessed', () => {
+  const tops = [],
+    moments = [],
+    starts = new Set();
+  for (let seed = 1; seed <= 600; seed++) {
+    const rng = seeded(seed),
+      s = party(12, ['sell'], [2]);
+    start(s, rng);
+    assert.deepEqual(E.view(s).chart, [s.g.start]);
+    E.tick(s, 5000, rng);
+    const { path } = s.g,
+      top = Math.max(...path);
+    assert.equal(path.length, 161);
+    assert.ok(path.every((n) => n > 0));
+    starts.add(path[0]);
+    tops.push(top / path[0]);
+    moments.push(path.indexOf(top) / 160);
+  }
+  assert.deepEqual(
+    [...starts].sort((a, b) => a - b),
+    [10, 20, 30, 50, 100],
+  );
+  for (let guess = 1; guess < 4.5; guess += 0.05)
+    assert.ok(tops.filter((x) => x >= guess && x < guess * 1.15).length < 0.2 * tops.length, 'too many near x' + guess);
+  for (let k = 0; k < 4; k++) {
+    const share = moments.filter((x) => x >= k / 4 && x < (k + 1) / 4 + (k === 3)).length / moments.length;
+    assert.ok(share > 0.12 && share < 0.4, `${share} of the tops in quarter ${k + 1}`);
+  }
+});

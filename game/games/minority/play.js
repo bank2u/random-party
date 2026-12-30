@@ -36,8 +36,9 @@ const questions =
           Trial.state = c;
           check(q);
           Trial.act({ type: 'pick', id: 1, choice: 1 });
-          Trial.act({ type: 'next' });
-          Trial.act({ type: 'next' });
+          Engine.tick(c, 20000, Math.random);
+          if (c.phase !== 'reveal') out.push('the time is up, and nothing shows');
+          Trial.state = c;
           check(q);
         }
         return out;
@@ -64,8 +65,7 @@ const lit =
         go();
         go();
         s.g.alive.forEach((id, i) => Engine.act(s, { type: 'pick', id, choice: i < n ? 0 : 1 }, Math.random));
-        go();
-        go();
+        Engine.tick(s, 20000, Math.random);
         go();
         s.g.q = n % 12;
         Trial.state = s;

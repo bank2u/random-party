@@ -89,15 +89,26 @@
 .solo .swarm{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*2)}
 .solo .swarm i{width:calc(var(--u)*34)}
 
-/* lists: rows on the paper itself, and your own row is a white strip */
-.solo .top{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*2) calc(var(--u)*8);margin:0 calc(var(--u)*-8)}
-.solo .top li{display:grid;grid-template-columns:auto calc(var(--u)*32) minmax(0,1fr) auto;gap:calc(var(--u)*6);align-items:center;min-height:calc(var(--u)*42);font-size:var(--t1);padding:0 calc(var(--u)*8);border-radius:calc(var(--u)*8)}
-.solo .top svg{width:100%;overflow:visible}
-.solo .top i{font-style:normal}
+/* the best of a round: a card of ink for each place, and your own is white. The rows share the room that is left */
+.solo .top{flex:1 1 0;display:grid;grid-template-rows:repeat(var(--rows,1),minmax(0,calc(var(--u)*50)));align-content:start;align-items:stretch;gap:calc(var(--u)*5);padding:0;min-height:calc(var(--rows,1)*var(--u)*31)}
+.solo .top li{display:grid;grid-template-columns:calc(var(--u)*18) calc(var(--u)*34) minmax(0,1fr) auto auto;gap:calc(var(--u)*10);align-items:center;min-height:0;padding:0 calc(var(--u)*12);border-radius:calc(var(--u)*8);background:var(--ink);color:#fff;font-size:var(--t2);line-height:1.2}
+.solo .top svg{display:block;width:100%;max-height:calc(var(--u)*30);overflow:visible}
+.solo .top u{justify-self:center;width:calc(var(--u)*26);aspect-ratio:1;border-radius:50%;background:currentColor;opacity:.25}
+.solo .top i{font-style:normal;font-size:var(--t1)}
 .solo .top b,.solo .luck b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.solo .top strong{font-variant-numeric:tabular-nums}
-.solo .top .none{display:block;grid-column:1/-1;font-size:var(--t2)}
+.solo .top strong{color:var(--butter);font-variant-numeric:tabular-nums}
+.solo .top small{min-width:calc(var(--u)*62);text-align:right;font-size:var(--t1);font-variant-numeric:tabular-nums}
+.solo .top .told{--from:1.06;animation:land .4s cubic-bezier(.2,1.5,.4,1)}
+.solo .top .none{display:block;padding:calc(var(--u)*10) calc(var(--u)*12)}
 .solo .top .mine,.solo .luck .mine{background:#fff;color:var(--ink)}
+.solo .top .mine strong{color:inherit}
+/* the number everyone waits for, above the list */
+.solo .sum{font-size:calc(var(--u)*76);line-height:1.05;font-variant-numeric:tabular-nums}
+.solo .ans{font-size:var(--t3);font-weight:600}
+/* more than seven places: the rows need the room */
+.solo .stage:has(.top li:nth-child(8)){gap:calc(var(--u)*6);padding-top:0}
+.solo .stage:has(.top li:nth-child(8)) .sum{font-size:calc(var(--u)*44)}
+.solo .stage:has(.top li:nth-child(8)) .top{gap:calc(var(--u)*3)}
 
 .solo .luck{flex:0 0 auto;display:grid;gap:calc(var(--u)*6)}
 .solo .luck li{display:grid;grid-template-columns:calc(var(--u)*46) minmax(0,1fr) auto;gap:0 calc(var(--u)*12);align-items:center;align-content:center;min-height:calc(var(--u)*58);padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:calc(var(--u)*10);background:color-mix(in srgb,currentColor 11%,transparent);line-height:1.25}
@@ -106,6 +117,7 @@
 .solo .luck b{font-size:var(--t2)}
 .solo .luck span{text-align:right;max-width:calc(var(--u)*170);font-size:var(--t1)}
 .solo .luck small{grid-column:2/-1;font-size:var(--t1)}
+.solo:not([data-tone=gold]) .stage:not([data-p=end]) .luck li:not(.risk){background:#fff;color:var(--ink)}
 .solo .luck .risk{background:var(--red);color:#fff}
 .solo .spot{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;min-height:calc(var(--u)*260);padding:calc(var(--u)*14);border-radius:calc(var(--u)*10);background:var(--butter);color:var(--ink);text-align:center;animation:unfold .5s cubic-bezier(.3,1.5,.5,1)}
 .solo .spot>*{min-width:0;max-width:100%;overflow-wrap:anywhere}

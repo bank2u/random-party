@@ -30,7 +30,7 @@
             : { ...p, mood: v.cutDone ? 'happy' : 'nervous' };
       } else
         for (const [id, p] of Object.entries(crowd(v.alive)))
-          all[id] = { ...p, mood: v.phase === 'locked' ? 'nervous' : v.done.includes(+id) ? 'happy' : 'idle' };
+          all[id] = { ...p, mood: v.done.includes(+id) ? 'happy' : 'idle' };
       return all;
     },
     build(v, { head, esc, fit }) {
@@ -44,16 +44,17 @@
           head(
             v,
             v.stay == null
-              ? t('minority_all_everyoneAgreed')
+              ? t(v.none ? 'minority_all_nobodyPicked' : 'minority_all_everyoneAgreed')
               : v.tie
                 ? t('minority_all_tie')
                 : T.side(v, v.stay) + ' ' + t('minority_all_sideStaysIn'),
           ) +
-          `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(T.side(v, s), 84, 600)}px">${esc(T.side(v, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>`
+          `<div class="sides shown">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : 'lose'}"><b style="font-size:${fit(T.side(v, s), 84, 600)}px">${esc(T.side(v, s))}</b><strong>${n[s]}</strong></div>`).join('')}</div>` +
+          (v.quit.length ? `<p class="tally">${t('minority_screen_gaveUp', v.quit.length)}</p>` : '')
         );
       }
       return (
-        head(v, v.phase === 'pick' ? t('minority_all_whichIsSmaller') : t('locked')) +
+        head(v, t('minority_all_whichIsSmaller')) +
         `<div class="sides">${[0, 1].map((s) => `<div class="side s${s}"><b style="font-size:${fit(T.side(v, s), 210, 740)}px">${esc(T.side(v, s))}</b></div>`).join('')}</div><p class="tally"></p>`
       );
     },
@@ -66,7 +67,6 @@
         sound.good();
         burst(960, 900, 120, 1500, 2.4);
       }
-      if (entered && v.phase === 'locked') sound.lock();
       if (entered && v.phase === 'reveal') sound.good();
     },
   };
@@ -85,13 +85,12 @@
     `<div class="${cls}">${[0, 1].map(inside).join(`<div class="mid2">${mid}</div>`)}</div>`;
 
   const phone = {
-    ground: (v) => (['pick', 'locked', 'reveal'].includes(v.phase) ? 'sky' : null),
+    ground: (v) => (['pick', 'reveal', 'cut'].includes(v.phase) ? 'sky' : null),
     demo: ({ few }) =>
       `<div class="demo sides2"><span>${few([5, 14, 23, 32, 41])}</span><span class="win">${few([2, 11, 20])}</span></div>`,
     shape(v, m) {
-      if (v.phase === 'pick' || (!v.lean && ['locked', 'reveal'].includes(v.phase)))
-        return !v.lean || m.alive ? 'full' : 'hero';
-      if (v.phase === 'cut' && v.final.includes(m.id)) return 'hero';
+      if (v.phase === 'pick' || (!v.lean && v.phase === 'reveal')) return !v.lean || m.alive ? 'full' : 'hero';
+      if (v.phase === 'cut' && v.lean && v.final.includes(m.id)) return 'hero';
     },
     scene(v, m, kit) {
       const { esc, svg, first, heads, shape } = kit;
@@ -117,7 +116,7 @@
           `<h2 class="said2">${t('minority_all_whichIsSmaller')}</h2><p class="tally2"></p>`,
         );
       if (v.lean) return '';
-      return (shape === 'hero' ? '' : `<h2>${t('minority_all_lightsOut')}</h2>`) + heads(first(v.final), 'nervous');
+      return `<div><h2 class="dim"></h2><p class="lead lit"></p></div>${heads(first(v.final), 'nervous')}`;
     },
     live(v, m, { $, put, stage, age, svg }) {
       const p = v.phase,
@@ -125,19 +124,12 @@
       if (split && p !== 'reveal') {
         stage.querySelectorAll('.half').forEach((b) => {
           b.setAttribute('aria-pressed', m.pick === +b.dataset.c);
-          b.disabled = p === 'locked' || !m.alive;
+          b.disabled = !m.alive;
         });
         split.dataset.on = m.pick != null && m.alive ? m.pick : '';
-        put('.said2', p === 'locked' ? t('locked') : t('minority_all_whichIsSmaller'));
         put(
           '.tally2',
-          p === 'locked'
-            ? t('watchCount')
-            : v.lean
-              ? m.pick != null
-                ? t('canStillChange')
-                : ''
-              : t('minority_all_pickedCount', v.acted, v.in),
+          v.lean ? (m.pick != null ? t('canStillChange') : '') : t('minority_all_pickedCount', v.acted, v.in),
         );
       }
       if (split && p === 'reveal') {
@@ -160,11 +152,15 @@
           drum
             ? t('minority_phone_countingSides')
             : v.stay == null
-              ? t('minority_all_everyoneAgreed')
+              ? t(v.none ? 'minority_all_nobodyPicked' : 'minority_all_everyoneAgreed')
               : v.tie
                 ? t('minority_all_tie')
                 : `${T.side(v, v.stay)} ${t('minority_all_sideStaysIn')}`,
         );
+      }
+      if (p === 'cut') {
+        put('.dim', t(v.cutDone ? 'winners' : 'minority_all_lightsOut'));
+        put('.lit', t('leftFor', v.in, v.n));
       }
       if (p === 'cut')
         for (const x of stage.querySelectorAll('.heads li')) {
@@ -175,13 +171,13 @@
           }
         }
     },
-    you(v, m, { esc, age, more, left, look }) {
+    you(v, m, { esc, age, more, lost, left, look }) {
       const p = v.phase,
         picked = () =>
           `${t(m.auto ? 'minority_phone_boardPicked' : 'minority_phone_youPicked')} ${esc(T.side(v, m.pick))}`;
       if (p === 'cut')
         return !v.lean && v.out.includes(m.id)
-          ? ['out', 'dark', t('minority_phone_yourLightWentOut'), more]
+          ? ['out', v.cutDone ? '' : 'dark', t('minority_phone_yourLightWentOut'), lost]
           : m.alive
             ? [
                 'happy',
@@ -190,10 +186,11 @@
                 v.cutDone ? (v.lean ? t('prizeOpensOnScreen') : t('prizeOpensSoon')) : v.lean ? look : t('holdUp'),
               ]
             : ['out', '', t('outThisRound'), more];
+      if (m.quit) return ['out', '', t('status_skip'), lost];
+      if (p === 'reveal' && v.none) return ['idle', '', t('minority_all_nobodyPicked')];
       if (p === 'reveal' && age < DRUM && m.pick != null) return ['nervous', '', picked()];
       if (!m.alive) return ['out', p === 'reveal' && m.pick != null ? 'dark' : '', t('outThisRound'), more];
       if (p === 'reveal') return ['happy', 'gold', t('minority_phone_youStayIn'), left || look];
-      if (p === 'locked') return ['nervous', '', picked(), left || look];
       return m.pick == null
         ? ['idle', '', t('minority_phone_tapASide'), left]
         : ['happy', '', `${t('minority_phone_youPicked')} ${esc(T.side(v, m.pick))}`, t('canStillChange')];
@@ -210,10 +207,10 @@
       if (v.phase === 'pick') return ['minority_say_pick', T.side(v, 0), T.side(v, 1)];
       if (v.phase === 'reveal')
         return v.stay == null
-          ? ['minority_all_everyoneAgreed']
+          ? [v.none ? 'minority_all_nobodyPicked' : 'minority_all_everyoneAgreed']
           : ['minority_say_reveal', T.side(v, v.stay), v.alive.length, v.n];
     },
-    then: { pick: 'locked' },
+    then: { pick: 'reveal' },
     acted: (v, g) => (v.phase === 'pick' ? v.alive.filter((id) => g.picks[id] != null).length : null),
     status(id, v, g) {
       if (!v.alive.includes(id)) return ['out', t('status_out')];
@@ -231,12 +228,16 @@
   /* ---- the trial: what to tell someone who practises, and what the made-up guests do ---- */
   const coach = {
     goal: ['minority_coach_goal', 'minority_coach_goalMore'],
-    go: { reveal: 'minority_do_reveal', cut: 'minority_coach_startLightsOut', pick: 'minority_do_pickAgain' },
-    waits: (v, g, id) => v.phase === 'pick' && v.alive.includes(id) && g.picks[id] == null,
+    go: { cut: 'minority_coach_startLightsOut', pick: 'minority_do_pickAgain' },
     say(v, g, me, go) {
       const inn = v.alive.includes(me),
         left = t('minority_coach_peopleLeft', v.alive.length, v.n);
-      if (v.phase === 'pick') return inn ? null : [t('minority_coach_youAreOut'), left, t('coach_lock')];
+      if (v.phase === 'pick')
+        return !inn
+          ? [t('minority_coach_youAreOut'), left]
+          : g.picks[me] == null
+            ? [t('coach_pickNow'), t('minority_coach_noPickIsOut')]
+            : [t('coach_picked'), t('minority_coach_timeDecides')];
       if (v.phase === 'reveal') return [t(inn ? 'minority_coach_youAreIn' : 'minority_coach_youAreOut'), left, go];
       if (v.phase === 'cut')
         return v.cutDone

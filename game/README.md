@@ -43,10 +43,10 @@ The guest list and prizes can change only before the first round. One guest can 
 
 ## The games
 
-- **Odd ones in.** Two choices. The smaller side stays in. Once no more than twice the number of prizes are left, the lights go out one by one until the winners remain. If everyone agrees, nobody is out. If the smaller side has fewer guests than prizes, all of it wins and the rest are drawn from the side that just went out.
+- **Odd ones in.** Two choices and 20 seconds. The smaller side stays in, and whoever has not picked in time is out. Once no more than twice the number of prizes are left, the lights go out one by one until the winners remain. If everyone agrees, nobody is out. If the smaller side has fewer guests than prizes, all of it wins and the rest are drawn from the side that just went out.
 - **Sell at the top.** One share each, one sale, 40 seconds. The highest prices win, the earlier sale on a tie. Whoever has not sold gets the closing price.
 - **Closest guess.** One question, answered with a number. The closest win, the earlier guess on a tie. The host writes the question and answer under Prizes until the question is shown. The answer in the trial is made up. Meant for the last round.
-- **Stop the clock.** Everyone gets the same time, between 8 and 13 seconds, such as 9.347. The clock can be seen for 3 seconds and then hides. One press each, and the closest win, early or late. Whoever never presses gives up the round. Each phone measures its own time, so a slow signal costs nothing. The furthest miss goes out first.
+- **Stop the clock.** Everyone gets the same time, between 8 and 13 seconds, such as 9.347. The clock can be seen for 3 seconds and then hides. One press each, and the closest win, early or late. Whoever never presses gives up the round. Each phone measures its own time, so a slow signal costs nothing. Then the best times show without their last digits, and the names come up from the last place.
 
 After a round winners may keep the prize or give it back for a bigger one. Not in the last round. A prize given back goes to the next guest in the saved order.
 

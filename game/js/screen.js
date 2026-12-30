@@ -80,6 +80,7 @@
     for (const [id, p] of Object.entries(crowd(v.pool)))
       all[id] = gone(+id) ? { ...p, mood: 'out', cls: 'gone' } : { ...p, mood };
     v.board.forEach((x, i) => {
+      if (x.id == null) return; // whose it is comes later
       all[x.id] = { x: 1440, y: 268 + (i + 1) * ROW + 8, s: 0.56, mood: 'happy', cls: 'bare quick' };
     });
     return all;
@@ -185,6 +186,18 @@
   const secs = (ms) => Math.ceil(ms / 1000);
   const head = (v, title, sub) =>
     `<header>${v.demo ? `<p class="demo1">${t('practice')}</p>` : `<p>${v.r >= 0 ? t('round', v.r + 1, v.rounds) : ''}</p>`}<h1 style="font-size:${fit(title, 96, 1240)}px">${esc(title)}</h1>${sub ? `<h2>${esc(sub)}</h2>` : ''}<i class="clock" hidden></i></header>`;
+  /* before a game starts: [what is coming, what to know], and the seconds as large as they go */
+  const countdown = ([line, more]) => `<div class="soon"><p>${esc(line)}</p><b></b><strong>${esc(more)}</strong></div>`;
+  const count = (e, left) => {
+    const n = String(Math.max(1, secs(left || 0)));
+    if (!e || e.textContent === n) return;
+    e.textContent = n;
+    e.classList.toggle('last', n === '1');
+    e.style.animation = 'none'; // every number lands again
+    void e.offsetWidth;
+    e.style.animation = '';
+  };
+  const soon = (v) => !!playing(v) && !!view(v).countdown && view(v).countdown(v);
   const ROW = 76;
   const board = (title) => `<div class="board"><h3>${title}</h3><ol></ol></div>`;
 
@@ -236,6 +249,7 @@
             .join('')
         );
     }
+    if (soon(v)) return head(v, '') + countdown(soon(v));
     return playing(v) ? playing(v).screen.build(v, kit) : '';
   }
 
@@ -290,15 +304,16 @@
       over.innerHTML = v.paused ? `<h1>${t('paused')}</h1>` : '';
     }
     clock(v);
+    if (soon(v)) count($('.soon b'), v.left);
     if (playing(v)) playing(v).screen.live(v, kit);
     if ($('.board')) {
-      const { value, empty } = view(v),
+      const { value, diff, empty } = view(v),
         o = $('.board ol'),
         rows =
           (v.board || [])
             .map((x) => {
-              const name = v.names[x.id];
-              return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(value(x.n), 44, 170)}px">${value(x.n)}</strong></li>`;
+              const name = x.id == null ? '?' : v.names[x.id];
+              return `<li><b style="font-size:${fit(name, 34, 190)}px">${esc(name)}</b><strong style="font-size:${fit(value(x.n, x, v), 44, 170)}px">${value(x.n, x, v)}${diff ? `<small>${x.id == null ? '?' : esc(diff(x, v))}</small>` : ''}</strong></li>`;
             })
             .join('') || `<li class="none">${empty(v)}</li>`;
       if (o.dataset.now !== rows) {
@@ -317,6 +332,14 @@
       B = root.Fx.burst,
       entered = was.phase && (v.phase !== was.phase || v.r !== was.r); // opening the page is not a moment to celebrate
     if (v.left != null && was.sec != null && secs(v.left) !== was.sec && secs(v.left) <= 5) S.tick();
+    if (v.named > was.named && v.phase === was.phase) {
+      // the names of the best come up one by one
+      if (v.named < v.board.length) S.tap();
+      else {
+        S.good();
+        B(1600, 420, 90, 1200, 2.4);
+      }
+    }
     if (playing(v)) playing(v).screen.sound(v, was, { sound: S, burst: B, entered });
     if (entered) {
       if (v.phase === 'winners' && !v.slow) {
@@ -338,6 +361,8 @@
     }
   }
   root.Screen = {
+    countdown,
+    count,
     attach,
     render,
     mark(id) {

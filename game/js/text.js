@@ -155,13 +155,16 @@
     youWon: ['You won', 'คุณได้'],
     gotIt: ['You got it!', 'ได้แล้ว!'],
     collect: ['Collect it at the prize table', 'รับของได้ที่โต๊ะของรางวัล'],
-    outThisRound: ['Out this round', 'รอบนี้ตกแล้ว'],
+    // \u2060 keeps these words on one line: the browser would break inside them
+    outThisRound: ['Sorry, you are out. No prize this round.', 'เสียใจด้วย คุณ\u2060ตก\u2060รอบ ไม่ได้รางวัล'],
     backNext: ['You’re back in next round', 'รอบหน้าลุ้นใหม่ได้'],
-    noPrizeTonight: ['No prize tonight. Thanks for playing!', 'คืนนี้ยังไม่ได้ ขอบคุณที่มาเล่นด้วยกัน'],
+    noPrizeTonight: ['No prize tonight. Thanks for playing!', 'คืนนี้ไม่ได้รางวัล ขอบคุณที่มาเล่นด้วยกัน'],
     canStillChange: ['You can still change', 'ยังเปลี่ยนใจได้'],
     lookUp: ['Look at the big screen', 'ดูจอใหญ่เลย'],
     boardPlays: ['The board is playing for you', 'ระบบเล่นแทนคุณอยู่'],
     youWin: ['You win!', 'คุณชนะ!'],
+    namesComing: ['Whose are they? From last place up', 'ของใครบ้าง? เฉลยจากอันดับท้ายขึ้นไป'],
+    yourNameSoon: ['Your name is coming up...', 'ชื่อคุณกำลังจะขึ้น...'],
     prizeOpensOnScreen: ['Your prize opens on the big screen', 'รอเปิดของบนจอใหญ่'],
     keep: ['Keep it', 'รับเลย'],
     risk: ['Give it back and play on', 'คืนของ แล้วลุ้นต่อ'],
@@ -239,7 +242,7 @@
     coach_again: ['Play again', 'เล่นอีกครั้ง'],
     coach_leave: ['Leave practice', 'ออกจากโหมดลอง'],
     coach_won: ['You won: {0}', 'คุณได้ {0}!'],
-    coach_lost: ['Not this time', 'รอบนี้ยังไม่ได้'],
+    coach_lost: ['No prize this round', 'รอบนี้ไม่ได้รางวัล'],
     coach_extra: ['A place was left over, and the draw picked you.', 'มีที่เหลือ และระบบสุ่มได้คุณพอดี'],
   };
   const i = () => (T.lang === 'th' ? 1 : 0);

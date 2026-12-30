@@ -24,8 +24,10 @@ const practise =
     await p.click('[data-a=sell]');
     assert.ok(await p.evaluate(() => Trial.state.g.sold[1]));
     assert.equal(await p.locator('[data-a=sell]').count(), 0, 'one sale only');
-    await skip(p, 40000);
+    await skip(p, 31500);
     assert.equal(await phase(p), 'closed');
+    assert.equal(await p.locator('#coach .main').count(), 0, 'first the names');
+    await skip(p, 8000);
     await main();
     assert.equal(await phase(p), 'winners');
     await p.click('[data-c=again]');

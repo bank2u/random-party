@@ -19,8 +19,6 @@
 .solo .keys9 button{min-height:calc(var(--u)*58);display:grid;place-items:center;border:0;border-radius:calc(var(--u)*14);background:#fff;color:var(--ink);font-size:calc(var(--u)*28);font-weight:500;touch-action:manipulation}
 .solo .keys9 .go2{background:var(--ink);color:var(--butter);font-size:var(--t3);font-weight:600}
 .solo .sent .go2{background:var(--leaf);color:#fff}
-.solo .sum{font-size:calc(var(--u)*96);line-height:1.05;font-variant-numeric:tabular-nums}
-.solo .ans{font-size:var(--t3);font-weight:600}
 .solo .ruler{position:relative;flex-basis:calc(var(--u)*140)}
 .ruler>i{position:absolute;inset:auto 0 calc(var(--u)*10);height:calc(var(--u)*34);background:linear-gradient(var(--red),var(--red)) 66% 0/calc(var(--u)*6) 100% no-repeat,linear-gradient(var(--ink),var(--ink)) 0 100%/100% calc(var(--u)*6) no-repeat}
 .ruler span{position:absolute;bottom:calc(var(--u)*18);width:calc(var(--u)*56);margin-left:calc(var(--u)*-28);opacity:.55}

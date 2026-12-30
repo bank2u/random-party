@@ -1,8 +1,9 @@
 /* Odd ones in: everyone picks a side and the smaller side stays in. When few enough are left, lights go out one by one.
-   Phases: pick, locked, reveal (and round again), cut. */
+   When the time is up every pick counts as it stands, and whoever did not pick gives up the round.
+   Phases: pick, reveal (and round again), cut. */
 (function (root) {
   'use strict';
-  const { shuffle, need, note } = root.Engine;
+  const { guest, shuffle, need, note } = root.Engine;
   const TIME = { pick: 20000, cut: 650 }; // cut: from one light to the next
   const QUESTIONS = 12; // as many as words.js holds. The first one always opens the night
 
@@ -21,44 +22,45 @@
     s.phase = 'pick';
   }
 
-  /* The whole result is settled and saved here, before anything is shown. */
-  function lock(s, rng) {
+  /* Time is up. The whole result is settled and saved here, before anything is shown.
+     The board picks only for a guest without a phone. */
+  function reveal(s, rng) {
     const g = s.g,
       n = need(s);
     for (const id of g.alive)
-      if (g.picks[id] == null) {
+      if (g.picks[id] == null && guest(s, id).phone !== 'on') {
         g.picks[id] = Math.floor(rng() * 2);
         g.auto[id] = true;
       }
-    const sides = [0, 1].map((i) => g.alive.filter((id) => g.picks[id] === i));
-    const [a, b] = sides.map((x) => x.length);
-    if (!a || !b)
-      g.res = { stay: null }; // everyone agreed: nobody is out, ask again
-    else {
-      const tie = a === b,
-        stay = tie ? Math.floor(rng() * 2) : a < b ? 0 : 1;
-      g.res = { stay, tie };
-      if (sides[stay].length <= 2 * n) {
-        g.line = [
-          ...shuffle(sides[stay], rng),
-          ...shuffle(sides[1 - stay], rng),
-          ...g.gone.flatMap((x) => shuffle(x, rng)),
-        ];
-        g.last = sides[stay].length;
-      } // few enough: lights out decides the rest
-    }
     g.endsAt = null;
-    s.phase = 'locked';
-    note(s, 'log_locked', Object.keys(g.auto).length);
-  }
-
-  function reveal(s) {
-    const g = s.g;
     s.phase = 'reveal';
-    if (g.res.stay == null) return;
-    const out = g.alive.filter((id) => g.picks[id] !== g.res.stay);
-    g.gone.unshift(out);
-    g.alive = g.alive.filter((id) => g.picks[id] === g.res.stay);
+    const picked = g.alive.filter((id) => g.picks[id] != null),
+      skipped = g.alive.filter((id) => g.picks[id] == null),
+      sides = [0, 1].map((i) => picked.filter((id) => g.picks[id] === i)),
+      [a, b] = sides.map((x) => x.length);
+    g.res = { stay: null, none: !picked.length };
+    if (g.res.none) return; // nobody picked at all: nobody is out, ask again
+    note(s, 'minority_log_timeUp', skipped.length);
+    g.quit.unshift(...shuffle(skipped, rng));
+    g.alive = picked;
+    const behind = () => [...g.gone.flatMap((x) => shuffle(x, rng)), ...g.quit]; // who gave up stands last of all
+    if (!a || !b) {
+      // everyone agreed: ask again, unless there is a prize for each of them
+      if (picked.length > n) return;
+      g.line = [...shuffle(picked, rng), ...behind()];
+      g.last = picked.length;
+      return;
+    }
+    const tie = a === b,
+      stay = tie ? Math.floor(rng() * 2) : a < b ? 0 : 1;
+    g.res = { stay, tie };
+    if (sides[stay].length <= 2 * n) {
+      // few enough: lights out decides the rest
+      g.line = [...shuffle(sides[stay], rng), ...shuffle(sides[1 - stay], rng), ...behind()];
+      g.last = sides[stay].length;
+    }
+    g.gone.unshift(sides[1 - stay]);
+    g.alive = sides[stay];
   }
 
   const cutTotal = (s) => Math.max(0, s.g.last - need(s));
@@ -66,17 +68,13 @@
   root.Games.add('minority', {
     time: TIME,
     questions: QUESTIONS,
-    round: () => ({ picks: {}, gone: [], cut: 0 }),
+    round: () => ({ picks: {}, gone: [], quit: [], cut: 0 }),
 
     step(s) {
       const g = s.g;
       switch (s.phase) {
         case 'intro':
           return 'pick';
-        case 'pick':
-          return 'lock';
-        case 'locked':
-          return 'reveal';
         case 'reveal':
           return !g.line ? 'pick' : cutTotal(s) ? 'cut' : 'winners';
         case 'cut':
@@ -85,8 +83,6 @@
     },
     go: {
       pick,
-      lock,
-      reveal,
       cut(s) {
         s.phase = 'cut';
         s.g.cutAt = s.t;
@@ -94,7 +90,7 @@
     },
     tick(s, rng) {
       const g = s.g;
-      if (s.phase === 'pick' && s.t >= g.endsAt) lock(s, rng);
+      if (s.phase === 'pick' && s.t >= g.endsAt) reveal(s, rng);
       else if (s.phase === 'cut') g.cut = Math.min(cutTotal(s), Math.floor((s.t - g.cutAt) / TIME.cut));
     },
     moves: {
@@ -109,7 +105,10 @@
       const g = s.g;
       v.q = g.q;
       v.done = g.alive.filter((id) => g.picks[id] != null);
-      if (s.phase === 'reveal') Object.assign(v, { picks: { ...g.picks }, stay: g.res.stay, tie: !!g.res.tie });
+      if (s.phase === 'reveal') {
+        const quit = g.quit.filter((id) => !(id in g.picks) && v.pool.includes(id));
+        Object.assign(v, { picks: { ...g.picks }, stay: g.res.stay, tie: !!g.res.tie, none: !!g.res.none, quit });
+      }
       if (s.phase === 'cut') {
         const out = g.line.slice(need(s), g.last).reverse().slice(0, g.cut);
         Object.assign(v, {
@@ -121,9 +120,9 @@
       }
     },
     show: (v) =>
-      ['stay', 'tie', 'cutDone', 'final', 'out'].concat(v.phase === 'reveal' ? ['pool', 'picks', 'alive'] : []),
+      ['stay', 'tie', 'none', 'cutDone', 'final', 'out'].concat(v.phase === 'reveal' ? ['pool', 'picks', 'alive'] : []),
     own: ['stay', 'cutDone'],
-    mine: (s, id) => ({ pick: (s.g.picks || {})[id] }),
-    desk: ['picks'],
+    mine: (s, id, v) => ({ pick: (s.g.picks || {})[id], quit: !!v.quit && v.quit.includes(id) }),
+    desk: () => ['picks'],
   });
 })(globalThis);

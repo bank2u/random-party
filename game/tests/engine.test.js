@@ -93,7 +93,8 @@ test('a practice is the whole game and changes nothing', () => {
         },
         () => s.phase === 'intro',
       );
-      assert.ok(seen.size > 2 && !seen.has('winners'), [...seen].join());
+      // two at least: Odd ones in can end with its first question
+      assert.ok(seen.size >= 2 && !seen.has('winners'), [...seen].join());
       assert.equal(s.r, 0);
       assert.equal(won(s).length, 0);
       assert.equal(E.view(s).demo, false);
