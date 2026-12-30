@@ -28,8 +28,10 @@ The host chooses under Set up, and can switch at any moment at the desk. If the 
 
 ## Put the real party online
 
-1. Make a free account at Cloudflare. Under Workers, make a new application by importing this repository.
-2. Name it `lucky-draw`, set the root directory to `game`, leave the build command empty and the deploy command as `npx wrangler deploy`. Every merge to `main` then goes live by itself.
+1. Make a free account at Cloudflare, and open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages). Choose **Create application**, then **GitHub**, and pick this repository. If the form asks for a build output directory, it is the one for Pages: go back.
+2. Name it `lucky-draw`, leave the build command empty, and tell it where the app is, in one of two ways. Every merge to `main` then goes live by itself.
+   - Set the root directory to `game` and leave the deploy command as `npx wrangler deploy`. After the first deploy the field is under **Settings**, **Build**.
+   - Or, when the form does not show a root directory, leave it alone and set the deploy command to `npx wrangler deploy --config game/wrangler.jsonc`.
 3. In the application's settings, under Variables and Secrets, add a **secret** named `HOST_KEY`. It is the host password: make it long, and keep it out of this public repository. Until it is set nobody can sign in.
 4. Add a second secret named `CHECKIN_KEY`, another password for the people at the door. Without it they need the host's.
 5. Open `/host` on the address that Cloudflare gives.
