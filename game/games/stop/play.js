@@ -7,7 +7,6 @@ const run = {
 /* the clock can be read for 3 seconds, then it hides, and the phone sends its own time */
 const watch = async ({ open, press, choose, skip, phase, assert, shot }) => {
   const p = await open(390, 844);
-  await press(p, '#lang');
   await choose(p, 'stop');
   await p.click('#coach .main');
   assert.equal(await phase(p), 'ready');

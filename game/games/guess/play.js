@@ -12,7 +12,6 @@ const practise =
   (width, height, name) =>
   async ({ open, press, choose, skip, phase, assert, shot }) => {
     const p = await open(width, height);
-    await press(p, '#lang');
     const main = async () => {
       await p.click('#coach .main');
       await p.waitForTimeout(150);

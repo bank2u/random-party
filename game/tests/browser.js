@@ -96,12 +96,6 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       for (let i = 0; i < 24 && (await p.evaluate(() => Trial.state.r)) < 1; i++) {
         const ph = await phase(p);
         await skip(p, PLAY[game].wait[ph] || 0);
-        if (ph === 'offer') await skip(p, 4000);
-        if (ph === 'offer')
-          await p.evaluate(() => {
-            const w = Engine.view(Trial.state).winners.find((x) => x.risk == null);
-            if (w) Trial.look(w.id);
-          });
         await p.waitForTimeout(130);
         const found = await p.evaluate(() => {
           const out = [],
@@ -165,7 +159,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
         if (change === 'winners' || change === 'closed') while (!Engine.step(s)) Engine.tick(s, 200, Math.random);
         if (change === 'winners') go();
         addEventListener('pagehide', () =>
-          localStorage.setItem('lucky-draw-trial-v1', JSON.stringify({ s, me: 1, kept: null, lang: 'th' })),
+          localStorage.setItem('lucky-draw-trial-v1', JSON.stringify({ s, me: 1, kept: null, speak: 'en' })),
         );
       }, change);
       await p.addInitScript(() => {
@@ -189,10 +183,10 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       await p.waitForTimeout(700);
       return p.evaluate(() => [Trial.state.phase, window.shots, Text.lang]);
     };
-    assert.deepEqual(await visit('old'), ['lobby', 0, 'th']);
-    assert.deepEqual(await visit('broken'), ['lobby', 0, 'th']);
-    assert.deepEqual(await visit('closed'), ['closed', 0, 'th'], 'no paper for names that were already up');
-    assert.deepEqual(await visit('winners'), ['winners', 0, 'th']);
+    assert.deepEqual(await visit('old'), ['lobby', 0, 'en']);
+    assert.deepEqual(await visit('broken'), ['lobby', 0, 'en']);
+    assert.deepEqual(await visit('closed'), ['closed', 0, 'en'], 'no paper for names that were already up');
+    assert.deepEqual(await visit('winners'), ['winners', 0, 'en']);
     await p.evaluate(() => {
       while (Trial.state.phase !== 'intro') Trial.act({ type: 'next' });
       while (Trial.state.phase !== 'winners') {
@@ -205,7 +199,6 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
   };
   const desk = async () => {
     const p = await open(1440, 900);
-    await press(p, '#lang');
     await p.click('[data-tab=prizes]');
     await p.fill('.quiz [name=ask]', 'กาแฟกี่แก้ว?');
     await p.fill('.quiz [name=answer]', '1,250');
@@ -248,7 +241,6 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
         [],
         name,
       );
-    await press(p, '#lang');
     await go2(p);
     const whole = await p.evaluate(() => Trial.state.t);
     await choose(p, 'minority');
@@ -339,7 +331,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     const p = await open(width, height),
       state = (f, a) => p.evaluate(f, a);
     await press(p, '[data-mode=phones]');
-    if (name === 'small') await press(p, '#lang');
+    if (name.endsWith('English')) await press(p, '#lang');
     await state((g) => {
       const s = Trial.state;
       s.guests[4].name = 'A Guest With A Rather Long Name';
@@ -387,8 +379,8 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
               ].filter(Boolean);
             }),
         );
-        assert.deepEqual(bad, [], `${name} ${game} ${k}: ${bad}`);
         if (shots) await p.screenshot({ path: path.join(shots, `alone-${name}-${game}-${k}.png`) });
+        assert.deepEqual(bad, [], `${name} ${game} ${k}: ${bad}`);
       };
     await check('lobby');
     for (let i = 0; i < 400 && (await phase(p)) !== 'settled'; i++) {
@@ -443,8 +435,8 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       if (thumb && !late && lit) await thumb(p.locator(at));
       await skip(p, PLAY[g].wait[ph] || 0);
       await p.waitForTimeout(250);
-      assert.equal(await p.locator(at + ' header i').textContent(), 'Practice');
-      if (!phones) assert.equal(await p.locator('.scene header p').textContent(), 'Practice');
+      assert.equal(await p.locator(at + ' header i').textContent(), 'รอบซ้อม');
+      if (!phones) assert.equal(await p.locator('.scene header p').textContent(), 'รอบซ้อม');
       if (shots) await p.waitForTimeout(700);
       await shot(p, `${name}-${ph}`);
       await finish(p);
@@ -481,7 +473,12 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       layout(844, 390, 'sideways', false, g),
       layout(1920, 1080, 'desk', true, g),
     ]); // in lots: too many pages at once slow each other's clocks
-    await Promise.all([alone(1440, 900, 'laptop', g), alone(390, 844, 'mobile', g), alone(360, 640, 'small', g)]);
+    await Promise.all([
+      alone(1440, 900, 'laptop', g),
+      alone(390, 844, 'mobile', g),
+      alone(360, 640, 'small', g),
+      alone(360, 640, 'small-English', g),
+    ]);
     await Promise.all([rehearse(g, 1440, 900, false), rehearse(g, 390, 844, true)]);
     await Promise.all(PLAY[g].extra.map((f) => f(kit)));
   };

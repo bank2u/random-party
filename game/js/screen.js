@@ -6,7 +6,7 @@
     t = (...a) => T.t(...a),
     two = (s) => T.two(s);
   /* the game that is being played, or nothing between two games */
-  const SHARED = ['lobby', 'intro', 'winners', 'offer', 'settled', 'end'];
+  const SHARED = ['lobby', 'intro', 'winners', 'settled', 'end'];
   const view = (v) => root.Games.views[v.game];
   const playing = (v) => (SHARED.includes(v.phase) ? null : view(v));
   const esc = (s) =>
@@ -107,7 +107,7 @@
           x: c.x + c.w / 2,
           y: c.y + c.h * (c.big > 2 ? 0.68 : 0.6),
           s: c.big,
-          mood: w.risk ? 'nervous' : 'happy',
+          mood: 'happy',
           cls: 'star',
         };
       });
@@ -225,28 +225,16 @@
         return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
       case 'winners':
-      case 'offer':
       case 'settled': {
         const list = cards(v);
         return (
-          head(v, v.phase === 'offer' ? t('keepOrRisk') : t('winners')) +
+          head(v, t('winners')) +
           list
             .map((c) => {
               const w = v.winners[c.i],
                 prize = w.prize ? two(w.prize) : '?',
-                tag =
-                  v.phase === 'offer'
-                    ? w.risk
-                      ? t('risking')
-                      : w.risk === false
-                        ? t('keeping')
-                        : t('thinking')
-                    : v.phase === 'settled' && v.swaps.find((x) => x.to === w.id)
-                      ? t('tookOver', v.names[v.swaps.find((x) => x.to === w.id).from])
-                      : w.extra
-                        ? t('luckyExtra')
-                        : '';
-              return `<div class="card ${w.prize ? 'open' : ''} ${w.risk ? 'risk' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
+                tag = w.extra ? t('luckyExtra') : '';
+              return `<div class="card ${w.prize ? 'open' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
             })
             .join('')
         );
@@ -301,7 +289,7 @@
       v.r,
       v.phase,
       v.q,
-      v.winners && JSON.stringify([v.winners, v.swaps]),
+      v.winners && JSON.stringify(v.winners),
       v.phase === 'lobby' && v.here,
       v.ask,
     ].join('/');

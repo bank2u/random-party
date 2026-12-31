@@ -1,10 +1,10 @@
-/* The party: rounds, guests, prizes, winners, and keep or risk. The game inside a round is in games/<name>/rules.js.
+/* The party: rounds, guests, prizes and winners. The game inside a round is in games/<name>/rules.js.
    No DOM and no clock of its own, so a server or Node can run it.
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
-  const VERSION = 7; // raise it whenever the saved state changes shape: an older save cannot be played on
-  const TIME = { offer: 10000, more: 10000 };
+  const VERSION = 8; // raise it whenever the saved state changes shape: an older save cannot be played on
+  const TIME = { more: 10000 };
   const { Games } = root;
   const game = (s) => Games.rules[s.rounds[s.r].game];
 
@@ -19,6 +19,21 @@
   const guest = (s, id) => s.guests.find((p) => p.id === id);
   /* the only names that the robots of a rehearsal may touch (docs/rehearsal.md) */
   const madeUp = (p) => /^แขก \d+$/.test(p.name);
+  /* The one guest with this staff number, however it was typed: capitals, spaces, dashes and Thai digits do not matter, and the
+     zeros in front may be missing, because Excel drops them. Null when two could be meant */
+  const plainStaff = (x) =>
+    String(x || '')
+      .replace(/[๐-๙]/g, (c) => c.charCodeAt(0) - 0xe50)
+      .replace(/[\s\-_./]/g, '')
+      .toLowerCase();
+  function byStaff(guests, typed) {
+    const short = (x) => plainStaff(x).replace(/^0+(?=.)/, ''),
+      want = plainStaff(typed);
+    if (!want) return null;
+    const same = guests.filter((p) => plainStaff(p.staff) === want),
+      near = same.length ? same : guests.filter((p) => p.staff && short(p.staff) === short(typed));
+    return near.length === 1 ? near[0] : null;
+  }
   const note = (s, key, ...args) => {
     s.log.push({ t: s.t, r: s.r, key, args });
   };
@@ -30,14 +45,13 @@
     return Number.isFinite(x) && x >= 0 && x <= 999999999 ? x : null;
   };
 
-  function create({ guests, rounds, risk, quiz, phones }) {
+  function create({ guests, rounds, quiz, phones }) {
     return {
       v: VERSION,
       t: 0,
       paused: false,
       phase: 'lobby',
       r: -1,
-      risk: risk !== false,
       phones: !!phones,
       asked: [],
       seen: 0,
@@ -91,8 +105,6 @@
       line: null, // the game's result: everyone, best first
       winners: [],
       shown: 0,
-      answers: {},
-      swaps: [],
       ...(game(s).round ? game(s).round() : {}),
     };
     if (again) note(s, 'log_practised');
@@ -127,16 +139,6 @@
   }
   function settle(s) {
     const g = s.g;
-    for (const w of g.winners)
-      if (g.answers[w.id] === true) {
-        const id = substitute(s);
-        if (id == null) continue; // nobody left to take it: the prize stays
-        g.swaps.push({ from: w.id, to: id, prize: w.prize });
-        note(s, 'log_risked', guest(s, w.id).name, guest(s, id).name);
-        w.id = id;
-        w.new = true;
-        w.extra = false;
-      }
     for (const w of g.winners) guest(s, w.id).won = { r: s.r, prize: w.prize };
     g.endsAt = null;
     s.phase = 'settled';
@@ -151,9 +153,7 @@
       case 'lobby':
         return 'round';
       case 'winners':
-        return g.shown < g.winners.length ? 'open' : s.risk && !lastRound(s) ? 'offer' : 'settle';
-      case 'offer':
-        return 'settle';
+        return g.shown < g.winners.length ? 'open' : 'settle';
       case 'settled':
         return lastRound(s) ? 'end' : 'round';
       case 'end':
@@ -169,10 +169,6 @@
     real: (s) => openRound(s, true),
     winners: openWinners,
     open: (s) => s.g.shown++,
-    offer(s) {
-      s.phase = 'offer';
-      s.g.endsAt = s.t + TIME.offer;
-    },
     settle,
     end(s) {
       s.phase = 'end';
@@ -222,9 +218,6 @@
       case 'more':
         if (!g || !g.endsAt) return false;
         g.endsAt += TIME.more;
-        return true;
-      case 'risk':
-        s.risk = !!a.on;
         return true;
       case 'mode':
         s.phones = !!a.phones;
@@ -286,19 +279,14 @@
         };
         return true;
       }
-      case 'answer':
-        if (!g || s.phase !== 'offer' || !g.winners.some((w) => w.id === a.id)) return false;
-        g.answers[a.id] = !!a.risk;
-        return true;
       case 'redraw': {
-        if (!g || s.paused || !['winners', 'offer', 'settled'].includes(s.phase)) return false;
+        if (!g || s.paused || !['winners', 'settled'].includes(s.phase)) return false;
         const w = g.winners.find((x) => x.id === a.id);
         if (!w || (p.got && p.won)) return false;
         const id = substitute(s);
         if (id == null) return false;
         p.here = false;
         p.won = null;
-        delete g.answers[a.id];
         w.id = id;
         w.new = true;
         w.extra = false;
@@ -319,9 +307,7 @@
   function tick(s, ms, rng) {
     if (s.paused) return;
     s.t += ms;
-    if (s.phase === 'offer') {
-      if (s.t >= s.g.endsAt) settle(s);
-    } else if (s.g && s.phase !== 'end') game(s).tick(s, rng);
+    if (s.g && s.phase !== 'end') game(s).tick(s, rng);
   }
 
   /* Everything the big screen and the phones may know. Nothing here hints at a saved result. */
@@ -355,23 +341,20 @@
       q: null, // a game sets it when its page changes inside one phase
     });
     game(s).view(s, v);
-    if (['winners', 'offer', 'settled'].includes(s.phase)) {
+    if (['winners', 'settled'].includes(s.phase)) {
       v.winners = g.winners.map((w, i) => ({
         id: w.id,
         prize: i < g.shown ? round.prizes[w.prize] : null,
         extra: w.extra,
         new: w.new,
-        risk: s.phase === 'offer' ? g.answers[w.id] : undefined,
       }));
-      v.swaps =
-        s.phase === 'settled' ? g.swaps.map((x) => ({ from: x.from, to: x.to, prize: round.prizes[x.prize] })) : [];
       v.alive = g.winners.map((w) => w.id);
     }
     return v;
   }
 
   /* The stage on every phone when there is no big screen: the public view, cut down to what a phone draws, because it goes to everyone many times a second. */
-  const SHOW = ['phase', 'paused', 'r', 'rounds', 'here', 'game', 'n', 'last', 'slow', 'demo', 'q', 'winners', 'swaps'];
+  const SHOW = ['phase', 'paused', 'r', 'rounds', 'here', 'game', 'n', 'last', 'slow', 'demo', 'q', 'winners'];
   function show(v) {
     const o = {},
       rules = Games.rules[v.game],
@@ -402,11 +385,10 @@
       v: own,
       end: g ? g.endsAt || null : null,
       won: won ? won.prize : null,
-      w: win ? { prize: win.prize, risk: win.risk } : null,
+      w: win ? { prize: win.prize } : null,
       pool: !!g && g.pool.includes(id),
       auto: !!g && !!(g.auto || {})[id],
       skip: (g && (g.skip || {})[id]) || null,
-      risked: !!v.swaps && v.swaps.some((x) => x.from === id),
       ...(rules ? rules.mine(s, id, v, own) : {}),
     };
   }
@@ -417,7 +399,7 @@
       g =
         s.g &&
         Object.fromEntries(
-          ['pool', 'answers', 'endsAt', 'skip', ...(s.phase === 'end' ? [] : game(s).desk(s))]
+          ['pool', 'endsAt', 'skip', ...(s.phase === 'end' ? [] : game(s).desk(s))]
             .filter((k) => s.g[k] !== undefined)
             .map((k) => [k, s.g[k]]),
         );
@@ -426,7 +408,6 @@
       t: s.t,
       phase: s.phase,
       paused: s.paused,
-      risk: s.risk,
       phones: !!s.phones,
       quiz: s.quiz,
       rounds: s.rounds,
@@ -458,6 +439,7 @@
     desk,
     asks,
     madeUp,
+    byStaff,
     // for the games
     waiting,
     need,

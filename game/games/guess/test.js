@@ -39,7 +39,7 @@ test('guess: nobody sees the answer or who is close before the count', () => {
   const s = party(70, ['guess'], [4]);
   play(s, seeded(3), () => {
     const v = E.view(s);
-    if (!['answer', 'winners', 'offer', 'settled', 'end'].includes(s.phase))
+    if (!['answer', 'winners', 'settled', 'end'].includes(s.phase))
       for (const x of [v, E.show(v), E.mine(s, 1, v)]) assert.ok(!JSON.stringify(x).includes('987654'));
     if (['guess', 'locked'].includes(v.phase)) assert.ok(v.count === undefined && v.board === undefined);
   });

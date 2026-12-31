@@ -11,7 +11,7 @@ This page is the whole contract. You do not need to read the shared code.
 
 The host can now choose it. To put it in the example evening, edit `js/sample.js` and the first line of `js/setup.js`.
 
-A game may use any phase name except `lobby`, `intro`, `winners`, `offer`, `settled` and `end`. If everyone sends an answer and then waits, call the waiting phase `locked`, because its words are shared. A game may also go straight to its result when the time is up, as `minority` does.
+A game may use any phase name except `lobby`, `intro`, `winners`, `settled` and `end`. If everyone sends an answer and then waits, call the waiting phase `locked`, because its words are shared. A game may also go straight to its result when the time is up, as `minority` does.
 
 ## rules.js: what happens
 

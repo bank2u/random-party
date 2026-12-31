@@ -11,12 +11,13 @@ import '../games/stop/rules.js';
 /* end games */
 const E = globalThis.Engine,
   MOVES = Object.values(globalThis.Games.rules).flatMap((g) => Object.keys(g.moves)),
-  PHONE = ['answer', ...MOVES],
-  HOST = ['next', 'pause', 'more', 'risk', 'mode', 'game', 'add', 'here', 'got', 'quiz', 'answer', 'redraw', ...MOVES];
+  PHONE = MOVES,
+  HOST = ['next', 'pause', 'more', 'mode', 'game', 'add', 'here', 'got', 'quiz', 'redraw', ...MOVES];
 const CHECKIN = ['here', 'add']; // the check-in page can do no more than this
 const AWAY = 5000, // a phone that drops may come back within this time
   BACK = 3000, // what comes this soon on a new line was pressed on the one that died
   SILENT = 75000; // a phone asks every few seconds, or every minute while its page is hidden. After this it is gone
+const ASKS = 100; // staff numbers looked up in a minute, by everybody together: guests need far fewer, a list of all names far more
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // no 0/O, 1/I/L or U
 const newCode = () => Array.from({ length: 8 }, () => LETTERS[Math.floor(rng() * LETTERS.length)]).join('');
@@ -65,6 +66,7 @@ export class Party extends DurableObject {
     this.last = Date.now();
     this.beats = 0;
     this.saved = 0;
+    this.asks = { n: 0, since: 0 };
     this.told = -1; // the turn that everyone has heard of
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
@@ -122,6 +124,12 @@ export class Party extends DurableObject {
     if (this.byCode.of !== codes || !this.byCode.map.has(code))
       this.byCode = { of: codes, map: new Map(Object.entries(codes).map(([id, c]) => [c, +id])) };
     return this.byCode.map.get(code) || null;
+  }
+  /* who a guest means by what they typed: a staff number, or the code of somebody who has none */
+  typed(text) {
+    if (!this.d) return null;
+    const { guests } = this.d.s;
+    return E.byStaff(guests, line(text, 40)) || guests.find((p) => p.id === this.idOf(clean(text))) || null;
   }
   who(ws) {
     return ws.deserializeAttachment() || {};
@@ -240,6 +248,16 @@ export class Party extends DurableObject {
       ws.send(JSON.stringify({ no: why }));
       ws.close(4001, why);
     };
+    if (m.hello === 'who') {
+      // before a phone joins with a typed number: whose is it? It joins with the code only after its owner said "that is me"
+      if (since - this.asks.since > 60000) this.asks = { n: 0, since };
+      if (++this.asks.n > ASKS) return no('busy');
+      const p = this.typed(m.code);
+      if (!p) return no('code');
+      if (!p.here) return no('away');
+      ws.send(JSON.stringify({ who: p.name, code: this.d.codes[p.id], used: this.online(p.id) }));
+      return ws.close(1000, 'Told');
+    }
     if (m.hello === 'phone') {
       const code = clean(m.code),
         id = this.idOf(code);

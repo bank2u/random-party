@@ -14,6 +14,7 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 | Balloon | Dropped | Guests did not understand the rules |
 | Push the chart, a tapping race | Dropped | "Does not work", and tapping again and again gets tiring |
 | Doors, Bull or bear, Lift, Musical chairs, Horse race, Hot stock, Build a portfolio, Ring the bell | Dropped | The owner cleared all reserves |
+| Keep or risk: a winner gives the prize back for a bigger one later | Built, then dropped | The owner wanted it gone. A winner simply keeps the prize |
 | The boss is coming | Explained, not chosen | A test of reaction, so the fastest network would win |
 
 ## Lucky draw: how it works
@@ -23,7 +24,8 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **Guests and prizes come from one Excel file with two sheets**, and the page gives out an example to fill in. The owner asked for this. Guests have a staff number, a name and a department. Games and the question are chosen on the page, so the answer does not travel with the file.
 - **The door has its own page and password.** On the host's desk, Space by mistake started round 1. For the same reason the desk asks before round 1, and a clicker cannot start it.
 - **Free and steady.** One Cloudflare Worker with one Durable Object. No database to look after, no account for guests: a QR code from the check-in desk.
-- **Keep or risk.** A winner may give a prize back for a bigger one later, except in the last round.
+- **Whoever cannot scan types the staff number**, not a random code, and says yes to the name first. The owner chose this because everybody knows their number. Somebody who still plays as another guest and wins has given the prize away: that is accepted. It works only after check-in.
+- **The lucky draw is in Thai on every page** until somebody presses English.
 - **A practice for every game.** The owner asked for one: the real game on the real phones, with no prizes. It lives in the shared code, so a new game has it too.
 - **Words** are simple. Finance jokes are gentle, and any guest must get them.
 - **Odd ones in has no lock.** When 20 seconds are up, every pick counts as it stands. Whoever has not picked gives up the round, as in Stop the clock. The board picks only for guests without a phone.

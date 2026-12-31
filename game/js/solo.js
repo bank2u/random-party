@@ -8,9 +8,9 @@
   const T = root.Text,
     t = (...a) => T.t(...a),
     { esc, fit, ground } = root.Screen,
-    SHARED = ['lobby', 'intro', 'winners', 'offer', 'settled', 'end'],
+    SHARED = ['lobby', 'intro', 'winners', 'settled', 'end'],
     { calm } = root.Fx;
-  const OVER = ['winners', 'offer', 'settled'];
+  const OVER = ['winners', 'settled'];
   /* what is on the phone right now, told to the styles as data-has. `:has()` would say the same, but older phones do not know it,
      and the others would look for it again at every change */
   const PARTS = ['prize', 'keys', 'heads', 'soon', 'gifts6', 'split', 'told', 'candles', 'halt'];
@@ -82,8 +82,8 @@
     /* ---- the stage: one idea at a time ---- */
     const swarm = (ids) =>
       `<div class="swarm">${ids.map((id) => `<i class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, 'idle')}</i>`).join('')}</div>`;
-    const row = (id, right, small, cls) =>
-      `<li class="${id === m.id ? 'mine' : ''} ${cls || ''} ${small ? 'two' : ''}">${root.Cast.svg(id, cls === 'risk' ? 'nervous' : 'happy')}<b>${name(id)}</b><span>${right}</span>${small ? `<small>${esc(small)}</small>` : ''}</li>`;
+    const row = (id, right, small) =>
+      `<li class="${id === m.id ? 'mine' : ''} ${small ? 'two' : ''}">${root.Cast.svg(id, 'happy')}<b>${name(id)}</b><span>${right}</span>${small ? `<small>${esc(small)}</small>` : ''}</li>`;
     const kit = {
       esc,
       fit, // (text, largest size, width, weight): the font size that fits
@@ -130,27 +130,11 @@
         const list = v.winners
           .filter((w) => w.prize && w !== now && !(hero && w.id === m.id))
           .map((w) => {
-            const swap = v.swaps.find((x) => x.to === w.id);
-            return row(
-              w.id,
-              gift(w.prize),
-              p === 'offer'
-                ? w.risk
-                  ? t('risking')
-                  : w.risk === false
-                    ? t('keeping')
-                    : t('thinking')
-                : swap
-                  ? t('tookOver', v.names[swap.from])
-                  : w.extra
-                    ? t('luckyExtra')
-                    : '',
-              w.risk ? 'risk' : '',
-            );
+            return row(w.id, gift(w.prize), w.extra ? t('luckyExtra') : '');
           })
           .join('');
         return (
-          (hero ? '' : `<h2>${p === 'offer' ? t('keepOrRisk') : t('winners')}</h2>`) +
+          (hero ? '' : `<h2>${t('winners')}</h2>`) +
           (turn && !(hero && now && now.id === m.id)
             ? `<div class="spot" data-at="${open.length}">${now ? `${root.Cast.svg(now.id, 'happy', true)}<b>${name(now.id)}</b><strong>${gift(now.prize)}</strong>` : '<strong class="ask1">?</strong>'}</div>`
             : '') +
@@ -202,23 +186,6 @@
       if (!m.p.here && !m.won) return ['idle', '', t('notHere')];
       if (OVER.includes(p) && m.w) {
         const prize = m.w.prize && gift(m.w.prize);
-        if (p === 'offer')
-          return m.w.risk == null
-            ? [
-                'happy',
-                'gold',
-                t('gotIt'),
-                '',
-                got(m.w.prize, t('riskNote')) +
-                  `<div class="keys two"><button data-a="keep" class="k ink">${t('keep')}</button><button data-a="risk" class="k line">${t('risk')}</button></div>`,
-              ]
-            : [
-                m.w.risk ? 'nervous' : 'happy',
-                m.w.risk ? 'coral' : 'gold',
-                m.w.risk ? t('risking') : t('keeping'),
-                t('canStillChange'),
-                `<div class="keys two"><button data-a="keep" class="k ink">${t('keep')}</button><button data-a="risk" class="k line">${t('risk')}</button></div>`,
-              ];
         return prize
           ? [
               'happy',
@@ -233,7 +200,6 @@
       if (m.won) return ['happy', '', `${t('youWon')} ${gift(m.won)}`, p === 'lobby' ? t('collect') : t('cheer')];
       if (p === 'lobby') return ['happy', '', t('youAreIn'), v.lean ? look : t('keepSoundOn')];
       if (p === 'end') return ['idle', '', t('noPrizeTonight')];
-      if (m.risked) return ['nervous', '', t('youGaveItBack'), t('backNext')];
       if (OVER.includes(p)) return ['out', '', t('outThisRound'), more];
       if (!m.pool) return ['idle', '', t('joinNext')];
       if (p === 'intro')
@@ -299,7 +265,7 @@
         was = null;
         key = '';
       }
-      v = shown || { ...mine.v, lean: true, names: {}, final: [], out: [], swaps: [] };
+      v = shown || { ...mine.v, lean: true, names: {}, final: [], out: [] };
       const step = [v.r, v.phase, v.q, mine.id].join('/');
       if (el.dataset.step !== step) wish = null;
       sure = { ...mine, alive: mine.v.alive.length > 0 };
@@ -320,7 +286,7 @@
         shape,
         !!v.lean,
         v.phase === 'lobby' && !v.lean && v.pool.join(),
-        v.winners && !v.lean && JSON.stringify([v.winners, v.swaps]),
+        v.winners && !v.lean && JSON.stringify(v.winners),
       ].join('|');
       let fresh = now !== key;
       if (fresh) {
@@ -395,15 +361,11 @@
       was = { tone, starts: !!soon(), won: !!(m.w && m.w.prize) || !!m.won };
     }
 
-    const does = {
-      keep: () => ({ type: 'answer', risk: false }),
-      risk: () => ({ type: 'answer', risk: true }),
-    };
     if (own !== false) {
       el.addEventListener('click', (e) => {
         const b = e.target.closest('button'),
           k = b && b.dataset.a,
-          f = k && (does[k] || (playing() && playing().does && playing().does[k]));
+          f = k && playing() && playing().does && playing().does[k];
         if (f) act({ ...f(b, m), id: m.id });
       });
       for (const x of Object.values(root.Games.views)) if (x.phone.wire) x.phone.wire(el, kit);
@@ -414,7 +376,7 @@
       /* what this press will change for this guest, shown until the server has answered. The game says it in `hope` */
       expect(a) {
         const f = m && playing() && playing().hope;
-        wish = a.type === 'answer' && m.w ? { w: { ...m.w, risk: a.risk } } : (f && f(a, m)) || null;
+        wish = (f && f(a, m)) || null;
         return wish;
       },
       forget(x) {

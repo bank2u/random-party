@@ -2,7 +2,7 @@
 
 Read the root `AGENTS.md` first. `README.md` here is for the people who run the party.
 
-A party is a list of rounds. Each round has prizes and one game. The game puts everyone in order, best first, and the shared code gives out the prizes, asks keep or risk, and handles absent winners.
+A party is a list of rounds. Each round has prizes and one game. The game puts everyone in order, best first, and the shared code gives out the prizes and handles absent winners.
 
 ## Map
 
@@ -13,7 +13,7 @@ Shared code. It must not name a game, and a test checks that:
 | File | Holds |
 |---|---|
 | `js/games.js` | The registry: `Games.rules`, `Games.views` |
-| `js/engine.js` | Rounds, guests, prizes, winners, keep or risk. No DOM and no clock, so the server runs this very file |
+| `js/engine.js` | Rounds, guests, prizes, winners. No DOM and no clock, so the server runs this very file |
 | `js/screen.js`, `css/screen.css` | The big screen, a picture of 1920 x 1080 |
 | `js/solo.js`, `css/solo.css` | A guest's phone, with or without a big screen |
 | `js/host.js`, `css/host.css` | The host's desk |
@@ -44,7 +44,7 @@ Pages: `index.html` is the trial. `play.html`, `host.html`, `screen.html` and `c
 | `desk` | the host |
 | `door`, in `server/worker.js` | the check-in page: guests and their codes, nothing about the draw |
 
-Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `offer`, `settled`, and at last `end`.
+Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `settled`, and at last `end`.
 
 A practice (`s.g.demo`, `v.demo`) is the game's own phases run once between two `intro`s of the same round. It never reaches `winners`, so no game has to do anything for it.
 
@@ -60,7 +60,8 @@ A phone has one of four shapes: `full` (the whole display is the button), `act` 
 - A slow signal costs nobody anything: send what the phone was showing, not when the server heard it. A phone that drops may be back at any moment before the time is up, and what was pressed meanwhile counts. The host is told who is lost, and can add time, hold the game, or let the board play for a guest whose phone is dead.
 - Erasing needs `RESET` typed.
 - What a robot of a rehearsal sends says `robot`, and the server refuses it as soon as one guest is real.
-- Staff numbers and departments go to the host and the door only, never to a phone or the big screen. Tests check this.
+- Staff numbers and departments go to the host and the door only, never to a phone or the big screen. Tests check this. A guest may type a staff number: the server answers with the name and the code, and only when that guest is checked in (`typed` in `server/worker.js`). The phone joins with the code after a yes. The QR code holds the code, never the staff number.
+- Every page starts in Thai, whatever the browser asks for. The button changes it, and the page remembers.
 - An Excel file is read in the browser. It is never sent, and no Excel file is in the repository: the example is made by `js/lists.js`.
 - No network requests in the trial, and it opens from `file://`: classic scripts, no modules, own fonts.
 - Raise `VERSION` in `js/engine.js` when the saved state changes shape. A running party then starts its draw over, with guests, codes and check-ins kept, so never merge such a change on the day.

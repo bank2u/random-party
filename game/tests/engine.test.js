@@ -40,7 +40,7 @@ for (const game of E.GAMES)
         const v = E.view(s);
         for (const x of [v, E.show(v)]) {
           for (const k of SECRET) assert.ok(!(k in x), `${s.phase} ${k}`);
-          if (!['winners', 'offer', 'settled'].includes(s.phase)) assert.equal(x.winners, undefined);
+          if (!['winners', 'settled'].includes(s.phase)) assert.equal(x.winners, undefined);
           else x.winners.forEach((w, i) => assert.equal(w.prize === null, i >= s.g.shown));
         }
       });
@@ -57,19 +57,21 @@ test('the desk can show any phone from what it was sent', () => {
   }
 });
 
-test('keep or risk: a risker goes back in and someone else gets the prize', () => {
-  for (const game of E.GAMES) {
-    const rng = seeded(8),
-      s = party(40, [game, game], [4, 4]);
-    play(s, rng, null, () => s.phase === 'offer');
-    const id = s.g.winners[0].id;
-    E.act(s, { type: 'answer', id, risk: true }, rng);
-    next(s, rng);
-    assert.equal(E.guest(s, id).won, null);
-    assert.equal(won(s).length, 4);
-    next(s, rng);
-    assert.ok(s.g.pool.includes(id));
-  }
+test('a staff number finds its owner however it is typed, and never a guess between two', () => {
+  const who = (typed, ...staff) => {
+    const list = staff.map((x, i) => ({ id: i + 1, staff: x }));
+    return (E.byStaff(list, typed) || {}).id;
+  };
+  assert.equal(who('0012', '0011', '0012'), 2);
+  assert.equal(who(' 12 ', '0011', '0012'), 2, 'Excel drops the zeros');
+  assert.equal(who('0012', '11', '12'), 2);
+  assert.equal(who('๐๐๑๒', '0011', '0012'), 2);
+  assert.equal(who('ab 7', 'AB-7', 'AB-8'), 1);
+  assert.equal(who('12', '0012', '12'), 2, 'exactly what was typed comes first');
+  assert.equal(who('12', '0012', '012'), undefined);
+  assert.equal(who('A1', 'a1', 'A1'), undefined);
+  assert.equal(who('0', '', '5'), undefined);
+  for (const x of ['', ' ', '-', null]) assert.equal(who(x, '', '-', '5'), undefined);
 });
 
 /* 12 guests who press nothing: guests 1 and 12 have no phone, 2 lost the signal, 3 lost it and was marked by the host as without a
@@ -319,9 +321,8 @@ test('every word is used, and every word asked for exists', () => {
     for (const k of [...Object.keys(time), ...read(`games/${g}/rules.js`).matchAll(/phase = '(\w+)'/g)].flat())
       used.add(`${g}_say_${k}`).add(`${g}_tip_${k}`);
   }
-  for (const k of ['round', 'lock', 'winners', 'open', 'offer', 'settle', 'end']) used.add('do_' + k);
-  for (const k of ['lobby', 'intro', 'winners', 'slow', 'offer', 'settled', 'end'])
-    used.add('say_' + k).add('tip_' + k);
+  for (const k of ['round', 'lock', 'winners', 'open', 'settle', 'end']) used.add('do_' + k);
+  for (const k of ['lobby', 'intro', 'winners', 'slow', 'settled', 'end']) used.add('say_' + k).add('tip_' + k);
   for (const k of ['all', 'todo', 'lost', 'absent', 'here', 'wait']) used.add('filter_' + k);
   for (const k of ['on', 'off', 'none', 'wait']) used.add('signal_' + k);
   for (const k of ['screen', 'phones']) used.add('mode_' + k).add(`mode_${k}How`);

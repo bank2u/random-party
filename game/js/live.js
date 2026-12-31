@@ -21,7 +21,7 @@
     owes = () => false, // on a phone: this guest still has to press
     at = 0;
 
-  T.lang = store('lang') || ((navigator.language || '').startsWith('th') ? 'th' : 'en');
+  T.lang = store('lang') === 'en' ? 'en' : 'th';
   if (page === 'phone' && location.hash.length > 1) {
     cred = location.hash.slice(1);
     store(CRED, cred);
@@ -58,7 +58,8 @@
       gate({ code: 'badCode', key: 'badKey', nokey: 'noKey' }[why]);
     },
     news(m) {
-      if ($('gate').hidden === false) $('gate').hidden = true;
+      hidden('gate', true);
+      if (page === 'phone') hidden('sure', true);
       last = m;
       at = performance.now();
       show();
@@ -79,6 +80,7 @@
 
   function gate(why) {
     hide();
+    if (page === 'phone') $('sure').hidden = true;
     $('gate').hidden = false;
     document.querySelector('.wrong').textContent = why ? t(why) : '';
     $('cred').value = '';
@@ -88,11 +90,55 @@
     e.preventDefault();
     const v = $('cred').value.trim();
     if (!v) return;
+    document.querySelector('.wrong').textContent = '';
+    if (page === 'phone') return whose(v);
+    enter(v);
+  };
+  function enter(v) {
     cred = v;
     store(CRED, v);
-    document.querySelector('.wrong').textContent = '';
     line.start();
-  };
+  }
+  /* A typed staff number is easy to get wrong, and the next one is a colleague's. So the server says whose it is, and the phone
+     joins only after a yes. A QR code needs no question. */
+  let asking = 0;
+  function whose(typed) {
+    const mine = ++asking,
+      button = $('gate').querySelector('button'),
+      w = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
+    button.disabled = true;
+    const done = (f) => {
+      if (mine !== asking) return;
+      asking++;
+      clearTimeout(late);
+      button.disabled = false;
+      w.close();
+      f();
+    };
+    const wrong = (k) => done(() => (document.querySelector('.wrong').textContent = t(k))); // what was typed stays, to be put right
+    const late = setTimeout(() => wrong('noServer'), 10000);
+    w.onopen = () => w.send(JSON.stringify({ hello: 'who', code: typed }));
+    w.onclose = () => wrong('noServer');
+    w.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.no) return wrong({ away: 'notArrived', busy: 'askLater' }[m.no] || 'badCode');
+      done(() => {
+        $('gate').hidden = true;
+        $('sure').hidden = $('yes').disabled = false;
+        $('sureName').textContent = m.who;
+        $('sure').querySelector('.used').hidden = !m.used;
+        $('sureName').focus();
+        $('yes').onclick = () => {
+          $('yes').disabled = true; // the question stays until the server has let the phone in: on a bad line there is a way back
+          enter(m.code);
+        };
+        $('no').onclick = () => {
+          out();
+          gate();
+        };
+      });
+    };
+  }
 
   function words() {
     document.documentElement.lang = T.lang;
@@ -111,15 +157,15 @@
 
   /* ---- the four pages ---- */
   let show, hide, relang;
-  /* the QR that signs one guest in, with the code under it for whoever cannot scan */
-  function square(c) {
+  /* the QR that signs one guest in, with what to type under it for whoever cannot scan: the staff number, or a code for a guest who has none */
+  function square(c, guests, p) {
     const q = root.qrcode(0, 'M');
     q.addData(`${location.origin}/play#${c}`);
     q.make();
     const n = q.getModuleCount();
     let d = '';
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
-    return `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg><p class="code">${c.slice(0, 4)} ${c.slice(4)}</p>`;
+    return `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg><p class="or">${t('codeUnder', location.host + '/play')}</p><p class="code">${Screen.esc(root.Engine.byStaff(guests, p.staff) === p ? p.staff : `${c.slice(0, 4)} ${c.slice(4)}`)}</p>`;
   }
   if (page === 'checkin') {
     root.Checkin.attach($('checkin'), send, square);
@@ -270,7 +316,7 @@
         c = code(id);
       if (!p || !c) return;
       $('qr').innerHTML =
-        `<h2>${Screen.esc(p.name)}</h2><p>${t('scanMe')}</p>${square(c)}<button class="btn main">${t('close')}</button>`;
+        `<h2>${Screen.esc(p.name)}</h2><p>${t('scanMe')}</p>${square(c, last.d.guests, p)}<button class="btn main">${t('close')}</button>`;
       $('qr').querySelector('button').onclick = () => $('qr').close();
       $('qr').dataset.id = id;
       if (!$('qr').open) $('qr').showModal();

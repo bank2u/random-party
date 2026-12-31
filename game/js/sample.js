@@ -89,7 +89,7 @@
     const v = root.Engine.view(s),
       now = `${s.r}/${s.phase}/${s.asked.length}`;
     const bots = (ids) => ids.filter((id) => id !== me && root.Engine.guest(s, id).phone === 'on'),
-      bot = s.phase === 'offer' ? OFFER : v.game ? root.Games.views[v.game].bot : null;
+      bot = v.game ? root.Games.views[v.game].bot : null;
     if (now !== key || of !== s) {
       key = now;
       of = s;
@@ -104,9 +104,5 @@
       }
     }
   }
-  const OFFER = {
-    plan: (s, v, bots, rand) => bots(v.winners.map((w) => w.id)).map((id) => [id, { at: s.t + 1500 + rand() * 7000 }]),
-    move: (s, p, rand) => ({ type: 'answer', risk: rand() < 0.22 }),
-  };
   root.Sample = { make: sample, play };
 })(globalThis);

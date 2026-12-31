@@ -44,8 +44,7 @@ function record(game, view) {
     const here = s.phase + (s.g ? s.g.q : '');
     for (let t = 0; t < 60000 && s.phase + (s.g ? s.g.q : '') === here; t += 100) {
       if (t % 200 === 0 && t <= SEEN) push(scene, (scene.ms = t));
-      if (E.step(s) && s.phase !== 'offer' && t >= (s.phase === 'winners' ? 700 : 2500))
-        E.act(s, { type: 'next' }, rng);
+      if (E.step(s) && t >= (s.phase === 'winners' ? 700 : 2500)) E.act(s, { type: 'next' }, rng);
       E.tick(s, 100, rng);
       globalThis.Sample.play(s, (a) => E.act(s, a, rng) && t <= SEEN && push(scene, t), 0, rng);
     }
