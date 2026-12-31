@@ -210,3 +210,30 @@ test('server: the same when it is a press that finds the time to be up', async (
   assert.ok(saved() >= 0 && told() >= 0 && saved() < told(), `written ${saved()}, told ${told()}`);
   assert.ok(w.lines.slice(1).every((x) => x.got.some((m) => m.v && m.v.phase === 'reveal')), 'everyone hears of it'); // prettier-ignore
 });
+
+test('server: a robot can do nothing once one guest is real', async (t) => {
+  const w = await open(t),
+    as = () => JSON.stringify(w.p.d),
+    before = as(),
+    guests = Array.from({ length: 6 }, (_, i) => 'แขก ' + (i + 1)),
+    setup = { type: 'setup', guests, rounds: [{ game: 'minority', prizes: ['x'] }] },
+    robot = (a) => w.host.say({ a: { ...a, robot: true } });
+  for (const a of [
+    { type: 'erase', word: 'RESET' },
+    { type: 'again', word: 'RESET' },
+    setup,
+    { type: 'here', id: 1, on: false },
+    { type: 'next', turn: w.p.d.turn },
+  ]) {
+    await robot(a);
+    assert.equal(as(), before, a.type);
+  }
+  // with made-up guests it plays, until somebody real is added
+  await w.host.say({ a: setup });
+  await robot({ type: 'here', id: 1, on: true });
+  assert.ok(w.s().guests[0].here);
+  await w.host.say({ a: { type: 'add', name: 'G' } });
+  await robot({ type: 'erase', word: 'RESET' });
+  assert.ok(w.p.d);
+  assert.equal(w.s().guests.length, 7);
+});

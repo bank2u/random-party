@@ -59,6 +59,7 @@ A phone has one of four shapes: `full` (the whole display is the button), `act` 
 - A phone can act only for its own guest. With a big screen it is sent nothing about others.
 - A slow signal costs nobody anything: send what the phone was showing, not when the server heard it. A phone that drops may be back at any moment before the time is up, and what was pressed meanwhile counts. The host is told who is lost, and can add time, hold the game, or let the board play for a guest whose phone is dead.
 - Erasing needs `RESET` typed.
+- What a robot of a rehearsal sends says `robot`, and the server refuses it as soon as one guest is real.
 - Staff numbers and departments go to the host and the door only, never to a phone or the big screen. Tests check this.
 - An Excel file is read in the browser. It is never sent, and no Excel file is in the repository: the example is made by `js/lists.js`.
 - No network requests in the trial, and it opens from `file://`: classic scripts, no modules, own fonts.

@@ -5,6 +5,8 @@ const { spawn } = require('node:child_process'),
   path = require('node:path');
 const [url, key] = process.argv.slice(2),
   nap = (ms) => new Promise((r) => setTimeout(r, ms));
+if (!/^http:\/\/127\.0\.0\.1:/.test(url))
+  throw new Error('It writes over what is on the server, so only on this machine');
 let desk = null;
 const until = async (f, what) => {
   for (const end = Date.now() + 15000; !f(); await nap(30))
@@ -31,24 +33,46 @@ const robots = (mode, pass) =>
   await new Promise((r) => (w.onopen = r));
   w.send(JSON.stringify({ hello: 'host', key }));
   await until(() => desk, 'the desk');
-  const guests = [
-    { name: 'แขก 1' },
-    { name: 'Somebody real' },
-    ...Array.from({ length: 68 }, (_, i) => ({ name: 'แขก ' + (i + 3) })),
-  ];
-  order({ type: 'setup', guests, rounds: [{ game: 'stop', prizes: ['Cup'] }], quiz: {} });
-  await until(() => desk.d && desk.d.guests[1].name === guests[1].name, 'a party');
-  const before = JSON.stringify([desk.d.guests, desk.codes, desk.turn]);
-  const tried = await Promise.all([...['alone', 'host', 'play'].map((m) => robots(m, key)), robots('alone', 'nope')]);
-  for (const { code, out } of tried) assert.equal(code, 1, out);
-  for (const { out } of tried.slice(0, 3)) {
+  const list = [
+      { name: 'แขก 1' },
+      { name: 'Somebody real' },
+      ...Array.from({ length: 68 }, (_, i) => ({ name: 'แขก ' + (i + 3) })),
+    ],
+    real = () => !!desk.d && desk.d.guests[1].name === list[1].name,
+    save = () => order({ type: 'setup', guests: list, rounds: [{ game: 'stop', prizes: ['Cup'] }], quiz: {} }),
+    now = () => JSON.stringify([desk.d.guests.map((p) => [p.name, p.here, p.won]), desk.codes, desk.d.phase]);
+  const stopped = ({ code, out }) => {
+    assert.equal(code, 1, out);
     assert.match(out, /รายชื่อที่หุ่นยนต์ไม่ได้สร้าง/);
-    assert.ok(!out.includes('Somebody'), 'they print no names');
-  }
-  assert.match(tried[3].out, /รหัสพิธีกรไม่ตรง/);
-  assert.ok(!tried.some((x) => x.out.includes(key)), 'they print no key');
+    assert.ok(!out.includes('Somebody') && !out.includes(key), 'they print no name and no key');
+  };
+
+  // the real list is there before they come
+  save();
+  await until(real, 'a party');
+  let before = now();
+  const [wrong, ...tried] = await Promise.all([
+    robots('alone', 'nope'),
+    ...['alone', 'host', 'play'].map((m) => robots(m, key)),
+  ]);
+  tried.forEach(stopped);
+  assert.equal(wrong.code, 1);
+  assert.match(wrong.out, /รหัสพิธีกรไม่ตรง/);
   await nap(300);
-  assert.equal(JSON.stringify([desk.d.guests, desk.codes, desk.turn]), before, 'the party is as it was');
+  assert.equal(now(), before, 'the party is as it was');
+  order({ type: 'erase', word: 'RESET' });
+  await until(() => desk.empty, 'an empty server');
+
+  // the owner saves it while they are at it
+  const busy = robots('alone', key);
+  await until(() => desk.d && desk.d.guests.filter((p) => p.phone === 'on').length > 60, 'the robots');
+  save();
+  await until(real, 'the real list');
+  before = JSON.parse(now());
+  stopped(await busy);
+  await nap(300);
+  const after = JSON.parse(now());
+  assert.deepEqual(after, before, 'and it stays as it was saved');
   order({ type: 'erase', word: 'RESET' });
   await until(() => desk.empty, 'an empty server');
   process.exit(0);

@@ -19,6 +19,9 @@ on:
       games:
         description: 'เกมที่เล่น ตามลำดับ'
         default: 'minority,sell,guess,stop'
+      minutes:
+        description: 'นานที่สุดกี่นาที'
+        default: '40'
 # one at a time: there is only one server
 concurrency:
   group: robots
@@ -27,18 +30,20 @@ permissions:
 jobs:
   robots:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       # what was typed goes in as variables, never into the command itself
-      - run: node game/tests/robots.js "$PARTY_URL" "$MODE" "real=$REAL" "games=$GAMES" "screen=$SCREEN"
+      # exec: Cancel then reaches the robots, and they still write their report
+      - run: exec node game/tests/robots.js "$PARTY_URL" "$MODE" "real=$REAL" "games=$GAMES" "screen=$SCREEN" "minutes=$MINUTES"
         env:
           PARTY_URL: ${{ secrets.PARTY_URL }}
           HOST_KEY: ${{ secrets.HOST_KEY }}
           MODE: ${{ inputs.mode }}
           REAL: ${{ inputs.real }}
+          MINUTES: ${{ inputs.minutes }}
           GAMES: ${{ inputs.games }}
           SCREEN: ${{ inputs.screen && 'yes' || 'no' }}

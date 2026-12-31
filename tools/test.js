@@ -188,7 +188,7 @@ const robots = (names) =>
   else if (what === 'online') {
     // fetched once, before any server: four npx at the same time install into one folder and delete each other's files
     execSync('npx --yes wrangler --version', { cwd: path.join(root, 'game'), env, stdio: 'pipe' });
-    const once = !only.length && modes[0] !== 'screen' ? [weak(), robots(games.slice(-1))] : [];
+    const once = !only.length && modes[0] !== 'screen' ? [weak(), robots(games.slice(0, 1))] : [];
     await Promise.all([...once, ...(only.length ? only : games).map(online)]);
   } else if (games.includes(what)) await Promise.all([rules([what]), browser(what)]);
   else throw new Error('Say nothing, or one of: rules, board, trial, line, robots, online, ' + games.join(', '));

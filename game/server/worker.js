@@ -303,6 +303,8 @@ export class Party extends DurableObject {
       this.push(false, this.clock ? ws : null);
       return;
     }
+    // a robot says that it is one. The real list may arrive at any moment, so this is decided here and not by the robot
+    if (a.robot && d && !d.s.guests.every(E.madeUp)) return;
     if (at.role === 'host' && ['setup', 'again', 'erase'].includes(a.type)) return this.manage(a);
     const may = { host: HOST, checkin: CHECKIN, screen: d && d.s.phase === 'lobby' ? [] : ['next'] }; // the host's desk opens the evening
     if (!d || !may[at.role].includes(a.type)) return;

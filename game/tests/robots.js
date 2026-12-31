@@ -11,19 +11,20 @@
    hundred have a line that dies now and then), minutes=40 (the most it takes), wait=10 (minutes for the real phones)
 
    A robot is js/line.js, as on a real phone, with a finger from games/<name>/play.js. It has no page: how smooth the pages are
-   is what tests/perf.js measures. Robots only touch a party of made-up guests. When they find any other name, they stop.
+   is what tests/perf.js measures.
+   Robots only touch a party of made-up guests. They stop as soon as they see any other name, and whatever they send says
+   `robot`, so the server refuses it when the real list came a moment before.
    Nothing here may print a name, a code or a key: on GitHub everybody can read it. */
 const fs = require('node:fs'),
   { monitorEventLoopDelay } = require('node:perf_hooks');
 require('./load.js');
 require('../js/line.js');
-const { Line, Text } = globalThis,
+const { Engine, Line, Text } = globalThis,
   ALL = require('../games/order.json'),
   PLAY = Object.fromEntries(ALL.map((g) => [g, require(`../games/${g}/play.js`)]));
 Text.lang = 'th';
 
 const MODES = ['alone', 'host', 'play'],
-  MADE = /^แขก \d+$/, // the only names that robots may touch
   QUIET = ['lobby', 'intro', 'winners', 'settled', 'end'],
   now = () => performance.now(),
   nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,7 +42,11 @@ for (const x of more) {
   if (v !== '') opt[k] = v;
 }
 if (!address || !MODES.includes(mode)) stop('Say the address, and one of: ' + MODES.join(', '));
-const url = new URL(address).origin,
+const web = /^https?:\/\/[^/\s]+/.exec(address); // an error of Node would print the address
+if (!web) stop('The address must begin with https://');
+for (const k of ['guests', 'real', 'bad', 'minutes', 'wait'])
+  if (!/^\d+$/.test(opt[k])) stop(k + ' must be a whole number');
+const url = web[0],
   key = process.env.HOST_KEY,
   N = +opt.guests,
   real = mode === 'alone' ? 0 : +opt.real,
@@ -54,8 +59,9 @@ if (!games.length || games.some((g) => !ALL.includes(g))) stop('games are: ' + A
 /* ---- the clock ---- */
 const began = now(),
   busy = monitorEventLoopDelay({ resolution: 10 }),
-  took = { ping: [], ack: [], rush: [], back: [], room: [], gap: [], press: [] },
-  scenes = new Map(), // turn: { at: when the host pressed, first: { robot: time } }
+  took = { ping: [], ack: [], rush: [], back: [], room: [], gap: [] },
+  // turn: { at: when the host pressed, from, to: when the desk saw it, first: { robot: when, or null if its line was bad } }
+  scenes = new Map(),
   sum = { sent: 0, wrong: 0, lines: 0, again: 0, messages: 0, realDrops: 0 };
 let blackout = false; // while the room has no signal nothing is measured, except how fast it comes back
 busy.enable();
@@ -131,7 +137,7 @@ function page(hello, news, more = {}) {
     },
   });
   b.send = (a, note) => {
-    const x = { n: ++b.n, at: now(), turn: b.last && b.last.turn, ok: 0, well: b.well(), ...note };
+    const x = { n: ++b.n, at: now(), turn: b.last && b.last.turn, ok: 0, well: b.well(), dark: blackout, ...note };
     b.own.set(x.n, x);
     if (note) sum.sent++;
     b.line.send(a);
@@ -169,6 +175,7 @@ function robot(code, lame) {
         v = m.v,
         t = now();
       b.phase = v.paused ? 'lobby' : v.phase; // a page that rests asks less often
+      if (first) b.joined = t;
       if (first || v.phase === 'lobby') b.turn = turn;
       if (b.turn === turn) return checks(b, m);
       b.turn = turn;
@@ -186,25 +193,38 @@ function robot(code, lame) {
   );
   return b;
 }
+/* what the game asks of its guests now */
+const asks = (v) => v.game && PLAY[v.game].online(v, { pool: true });
+const together = ({ after: [from, to] }) => from + (to - from) * 0.3;
 const scene = (turn) => {
-  if (!scenes.has(turn)) scenes.set(turn, { at: 0, first: new Map() });
+  if (!scenes.has(turn)) scenes.set(turn, { at: 0, from: 0, to: 0, dark: false, first: new Map() });
   return scenes.get(turn);
 };
 /* People press at different moments. When robots are alone, three of four press within a third of a second: the worst for the server */
-function finger(b, turn, { after: [from, to], a }) {
+function finger(b, turn, move) {
   const rush = mode === 'alone' && robots.indexOf(b) % 4 !== 0,
-    wait = rush ? from + (to - from) * 0.3 + Math.random() * 300 : from + Math.random() * (to - from);
+    [from, to] = move.after,
+    wait = rush ? together(move) + Math.random() * 300 : from + Math.random() * (to - from);
   setTimeout(() => {
     if (b.out || b.last.turn !== turn) return;
-    b.pressed = b.send({ ...a(b.last.m), turn }, { rush });
+    b.pressed = b.send({ ...move.a(b.last.m), turn }, { rush });
   }, wait);
 }
-/* whoever pressed, and was told so in time, did not give up the round */
+/* Whoever pressed long before the time was up did not give up the round, whatever the server said about the press. After a
+   lost signal the phone needs a while to be back */
 function checks(b, m) {
   const x = b.pressed;
-  if (m.skip && !b.skip && x && x.ok && x.well && b.turn > x.turn && b.turn - x.turn < 3 && now() - x.ok > 700) {
+  if (
+    m.skip &&
+    !b.skip &&
+    x &&
+    !b.lame &&
+    b.turn > x.turn &&
+    b.turn - x.turn < 3 &&
+    now() - x.at > (x.dark ? 10000 : 3000)
+  ) {
     sum.wrong++;
-    say(`ผิดปกติ: กดแล้วและเซิร์ฟเวอร์รับแล้ว แต่ถูกนับว่าสละสิทธิ์ (${m.v.game}, ${m.skip})`);
+    say(`ผิดปกติ: กดก่อนหมดเวลานานแล้ว แต่ถูกนับว่าสละสิทธิ์ (${m.v.game}, ${m.skip})`);
   }
   b.skip = m.skip;
 }
@@ -239,18 +259,21 @@ let desk = null,
   screen,
   robots = [],
   finished = false,
+  over = false, // the report is written
   trouble = '',
   joined = null,
   opening = null;
 const until = async (f, what, most = 45000) => {
   for (const end = now() + most; !f(); await nap(50)) if (now() > end) throw new Error('รอนานเกินไป: ' + what);
 };
-const order = (a) => host.send(a),
+/* `robot`: the server then does it only while every guest is made up */
+const order = (a) => over || host.send({ ...a, robot: true }),
   next = () => {
-    scene(desk.turn + 1).at = now();
+    const to = scene(desk.turn + 1);
+    to.at = to.at || now(); // from the first press, if one was not enough
     order({ type: 'next', turn: desk.turn });
   };
-const made = () => desk.d.guests.every((p) => MADE.test(p.name));
+const made = () => desk.d.guests.every(Engine.madeUp);
 
 async function party() {
   host = page({ hello: 'host', key }, (m) => {
@@ -258,6 +281,16 @@ async function party() {
     const was = desk;
     desk = m;
     host.phase = m.d && m.d.phase;
+    if (m.d && !made()) {
+      trouble =
+        trouble ||
+        'บนเซิร์ฟเวอร์มีรายชื่อที่หุ่นยนต์ไม่ได้สร้าง จึงหยุดและไม่แตะอะไรเลย ถ้าเป็นรายชื่อที่ไม่ใช้แล้ว ให้ล้างเองที่หน้าพิธีกร แล้วเริ่มใหม่';
+      return leave();
+    }
+    if (m.d && m.d.phase !== 'lobby' && !scene(m.turn).from) {
+      Object.assign(scene(m.turn), { from: now(), dark: blackout });
+      if (was && scenes.has(was.turn)) scene(was.turn).to = now();
+    }
     // real phones: how often the server lost them
     if (was && was.d && m.d)
       for (const p of m.d.guests.slice(N - real)) {
@@ -267,10 +300,7 @@ async function party() {
   });
   host.start();
   await until(() => desk, 'เซิร์ฟเวอร์ตอบ ตรวจที่อยู่เว็บอีกครั้ง');
-  if (desk.d && !made())
-    throw new Error(
-      'บนเซิร์ฟเวอร์มีรายชื่อที่หุ่นยนต์ไม่ได้สร้าง จึงไม่แตะอะไรเลย ถ้าเป็นรายชื่อที่ไม่ใช้แล้ว ให้ล้างเองที่หน้าพิธีกร แล้วเริ่มใหม่',
-    );
+  if (over) return;
   const keep = mode === 'host' && desk.d && desk.d.guests.length === N && desk.d.phase !== 'end';
   if (desk.d && !keep) {
     order({ type: 'erase', word: 'RESET' });
@@ -320,7 +350,7 @@ async function party() {
     (async () => {
       while (!finished) {
         await nap(15000 + Math.random() * 25000);
-        if (!blackout && !finished) b.kill(3000 + Math.random() * 9000, took.back);
+        if (!blackout && !finished && !b.waits) b.kill(3000 + Math.random() * 9000, took.back);
       }
     })();
 
@@ -360,14 +390,9 @@ async function show() {
         say(`รอบ ${d.r + 1} จาก ${d.rounds.length}: ${Text.t(d.rounds[d.r].game + '_name')}`);
       }
     }
-    // the whole room loses its signal once, in the middle of the second game
-    if (
-      mode === 'alone' &&
-      !dark &&
-      d.r >= Math.min(1, d.rounds.length - 1) &&
-      d.view.left > 12000 &&
-      now() - since > 1500
-    ) {
+    // the whole room loses its signal once, a second before most of them press, in a scene that leaves time to come back
+    const move = mode === 'alone' && !dark && asks(d.view);
+    if (move && d.view.left > 12000 && now() - since > together(move) - 1000) {
       dark = true;
       await noSignal();
       since = now();
@@ -383,13 +408,14 @@ async function show() {
   await nap(1500);
   if (mode === 'host') return;
   const won = desk.d.guests.filter((p) => p.won),
-    total = desk.d.rounds.reduce((n, r) => n + r.prizes.length, 0);
+    prizes = desk.d.rounds.reduce((n, r) => n + r.prizes.length, 0),
+    total = Math.min(prizes, desk.d.guests.filter((p) => p.here).length); // a small party has a prize for everyone
   if (won.length !== total || new Set(won.map((p) => p.won.r + '/' + p.won.prize)).size !== total)
-    throw new Error(`ของรางวัล ${total} ชิ้น แต่มีผู้ชนะ ${won.length} คน`);
+    throw new Error(`ควรมีผู้ชนะ ${total} คน แต่มี ${won.length} คน`);
 }
 async function noSignal() {
   say('ทดสอบเน็ตหลุดทั้งห้อง 3 วินาที');
-  blackout = true;
+  blackout = scene(desk.turn).dark = true;
   for (const b of robots) b.kill(3000, took.room);
   await until(() => robots.every((b) => !b.waits), 'ทั้งห้องกลับมาออนไลน์');
   await until(() => desk.d.guests.every((p) => p.phone === 'on'), 'เซิร์ฟเวอร์เห็นทุกเครื่อง');
@@ -402,37 +428,48 @@ async function noSignal() {
 function report() {
   const spread = [],
     whole = [];
-  for (const { at: pressed, first } of scenes.values()) {
+  const alone = mode === 'alone';
+  let missed = 0;
+  for (const { at: pressed, from, to, dark, first } of scenes.values()) {
+    if (dark || !from) continue; // the room had no signal
     const t = [...first.values()].filter((x) => x != null);
-    if (t.length < robots.length * 0.7) continue; // the room had no signal, or it was over
-    spread.push(Math.max(...t) - Math.min(...t));
-    if (pressed) whole.push(Math.max(...t) - pressed);
+    if (t.length > 1) spread.push(Math.max(...t) - Math.min(...t));
+    if (t.length && pressed) whole.push(Math.max(...t) - pressed);
+    // a scene that stood for a while must have reached every phone that was in and had a signal
+    if ((to || now()) - from > 1500) missed += robots.filter((b) => !b.lame && b.joined < from && !first.has(b)).length;
   }
   // pressed long ago, and the server never said that it came
   const lost = robots.flatMap((b) => [...b.own.values()]).filter((x) => !x.ok && now() - x.at > 15000).length;
+  const stuck = robots.filter((b) => b.waits && now() - b.waits.from > 15000).length;
   const row = [];
   /* limit: slower than this is worth a look. hard: more than this is broken, and the run fails */
-  const add = (what, list, limit, share = 0.95) =>
-      list.length &&
-      row.push([what, usual(list), 'ไม่เกิน ' + ms(limit), at(list, share) <= limit ? 'ดี' : 'ช้า ควรดู']),
-    hard = (what, n, note = '') => row.push([what, n + note, '0', n ? 'ผิดปกติ' : 'ดี']);
+  const add = (what, list, limit, share = 0.95, none = 'ไม่ได้วัด ควรดู') =>
+      row.push([
+        what,
+        list.length ? usual(list) : '-',
+        'ไม่เกิน ' + ms(limit),
+        !list.length ? none : at(list, share) <= limit ? 'ดี' : 'ช้า ควรดู',
+      ]),
+    hard = (what, n) => row.push([what, n + '', '0', n ? 'ผิดปกติ' : 'ดี']);
   add('เปิดหน้าแขกครั้งแรก', opening ? [opening] : [], 3000);
-  add('ทุกเครื่องเข้าพร้อมกัน จนครบ', joined ? [joined] : [], 5000);
+  if (alone) add('ทุกเครื่องเข้าพร้อมกัน จนครบ', joined ? [joined] : [], 5000);
   add('ไปกลับเปล่าๆ จากเครื่องหุ่นยนต์ถึงเซิร์ฟเวอร์', took.ping, 400);
   add('กดแล้วเซิร์ฟเวอร์รับ', took.ack, 500);
-  add(`${Math.floor((robots.length * 3) / 4)} เครื่องกดพร้อมกัน แล้วเซิร์ฟเวอร์รับ`, took.rush, 1000);
-  add('พิธีกรกด จนเครื่องสุดท้ายเปลี่ยนฉาก', whole, 1000);
+  if (alone) add(`${Math.floor((robots.length * 3) / 4)} เครื่องกดพร้อมกัน แล้วเซิร์ฟเวอร์รับ`, took.rush, 1000);
+  if (mode !== 'host') add('พิธีกรกด จนเครื่องสุดท้ายเปลี่ยนฉาก', whole, 1000);
   add('เปลี่ยนฉาก เครื่องแรกถึงเครื่องสุดท้าย', spread, 500);
-  add('จอใหญ่ได้ข้อมูลใหม่ทุก', took.gap, 1000, 1);
-  add('เน็ตหลุดทั้งห้อง กลับมาครบใน', took.room, 10000, 1);
-  add('เครื่องเน็ตแย่ กลับมาใน', took.back, 10000);
-  hard('การกดที่หาย', lost, ` จาก ${sum.sent}`);
+  if (mode !== 'host') add('จอใหญ่ได้ข้อมูลใหม่ทุก', took.gap, 1000, 1);
+  if (alone) add('เน็ตหลุดทั้งห้อง กลับมาครบใน', took.room, 10000, 1, 'ไม่ได้ทดสอบ เกมที่เลือกสั้นไป');
+  add('เครื่องเน็ตแย่ กลับมาใน', took.back, 10000, 0.95, 'ไม่ได้ทดสอบ');
+  hard('เครื่องที่ต่อกลับไม่ได้', stuck);
+  hard('เครื่องที่ไม่ได้รับฉากใหม่', missed);
+  row.push(['การกดที่หาย', `${lost} จาก ${sum.sent}`, '0', lost || !sum.sent ? 'ผิดปกติ' : 'ดี']);
   hard('กดทันแต่ถูกนับว่าสละสิทธิ์', sum.wrong);
   row.push(['สายที่ต้องต่อใหม่ โดยไม่ได้สั่งให้หลุด', sum.again + '', '0', sum.again ? 'ควรดู' : 'ดี']);
   if (real) row.push(['มือถือจริงหลุดระหว่างงาน', sum.realDrops + ' ครั้ง', '', '']);
   const lag = busy.percentile(99) / 1e6,
     s = Math.round((now() - began) / 1000),
-    bad = !!trouble || !!lost || !!sum.wrong,
+    bad = !!trouble || row.some((r) => r[3] === 'ผิดปกติ'),
     begun = robots.length > 0;
   const numbers = [
     `หุ่นยนต์ ${robots.length} เครื่อง${real ? ` กับที่เว้นไว้ให้มือถือจริง ${real} เครื่อง` : ''}, ${games.length} เกม, ${phonesOnly ? 'ไม่มีจอใหญ่' : 'มีจอใหญ่'}, ใช้เวลา ${Math.floor(s / 60)} นาที ${s % 60} วินาที`,
@@ -455,14 +492,13 @@ function report() {
   return bad ? 1 : 0;
 }
 
-let over = false;
 async function leave() {
   if (over) return;
   over = finished = true;
   const code = report();
   // robots alone leave an empty server. After a rehearsal with people the winners stay, to look at
   if (mode === 'alone' && desk && desk.d && made()) {
-    order({ type: 'erase', word: 'RESET' });
+    host.send({ type: 'erase', word: 'RESET', robot: true });
     for (const end = now() + 3000; now() < end && !desk.empty; ) await nap(50);
   }
   process.exit(code);
