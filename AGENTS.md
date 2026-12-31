@@ -17,6 +17,7 @@ They share nothing. A change to one never touches the other.
 | Add a lucky draw game | `game/docs/new-game.md` | a new folder in `game/games/` |
 | Lucky draw: rounds, prizes, phones, host, server | `game/AGENTS.md` | the file its map names |
 | Rehearse on the real server, or read a report of the robots | `game/docs/rehearsal.md` | `game/tests/robots.js` |
+| Change how the server or the robots are set up | `game/docs/setup-th.md`, the owner's own steps, in Thai at the owner's request | the same page, in the same commit |
 | Draw or change a character | `game/CAST.md` | `game/js/cast.js` |
 | Gift board, anything | `docs/board.md` | the file its map names |
 | Suggest an idea, or change how something works | `docs/decisions.md` | |
