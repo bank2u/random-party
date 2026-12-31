@@ -16,8 +16,8 @@
   const load = () => {
     try {
       const d = JSON.parse(localStorage.getItem(KEY));
-      if (d) T.lang = d.lang === 'th' ? 'th' : 'en';
       if (d && d.s && d.s.v === E.VERSION && (!d.kept || d.kept.s.v === E.VERSION)) {
+        T.lang = d.lang === 'en' ? 'en' : 'th';
         s = d.s;
         me = d.me || 1;
         kept = d.kept || null;

@@ -64,7 +64,6 @@ function bot(code, seen) {
         const [a, b2] = move.after;
         setTimeout(() => say(move.a(b.m), 0), a + Math.random() * (b2 - a));
       }
-      if (v.phase === 'offer' && x.m.w) say({ type: 'answer', risk: Math.random() < 0.3 }, 500);
     });
   };
   b.open();
@@ -193,9 +192,44 @@ function bot(code, seen) {
   await until(() => host.isVisible('#qr'), 'the QR');
   await nap(300);
   await shot(host, 'qr');
-  const code = (await host.textContent('.code')).replace(/\s/g, '');
-  assert.equal(code, desk.codes[1]);
+  const code = desk.codes[1];
+  assert.equal(await host.textContent('.code'), '0001', 'what to type is the staff number');
   const phone = await page(390, 844, { isMobile: true, hasTouch: true });
+  // the number of somebody who is not here, a wrong one, and then the right one: a name to confirm, and a second try
+  await phone.goto(url + '/play');
+  const type = async (x) => {
+    await phone.fill('#cred', x);
+    await phone.tap('#gate button');
+  };
+  const wrong = (re) => until(async () => re.test(await phone.textContent('.wrong')), String(re));
+  await shot(phone, 'phone-gate');
+  await type('0002');
+  await wrong(/ยังไม่ได้ลงทะเบียน/);
+  await type('9999');
+  await wrong(/ไม่พบรหัสนี้/);
+  await type('1');
+  await until(() => phone.isVisible('#sure'), 'the question');
+  assert.equal(await phone.textContent('#sureName'), 'แขก 1');
+  assert.ok(await phone.isHidden('#sure .used'));
+  assert.equal(desk.d.guests[0].phone, 'none', 'nobody joins before the yes');
+  await shot(phone, 'phone-sure');
+  await phone.tap('#no');
+  await type('0001');
+  await until(() => phone.isVisible('#sure'), 'the question again');
+  await phone.tap('#yes');
+  await until(() => phone.isVisible(hand), 'the phone that typed');
+  await phone.reload();
+  await until(() => phone.isVisible(hand), 'the phone after a reload, without a question');
+  // a second phone hears that the name is taken
+  const twin = await page(390, 844, { isMobile: true, hasTouch: true });
+  await twin.goto(url + '/play');
+  await twin.fill('#cred', '0001');
+  await twin.tap('#gate button');
+  await until(() => twin.isVisible('#sure .used'), 'the warning');
+  await shot(twin, 'phone-used');
+  await twin.context().close();
+  // and the QR code asks nothing
+  await phone.goto('about:blank');
   await phone.goto(url + '/play#' + code);
   await until(() => phone.isVisible(hand), 'the phone');
   assert.equal(await phone.evaluate(() => location.hash), '');
@@ -220,7 +254,7 @@ function bot(code, seen) {
   await door.press('#find', 'Enter');
   await until(() => door.isVisible('#qr'), 'the QR at the door');
   await shot(door, 'door-qr');
-  assert.equal((await door.textContent('#qr .code')).replace(/\s/g, ''), desk.codes[N + 1]);
+  assert.equal(await door.textContent('#qr .code'), String(N + 1).padStart(4, '0'));
   await until(() => is(N + 1).here, 'the guest to be here');
   await door.click('[data-undo]');
   await until(() => !is(N + 1).here, 'the undo');
@@ -329,7 +363,7 @@ function bot(code, seen) {
       await until(() => did(desk.d.g), 'the phone to reach the desk');
     }
     // everyone is answering: give them time before the host moves on
-    if (d.view.left != null && d.todo && d.phase !== 'offer') {
+    if (d.view.left != null && d.todo) {
       await nap(3500);
       if (desk.d.phase === d.phase) next();
       await nap(300);
@@ -361,12 +395,6 @@ function bot(code, seen) {
       await until(() => phone.isVisible('#solo.lean'), 'the plain phone');
       order({ type: 'mode', phones: true });
       await until(() => phone.isVisible('#solo:not(.lean)'), 'the whole game on the phone');
-    }
-    if (d.phase === 'offer') {
-      await nap(1800);
-      next();
-      await nap(200);
-      continue;
     }
     if (d.todo) {
       next();

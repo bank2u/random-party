@@ -128,7 +128,7 @@
     const code = s.codes[p.id] || '';
     once('qr', [p.name, about(p), code, p.phone === 'on', p.won], () => {
       $('#qr').innerHTML =
-        `<h2 id="qrName">${esc(p.name)}</h2><p class="about">${esc(about(p))}</p><p>${t(p.phone === 'on' ? 'phoneIsIn' : 'scanMe')}</p>${square(code)}<div class="pair">${p.phone === 'on' ? '' : `<button type="button" class="btn" data-no-phone>${t('guestNoPhone')}</button>`}${p.won ? '' : `<button type="button" class="btn" data-undo>${t('wrongPerson')}</button>`}</div><button type="button" class="btn main" data-close>${t('close')}</button>`;
+        `<h2 id="qrName">${esc(p.name)}</h2><p class="about">${esc(about(p))}</p><p>${t(p.phone === 'on' ? 'phoneIsIn' : 'scanMe')}</p>${square(code, s.c, p)}<div class="pair">${p.phone === 'on' ? '' : `<button type="button" class="btn" data-no-phone>${t('guestNoPhone')}</button>`}${p.won ? '' : `<button type="button" class="btn" data-undo>${t('wrongPerson')}</button>`}</div><button type="button" class="btn main" data-close>${t('close')}</button>`;
     });
   }
   /* closes the QR, says what happened, and is ready for the next person in the line */

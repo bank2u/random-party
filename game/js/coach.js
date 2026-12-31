@@ -25,7 +25,7 @@
   }
 
   const coach = (v) => root.Games.views[v.game].coach;
-  const SHARED = ['lobby', 'intro', 'winners', 'offer', 'settled', 'end'];
+  const SHARED = ['lobby', 'intro', 'winners', 'settled', 'end'];
   /* a question waits until you have answered it */
   function pace(s, me) {
     if (SHARED.includes(s.phase)) return;

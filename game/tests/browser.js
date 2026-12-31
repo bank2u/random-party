@@ -96,12 +96,6 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       for (let i = 0; i < 24 && (await p.evaluate(() => Trial.state.r)) < 1; i++) {
         const ph = await phase(p);
         await skip(p, PLAY[game].wait[ph] || 0);
-        if (ph === 'offer') await skip(p, 4000);
-        if (ph === 'offer')
-          await p.evaluate(() => {
-            const w = Engine.view(Trial.state).winners.find((x) => x.risk == null);
-            if (w) Trial.look(w.id);
-          });
         await p.waitForTimeout(130);
         const found = await p.evaluate(() => {
           const out = [],

@@ -38,8 +38,6 @@
 .card p{font-weight:600}
 .card.open{background:#fff}
 .card.open small{color:var(--mute)}
-.card.risk{background:var(--red);color:#fff}
-.card.risk small{color:#fff}
 .who.star b{border-radius:8px;color:#fff}
 .ending h1{font-size:92px}
 .entry span{font-weight:500}

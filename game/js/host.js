@@ -24,7 +24,7 @@
   function shell() {
     sig = {};
     el.innerHTML = `<div class="board3">
-      <div class="left"><ol class="rounds"></ol><dl class="stats"></dl><div class="modes3"><label class="switch"><input type="checkbox" id="phones"> ${t('noScreen')}</label><label class="switch"><input type="checkbox" id="risk"> ${t('riskOn')}</label></div></div>
+      <div class="left"><ol class="rounds"></ol><dl class="stats"></dl><div class="modes3"><label class="switch"><input type="checkbox" id="phones"> ${t('noScreen')}</label></div></div>
       <div class="middle"><div class="cue" aria-live="polite"></div><p class="lost" role="status" hidden></p><div class="peek" hidden><div class="phone1"></div></div><dl class="nums"></dl>
         <div class="drive"><button id="pause" class="btn"><span></span><kbd>P</kbd></button><button id="more" class="btn"><span>${t('addSeconds')}</span><kbd>T</kbd></button><button id="practice" class="btn" hidden></button><button id="go" class="btn main"><span></span><kbd>Space</kbd></button></div></div>
       <div class="desk"><div class="tabs" role="tablist">${['guests', 'prizes', 'history'].map((k) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t(k)}</button>`).join('')}</div>
@@ -40,7 +40,7 @@
     el.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
   }
   /* the game that is being played, or nothing between two games */
-  const SHARED = ['lobby', 'intro', 'winners', 'offer', 'settled', 'end'];
+  const SHARED = ['lobby', 'intro', 'winners', 'settled', 'end'];
   const playing = (v) => (SHARED.includes(v.phase) ? null : root.Games.views[v.game].host);
   const once = (k, v, f) => {
     const j = JSON.stringify([T.lang, v]);
@@ -153,7 +153,6 @@
     $('#practice').disabled = s.paused;
     $('#more').hidden = !!pr;
     $('#more').disabled = !(g && g.endsAt);
-    $('#risk').checked = s.risk;
     $('#phones').checked = s.phones;
     at = performance.now();
     const where =
@@ -276,13 +275,7 @@
       const b = (a, label, x) =>
           `<button class="btn" data-do="${a}" ${x || ''} ${s.paused && !['here', 'qr', 'board'].includes(a) ? 'disabled' : ''}>${label}</button>`,
         won = v.winners && v.winners.some((w) => w.id === me) && !(p.won && p.got),
-        play =
-          s.phase === 'offer' && won
-            ? b('keep', t('keeping'), `aria-pressed="${g.answers[me] === false}"`) +
-              b('risk', t('risking'), `aria-pressed="${g.answers[me] === true}"`)
-            : playing(v)
-              ? playing(v).playFor(me, v, g, { button: b, esc })
-              : '';
+        play = playing(v) ? playing(v).playFor(me, v, g, { button: b, esc }) : '';
       const html =
         `<b>${esc(p.name)}</b><span>${[about(p), p.here ? t('signal_' + signal(p)) : ''].filter(Boolean).map(esc).join(' · ')}</span>` +
         (!p.won ? b('here', p.here ? t('markAbsent') : t('checkIn')) : '') +
@@ -403,7 +396,6 @@
           act({ type: 'here', id: me, on });
           if (on && opts.qr) opts.qr(me);
         }
-        if (d === 'keep' || d === 'risk') act({ type: 'answer', id: me, risk: d === 'risk' });
         if (d === 'redraw') act({ type: 'redraw', id: me });
       }
     });
@@ -432,7 +424,6 @@
         return;
       }
       if (x.id === 'phones') act({ type: 'mode', phones: x.checked });
-      if (x.id === 'risk') act({ type: 'risk', on: x.checked });
       if (x.dataset.round) act({ type: 'game', round: +x.dataset.round, game: x.value });
       if (x.dataset.got) act({ type: 'got', id: +x.dataset.got, on: x.checked });
     });

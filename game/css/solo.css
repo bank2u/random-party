@@ -120,8 +120,7 @@
 .solo .luck b{font-size:var(--t2)}
 .solo .luck span{text-align:right;max-width:calc(var(--u)*170);font-size:var(--t1)}
 .solo .luck small{grid-column:2/-1;font-size:var(--t1)}
-.solo:not([data-tone=gold]) .stage:not([data-p=end]) .luck li:not(.risk){background:#fff;color:var(--ink)}
-.solo .luck .risk{background:var(--red);color:#fff}
+.solo:not([data-tone=gold]) .stage:not([data-p=end]) .luck li{background:#fff;color:var(--ink)}
 .solo .spot{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;min-height:calc(var(--u)*260);padding:calc(var(--u)*14);border-radius:calc(var(--u)*10);background:var(--butter);color:var(--ink);text-align:center;animation:unfold .5s cubic-bezier(.3,1.5,.5,1)}
 .solo .spot>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .solo .spot svg{height:calc(var(--u)*150);overflow:visible}

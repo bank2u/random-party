@@ -183,11 +183,6 @@ function robot(code, lame) {
       checks(b, m);
       const move = v.game && PLAY[v.game].online(v, m);
       if (move) finger(b, turn, move);
-      if (v.phase === 'offer' && m.w)
-        setTimeout(
-          () => b.last.turn === turn && b.send({ type: 'answer', risk: Math.random() < 0.3, turn }, { rush: false }),
-          800 + Math.random() * 6000,
-        );
     },
     { lame },
   );

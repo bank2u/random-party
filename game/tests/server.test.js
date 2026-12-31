@@ -211,6 +211,33 @@ test('server: the same when it is a press that finds the time to be up', async (
   assert.ok(w.lines.slice(1).every((x) => x.got.some((m) => m.v && m.v.phase === 'reveal')), 'everyone hears of it'); // prettier-ignore
 });
 
+test('server: a typed staff number tells whose it is, and only once that guest is here', async (t) => {
+  const w = await open(t);
+  await w.host.say({ a: { type: 'add', name: 'Real', staff: '0042', dept: 'IT' } });
+  const ask = async (code) => {
+    const got = [],
+      x = end({ send: (m) => got.push(JSON.parse(m)), close: (c) => (x.code = c) });
+    w.lines.push(x);
+    const said = w.p.webSocketMessage(x, JSON.stringify({ hello: 'who', code }));
+    await w.pass(1000);
+    await said;
+    w.lines.pop();
+    assert.equal(got.length, 1);
+    assert.ok(x.code && !x.a, 'it only asked: the line is closed and nobody has joined');
+    return got[0];
+  };
+  const code = w.p.d.codes[7];
+  assert.deepEqual(await ask('42'), { who: 'Real', code, used: false });
+  assert.deepEqual(await ask(w.p.d.codes[1].toLowerCase()), { who: 'A', code: w.p.d.codes[1], used: false });
+  assert.deepEqual(await ask('43'), { no: 'code' });
+  assert.deepEqual(await ask({}), { no: 'code' });
+  assert.equal(w.s().guests[6].phone, 'none');
+  await w.phone(7);
+  assert.equal((await ask('0042')).used, true);
+  await w.host.say({ a: { type: 'here', id: 7, on: false } });
+  assert.deepEqual(await ask('0042'), { no: 'away' });
+});
+
 test('server: a robot can do nothing once one guest is real', async (t) => {
   const w = await open(t),
     as = () => JSON.stringify(w.p.d),
