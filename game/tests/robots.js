@@ -301,7 +301,8 @@ async function party() {
   host.start();
   await until(() => desk, 'เซิร์ฟเวอร์ตอบ ตรวจที่อยู่เว็บอีกครั้ง');
   if (over) return;
-  const keep = mode === 'host' && desk.d && desk.d.guests.length === N && desk.d.phase !== 'end';
+  // the host may have prepared prizes and games for made-up guests. An evening that was left in the middle starts again
+  const keep = mode === 'host' && desk.d && desk.d.guests.length === N && desk.d.phase === 'lobby';
   if (desk.d && !keep) {
     order({ type: 'erase', word: 'RESET' });
     await until(() => desk.empty, 'ล้างข้อมูลจำลองรอบก่อน');
