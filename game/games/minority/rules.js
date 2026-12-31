@@ -3,7 +3,7 @@
    Phases: pick, reveal (and round again), cut. */
 (function (root) {
   'use strict';
-  const { guest, shuffle, need, note } = root.Engine;
+  const { byBoard, giveUp, lost, shuffle, need, note } = root.Engine;
   const TIME = { pick: 20000, cut: 650 }; // cut: from one light to the next
   const QUESTIONS = 12; // as many as words.js holds. The first one always opens the night
 
@@ -28,7 +28,7 @@
     const g = s.g,
       n = need(s);
     for (const id of g.alive)
-      if (g.picks[id] == null && guest(s, id).phone !== 'on') {
+      if (g.picks[id] == null && byBoard(s, id)) {
         g.picks[id] = Math.floor(rng() * 2);
         g.auto[id] = true;
       }
@@ -38,9 +38,13 @@
       skipped = g.alive.filter((id) => g.picks[id] == null),
       sides = [0, 1].map((i) => picked.filter((id) => g.picks[id] === i)),
       [a, b] = sides.map((x) => x.length);
-    g.res = { stay: null, none: !picked.length };
-    if (g.res.none) return; // nobody picked at all: nobody is out, ask again
+    // Nobody picked at all: nobody is out, ask again. The same when only the board did, for those without a phone:
+    // the wifi of the whole room was away, and nobody may win by that
+    const none = picked.every((id) => g.auto[id]) && (!picked.length || skipped.some((id) => !lost(s, id)));
+    g.res = { stay: null, none };
+    if (none) return Object.assign(g, { picks: {}, auto: {} });
     note(s, 'minority_log_timeUp', skipped.length);
+    giveUp(s, skipped);
     g.quit.unshift(...shuffle(skipped, rng));
     g.alive = picked;
     const behind = () => [...g.gone.flatMap((x) => shuffle(x, rng)), ...g.quit]; // who gave up stands last of all

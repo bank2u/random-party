@@ -96,7 +96,7 @@
     return { w: 390, h: +d.h, x0: 4, right: 48, tag: 66, size: 18 };
   };
   const tile = (x, i, me, v) =>
-    `<li class="${x && x.id === me ? 'mine' : ''} ${x && x.id != null ? 'told' : ''}"><i>${i + 1}</i><b>${x ? price(x, v) : '–'}</b>${v.phase === 'closed' ? `<span>${x && x.id != null ? root.Screen.esc(v.names[x.id]) : '?'}</span>` : ''}</li>`;
+    `<li class="${x && x.id === me ? 'mine' : ''} ${x && x.id != null ? 'told' : ''}"><i>${i + 1}</i><b>${x ? price(x, v) : '–'}</b>${v.phase === 'closed' ? `<span>${x ? (x.id != null ? root.Screen.esc(v.names[x.id]) : '?') : ''}</span>` : ''}</li>`;
 
   const phone = {
     demo: ({ few }) =>
@@ -135,14 +135,15 @@
         '.bids-of',
         p === 'trade'
           ? t('sell_phone_topPrices', v.n, v.sold)
-          : v.named < v.n
+          : v.named < v.board.length
             ? t('namesComing')
             : t('sell_phone_theseSoldHighest'),
       );
       draw($('.bids'), Array.from({ length: v.n }, (_, i) => tile(v.board[i], i, m.id, v)).join(''));
     },
-    you(v, m, { lost }) {
+    you(v, m, { lost, gaveUp }) {
       if (v.phase === 'bell') return ['idle', '', t('sell_phone_youHaveOneShare'), t('sell_phone_onlyOnce')];
+      if (!m.sale && v.phase === 'closed') return ['out', '', ...gaveUp];
       if (!m.sale)
         return m.auto
           ? ['nervous', '', t('boardPlays')]
@@ -188,7 +189,7 @@
     say(v, g, me, go) {
       const mine = g.sold && g.sold[me],
         stand = mine && root.Games.rules.sell.stand(g, me, v.n, v.named);
-      if (v.phase === 'closed' && v.named < v.n)
+      if (v.phase === 'closed' && v.named < v.board.length)
         return [t('sell_coach_namesComing'), t('sell_all_youSoldAt', T.baht(mine.p))];
       if (v.phase === 'bell') return [t('sell_coach_getReady'), t('sell_coach_goalMore', v.n)];
       if (v.phase === 'closed')

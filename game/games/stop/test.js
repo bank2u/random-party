@@ -100,3 +100,18 @@ test('stop: fewer who pressed than prizes, or nobody at all', () => {
     assert.equal(E.step(s), 'winners');
   }
 });
+
+test('stop: a phone that lost its signal is waited for, and its own time counts when it is back', () => {
+  const rng = seeded(8),
+    s = running(rng);
+  s.guests.forEach((p) => (p.phone = 'on'));
+  E.act(s, { type: 'phone', id: 5, on: 'off' }, rng);
+  E.tick(s, 6000, rng);
+  for (const p of s.guests) if (p.id !== 5) E.act(s, { type: 'stop', id: p.id }, rng);
+  E.tick(s, 3000, rng);
+  assert.equal(s.phase, 'run');
+  assert.ok(E.act(s, { type: 'stop', id: 5, ms: 7500 }, rng));
+  assert.equal(s.g.stops[5], 7500);
+  E.tick(s, 100, rng);
+  assert.equal(s.phase, 'locked');
+});

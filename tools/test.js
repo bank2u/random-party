@@ -73,6 +73,7 @@ const rules = (names) =>
     'game/tests/engine.test.js',
     'game/tests/line.test.js',
     'game/tests/server.test.js',
+    'game/tests/chaos.test.js',
     ...(names === games ? ['tests/draw.test.js'] : []),
     ...names.map((g) => `game/games/${g}/test.js`),
   ]);

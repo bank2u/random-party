@@ -15,7 +15,7 @@ const E = globalThis.Engine,
   HOST = ['next', 'pause', 'more', 'risk', 'mode', 'game', 'add', 'here', 'got', 'quiz', 'answer', 'redraw', ...MOVES];
 const CHECKIN = ['here', 'add']; // the check-in page can do no more than this
 const AWAY = 5000, // a phone that drops may come back within this time
-  SILENT = 75000; // a phone asks every 15 seconds, or every minute while its page is hidden. After this it is gone
+  SILENT = 75000; // a phone asks every few seconds, or every minute while its page is hidden. After this it is gone
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // no 0/O, 1/I/L or U
 const newCode = () => Array.from({ length: 8 }, () => LETTERS[Math.floor(rng() * LETTERS.length)]).join('');
@@ -60,7 +60,6 @@ export class Party extends DurableObject {
     this.sent = new Map();
     this.named = new Map();
     this.byCode = { of: null, map: new Map() };
-    this.heard = new Map(); // the last press of each page, so that one sent twice counts once
     this.clock = null;
     this.last = Date.now();
     this.beats = 0;
@@ -81,7 +80,7 @@ export class Party extends DurableObject {
     });
   }
 
-  /* d: { setup: { guests, rounds, quiz }, codes: { id: code }, s, turn } */
+  /* d: { setup: { guests, rounds, quiz }, codes: { id: code }, s, turn, heard: { page: number } } */
   fresh(old) {
     const d = this.d;
     d.s = E.create({
@@ -124,6 +123,17 @@ export class Party extends DurableObject {
   }
   who(ws) {
     return ws.deserializeAttachment() || {};
+  }
+  /* the number of the last press of each page, so that one sent twice counts once */
+  heard() {
+    return this.d ? (this.d.heard = this.d.heard || {}) : {};
+  }
+  /* saved together with what the press changes, so it holds even if the server starts again. The pages heard last are kept */
+  hear(me, n) {
+    const h = this.heard();
+    delete h[me];
+    h[me] = n;
+    for (const old of Object.keys(h).slice(0, -300)) delete h[old];
   }
   online(id) {
     return this.ctx.getWebSockets().some((w) => {
@@ -179,6 +189,7 @@ export class Party extends DurableObject {
   async fetch() {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ since: Date.now() });
     return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage(ws, text) {
@@ -196,11 +207,8 @@ export class Party extends DurableObject {
     if (!at.role || !m.a || typeof m.a !== 'object') return;
     // a page numbers its presses and sends one again when it had no answer: the line may have died before or after it came
     const n = Number.isInteger(m.n) && at.me ? m.n : 0;
-    if (!n || n > (this.heard.get(at.me) || 0)) {
-      if (n) {
-        this.heard.set(at.me, n);
-        ws.serializeAttachment({ ...at, n }); // the line remembers it when the server sleeps
-      }
+    if (!n || n > (this.heard()[at.me] || 0)) {
+      if (n) this.hear(at.me, n);
       try {
         await this.does(at, m.a, ws);
       } catch (e) {
@@ -209,12 +217,13 @@ export class Party extends DurableObject {
     }
     if (n && ws.readyState === 1) ws.send(`{"ok":${n}}`); // also when it was refused: asking again would not help
   }
-  /* a phone without power says no goodbye. Whoever has not asked for a long time is gone, and the board plays for them */
+  /* A phone without power says no goodbye. Every page asks (js/line.js), so whoever has not done so for a long time is gone.
+     Also a line that died before it said who it is, and a desk or a screen */
   sweep() {
     for (const ws of this.ctx.getWebSockets()) {
-      const { role, since } = this.who(ws),
+      const { since } = this.who(ws),
         asked = this.ctx.getWebSocketAutoResponseTimestamp(ws);
-      if (role !== 'phone' || ws.readyState !== 1 || Date.now() - Math.max(since || 0, +asked || 0) < SILENT) continue;
+      if (ws.readyState !== 1 || Date.now() - Math.max(since || 0, +asked || 0) < SILENT) continue;
       ws.close(4002, 'Silent');
       this.gone(ws);
     }
@@ -246,10 +255,7 @@ export class Party extends DurableObject {
     } else return no('code');
     // the same page on a new line: its old one is dead, even if nobody told us
     for (const w of this.ctx.getWebSockets()) {
-      const old = this.who(w);
-      if (!me || w === ws || old.me !== me) continue;
-      this.heard.set(me, Math.max(this.heard.get(me) || 0, old.n || 0));
-      w.close(4000, 'Joined again');
+      if (me && w !== ws && this.who(w).me === me) w.close(4000, 'Joined again');
     }
     this.sweep();
     this.push(true);
@@ -300,7 +306,10 @@ export class Party extends DurableObject {
     this.tick();
     if (a.type === 'next' && a.turn !== d.turn) return; // two hosts, or a double press: only the first counts
     if (!E.act(d.s, a, rng)) return this.push(true);
-    if (a.type === 'next') d.turn++;
+    if (a.type === 'next') {
+      d.turn++;
+      this.sweep(); // so that the host sees who is missing before the game begins
+    }
     if (a.type === 'mode') d.setup.phones = d.s.phones;
     if (a.type === 'quiz') d.setup.quiz = d.s.quiz;
     if (a.type === 'game') d.setup.rounds[a.round].game = a.game;
@@ -336,6 +345,7 @@ export class Party extends DurableObject {
       const old = this.d;
       this.d = {
         codes: old ? old.codes : {},
+        heard: old ? old.heard : {},
         turn: old ? old.turn : 0,
         setup: {
           guests,

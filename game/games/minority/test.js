@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert');
-const { E, seeded, party, start, play } = require('../../tests/load.js');
+const { E, seeded, party, start, play, next } = require('../../tests/load.js');
 
 test('minority: the smaller side stays in', () => {
   const rng = seeded(9),
@@ -99,4 +99,20 @@ test('minority: fewer on the smaller side than prizes: all of them win, and the 
 
 test('minority: exactly as many as prizes, or more: nothing is left over', () => {
   for (const n of [3, 4]) assert.ok(!E.view(asked((i) => (i < n ? 0 : 1))).spare, n + ' people');
+});
+
+test('minority: when the wifi of the whole room is away, nobody wins by having no phone', () => {
+  const rng = seeded(9),
+    s = party(20, ['minority'], [3]); // guests 1 and 12 have no phone
+  start(s, rng);
+  E.tick(s, 20000, rng);
+  assert.ok(E.view(s).none);
+  assert.deepEqual([s.g.alive.length, s.g.quit, s.g.skip, s.g.picks], [20, [], {}, {}]);
+  assert.equal(E.step(s), 'pick');
+  // but phones that are known to be lost are not waited for without end
+  for (const p of s.guests) if (p.phone === 'on') p.phone = 'off';
+  next(s, rng);
+  E.tick(s, 20000, rng);
+  assert.ok(!E.view(s).none);
+  assert.deepEqual(s.g.pool.filter((id) => !s.g.skip[id]), [1, 12]); // prettier-ignore
 });

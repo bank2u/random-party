@@ -54,9 +54,10 @@ A phone has one of four shapes: `full` (the whole display is the button), `act` 
 
 - A result is settled and saved before anything about it shows. `view`, `show`, `mine` and `desk` never hint at one. Tests check this.
 - The host cannot see a result early or choose a winner. Whoever writes the closest guess question knows its answer and must not play that round. Drawing again for an absent winner is written in the history.
-- A guest wins at most once. Whoever has no phone, lost the signal or was too late is played by the board.
+- A guest wins at most once.
+- **The board plays only for a guest without a phone.** Whoever has one and presses nothing in time gives up the round, also when the signal was lost. The one exception: in Sell at the top, whoever still holds the share and is connected gets the closing price. `Engine.byBoard`, `Engine.lost` and `Engine.giveUp` say who is who.
 - A phone can act only for its own guest. With a big screen it is sent nothing about others.
-- A slow signal costs nobody anything: send what the phone was showing, not when the server heard it. A phone that drops has 5 seconds to come back before the board plays for it.
+- A slow signal costs nobody anything: send what the phone was showing, not when the server heard it. A phone that drops may be back at any moment before the time is up, and what was pressed meanwhile counts. The host is told who is lost, and can add time, hold the game, or let the board play for a guest whose phone is dead.
 - Erasing needs `RESET` typed.
 - Staff numbers and departments go to the host and the door only, never to a phone or the big screen. Tests check this.
 - An Excel file is read in the browser. It is never sent, and no Excel file is in the repository: the example is made by `js/lists.js`.
@@ -67,14 +68,14 @@ A phone has one of four shapes: `full` (the whole display is the button), `act` 
 
 Venue wifi drops people without a word: the browser still says the line is open. Before this was built, a phone needed 28 seconds to notice, and the press was lost.
 
-- **A dead line is found by asking.** After 2 seconds of silence while a game runs, 15 at rest, `js/line.js` sends `ping`. No answer within four times the usual time opens a second line next to the first, and whichever speaks first is the line. So a wrong guess costs nothing on a slow network. Cloudflare answers `ping` by itself, without waking the server.
-- **A press counts once, never twice, and is not lost.** Each has a number `n`. The page keeps it until the server says `{"ok":n}` and sends it again on a new line. The server remembers the last number of each page. A phone gives up after 15 seconds, the check-in page after two minutes.
+- **A dead line is found by asking.** After 2 seconds of silence while a game runs, 5 at rest, `js/line.js` sends `ping`. No answer within four times the usual time opens a second line next to the first, and whichever speaks first is the line. So a wrong guess costs nothing on a slow network. Cloudflare answers `ping` by itself, without waking the server.
+- **A press counts once, never twice, and is not lost.** Each has a number `n`. The page keeps it until the server says `{"ok":n}` and sends it again on a new line. The server saves the last number of each page together with the party, so this also holds when the server starts again. A phone gives up after 15 seconds, the check-in page after two minutes.
 - **A late press never lands on another question.** Everything a phone sends carries the `turn` it was looking at, and the server refuses it when the scene has changed.
 - **A press shows at once.** `phone.hope` says what it will change. The server's answer then takes its place, or takes it back.
-- **The server lets go of a phone that is silent for 75 seconds**, and the board plays for it. A simulated phone must therefore send `ping` too.
+- **The server lets go of every page that is silent for 75 seconds.** It looks when a page joins, when the host goes on, and every 10 seconds while a game runs. Whatever stands in for a page in a test must therefore send `ping` too.
 - **Waiting times belong in `js/line.js` only**, at its top. Do not add a second reconnect somewhere else.
 
-`node tools/test.js line` runs `tests/line.test.js` (the rules, made-up clock), `tests/server.test.js` (the server's side) and `tests/weak.js` (a real page on a line that is slow or dies). Measured with 70 phones, the server is busy about 0.5% of the time and a message is about 1 KB, so there is nothing to win by making those smaller.
+`node tools/test.js line` runs `tests/line.test.js` (the rules, made-up clock), `tests/server.test.js` (the server's side), `tests/chaos.test.js` (whole evenings where lines die, phones sleep and the server starts again) and `tests/weak.js` (a real page on a line that is slow or dies). Measured with 70 phones, the server is busy about 0.5% of the time and a message is about 1 KB, so there is nothing to win by making those smaller.
 
 ## Smooth on every phone
 

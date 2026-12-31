@@ -72,6 +72,83 @@ test('keep or risk: a risker goes back in and someone else gets the prize', () =
   }
 });
 
+/* 12 guests who press nothing: guests 1 and 12 have no phone, 2 lost the signal, 3 lost it and was marked by the host as without a
+   phone, and the others only watch. Someone presses, so that the round counts */
+const idle = (game, rng) => {
+  const s = party(12, [game, game], [3, 3], { phones: true });
+  E.act(s, { type: 'phone', id: 2, on: 'off' }, rng);
+  E.act(s, { type: 'phone', id: 3, on: 'off' }, rng);
+  E.act(s, { type: 'here', id: 3, on: true, noPhone: true }, rng);
+  const some = [8, 9, 10, 11],
+    pressed = new Set(),
+    bot = globalThis.Games.views[game].bot;
+  let plan = [],
+    was = '';
+  for (let i = 0; i < 400 && !s.g?.line && s.phase !== 'winners'; i++) {
+    if (was !== s.phase) plan = bot.plan(s, E.view(s), (ids) => ids.filter((id) => some.includes(id)), rng);
+    was = s.phase;
+    for (const [id, p] of plan) if (s.t >= p.at && E.act(s, { ...bot.move(s, p, rng), id }, rng)) pressed.add(id);
+    E.tick(s, 250, rng);
+    if (E.step(s) && !s.g?.endsAt) next(s, rng);
+    if (s.phase === 'reveal') break;
+  }
+  return [s, pressed];
+};
+for (const game of E.GAMES)
+  test(`${game}: a lost phone that pressed nothing gives up, and the board plays only for a guest without one`, () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const rng = seeded(seed),
+        [s, pressed] = idle(game, rng),
+        { skip, auto } = s.g;
+      assert.equal(skip[2], 'lost');
+      assert.deepEqual(Object.keys(auto).sort(), ['1', '12', '3'], 'and for nobody else');
+      assert.ok(!skip[1] && !skip[3] && !skip[12]);
+      assert.ok(pressed.size > 1);
+      for (const id of pressed) assert.ok(!skip[id]);
+      assert.ok(!('2' in (s.g.picks || s.g.sold || s.g.guess || s.g.stops)), 'nothing was made up for it');
+      if (s.g.line) {
+        assert.equal(s.g.line.length, 12);
+        assert.ok(s.g.line.indexOf(2) >= s.g.last, 'behind everyone who played');
+      }
+      // its own phone and the desk say why
+      const v = E.view(s);
+      assert.equal(E.mine(s, 2, v).skip, 'lost');
+      assert.equal(E.mine(s, 1, v).skip, null);
+      assert.equal(E.desk(s).g.skip[2], 'lost');
+    }
+  });
+
+for (const game of E.GAMES)
+  test(`${game}: a phone that comes back in time plays on, and nobody gives up the next round`, () => {
+    const rng = seeded(5),
+      s = party(12, [game, game], [3, 3]);
+    s.guests.forEach((p) => (p.phone = 'on'));
+    start(s, rng);
+    E.act(s, { type: 'phone', id: 2, on: 'off' }, rng);
+    while (E.view(s).left && !globalThis.Games.views[game].bot.plan(s, E.view(s), (x) => x, rng).length)
+      E.tick(s, 250, rng);
+    E.act(s, { type: 'phone', id: 2, on: 'on' }, rng);
+    const { bot } = globalThis.Games.views[game],
+      [[, p]] = bot.plan(s, E.view(s), () => [2], rng);
+    assert.ok(E.act(s, { ...bot.move(s, p, rng), id: 2 }, rng));
+    play(s, rng, null, () => s.r === 1);
+    assert.deepEqual(s.g.skip, {});
+  });
+
+for (const game of E.GAMES)
+  test(`${game}: what the host can read ahead is what is really said later`, () => {
+    const { say, then } = globalThis.Games.views[game].host,
+      words = (v) => JSON.stringify((say && say(v)) || null);
+    for (let seed = 1; seed <= 10; seed++) {
+      const early = {};
+      play(party(30, [game], [4], { phones: true }), seeded(seed), (s) => {
+        const v = E.view(s);
+        if (then[s.phase]) early[then[s.phase]] = words({ ...v, phase: then[s.phase] });
+        else if (early[s.phase]) assert.equal(words(v), early[s.phase], s.phase);
+      });
+    }
+  });
+
 test('a practice is the whole game and changes nothing', () => {
   for (const game of E.GAMES)
     for (let seed = 1; seed <= 10; seed++) {
@@ -244,7 +321,7 @@ test('every word is used, and every word asked for exists', () => {
   for (const k of ['on', 'off', 'none', 'wait']) used.add('signal_' + k);
   for (const k of ['screen', 'phones']) used.add('mode_' + k).add(`mode_${k}How`);
   for (const k of ['guests', 'prizes', 'history']) used.add(k); // the tabs of the desk
-  for (const k of ['offline', 'noServer']) used.add(k); // js/line.js
+  for (const k of ['offline', 'offline_long', 'noServer']) used.add(k); // js/line.js
   assert.deepEqual(
     Object.keys(W).filter((k) => !used.has(k)),
     [],

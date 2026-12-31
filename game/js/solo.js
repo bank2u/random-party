@@ -193,6 +193,7 @@
       const p = v.phase,
         more = m.v.demo ? t('realNext') : v.last ? '' : t('backNext'),
         lost = `${t('outThisRound')} ${more}`.trim(),
+        gaveUp = [t('gaveUp'), `${t(m.skip === 'lost' ? 'gaveUp_lost' : 'gaveUp_late')}<br>${more}`], // headline and small print
         look = t('lookUp'),
         left = v.lean ? '' : t('leftFor', v.in, v.n);
       if (!m.p.here && !m.won) return ['idle', '', t('notHere')];
@@ -236,7 +237,7 @@
         return v.lean
           ? ['idle', '', t(v.game + '_name'), t(v.game + '_how')]
           : ['idle', '', t('getReady'), t('hostStarts')];
-      const own = playing().you(v, m, { ...kit, age, more, lost, left, look });
+      const own = playing().you(v, m, { ...kit, age, more, lost, gaveUp, left, look });
       if (m.v.demo && own[2] === t('youWin')) own[2] = t('youWinDemo'); // nobody may think they have a prize
       return own;
     }

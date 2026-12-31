@@ -39,15 +39,18 @@
     $('net').textContent = key ? t(key) : '';
     $('net').dataset.k = key || '';
   }
+  function busy() {
+    const v = last && (last.v || (last.m && last.m.v) || (last.d && last.d.view));
+    return !!v && !v.paused && !['lobby', 'intro', 'winners', 'settled', 'end'].includes(v.phase);
+  }
   const line = root.Line.make({
     socket: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
     hello: () => cred && { hello: page, code: cred, key: cred },
     keep: { phone: 15000, checkin: 120000 }[page], // the server refuses a phone's press when the scene has changed since
-    trouble: net,
-    busy() {
-      const v = last && (last.v || (last.m && last.m.v) || (last.d && last.d.view));
-      return !!v && !v.paused && !['lobby', 'intro', 'winners', 'settled', 'end'].includes(v.phase);
-    },
+    /* a phone in the middle of a game says what the lost signal means for its guest */
+    trouble: (k) =>
+      net(page === 'phone' && busy() ? { offline: 'offline_play', offline_long: 'offline_playLong' }[k] || k : k),
+    busy,
     refused(why) {
       out();
       gate({ code: 'badCode', key: 'badKey', nokey: 'noKey' }[why]);

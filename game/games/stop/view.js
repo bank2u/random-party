@@ -108,9 +108,9 @@
         put('.halt strong', read(clock(stage)) < rules.seen ? t('stop_phone_tapToStop') : t('stop_phone_keepCounting'));
       if (v.board) put('.whose', t(v.named < v.board.length ? 'namesComing' : 'stop_phone_theseWereClosest'));
     },
-    you(v, m, { lost }) {
+    you(v, m, { lost, gaveUp }) {
       if (m.auto && v.phase !== 'times') return ['nervous', '', t('boardPlays')];
-      if (['locked', 'times'].includes(v.phase) && !m.stopped) return ['out', '', t('status_skip'), lost];
+      if (['locked', 'times'].includes(v.phase) && !m.stopped) return ['out', '', ...gaveUp];
       if (v.phase !== 'times')
         return m.stopped ? ['nervous', '', t('stop_phone_youStopped'), t('stop_all_howClose')] : ['idle', '', ''];
       const at = t('stop_phone_youStoppedAt', secs(m.time));
@@ -142,7 +142,6 @@
     acted: (v) => (v.phase === 'run' ? v.done.length : null),
     status(id, v, g) {
       if (v.phase === 'run') return g.pressed[id] ? ['done', t('status_done')] : ['todo', t('status_todo')];
-      if (v.phase === 'locked' && !g.pressed[id]) return ['out', t('status_skip')];
     },
     playFor: (id, v, g, { button }) =>
       v.phase === 'run' && g.pool.includes(id) && !g.pressed[id] ? button('stop', t('stop_desk_stopForGuest')) : '',

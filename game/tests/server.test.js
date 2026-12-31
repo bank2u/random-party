@@ -1,54 +1,23 @@
 /* server/worker.js itself, with made-up lines and a made-up clock. 70 phones on Cloudflare's own program: tests/online.js */
 const test = require('node:test'),
   assert = require('node:assert'),
-  { registerHooks } = require('node:module');
-registerHooks({
-  resolve: (what, from, next) =>
-    what === 'cloudflare:workers'
-      ? {
-          url: 'data:text/javascript,export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }',
-          shortCircuit: true,
-        }
-      : next(what, from),
-});
-globalThis.WebSocketRequestResponsePair = class {};
-crypto.subtle.timingSafeEqual = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
+  { cloud, end, breath } = require('./server.js');
 
-const breath = () => new Promise((r) => setImmediate(r));
 /* a party of 6 with two rounds of this game, everyone here, and the host signed in */
 async function open(t, game = 'minority') {
-  const { Party } = await import('../server/worker.js');
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1e12 });
   const lines = [],
-    events = []; // what was written and what was sent, in order
-  let kept;
-  const ctx = {
-    getWebSockets: () => lines.filter((x) => x.readyState < 3),
-    setWebSocketAutoResponse() {},
-    getWebSocketAutoResponseTimestamp: (x) => x.pinged || null,
-    blockConcurrencyWhile: (f) => f(),
-    storage: {
-      get: async () => kept && structuredClone(kept),
-      put: async (_, d) => {
-        kept = structuredClone(d);
-        events.push({ saved: d.s.phase });
-      },
-    },
-  };
-  let p = new Party(ctx, { HOST_KEY: 'key' });
-  await breath();
+    events = [], // what was written and what was sent, in order
+    begin = await cloud(lines, (d) => events.push({ saved: d.s.phase }));
+  let p = await begin();
   const w = { p, lines, events, s: () => p.d.s };
   /* Cloudflare stops a quiet server and starts it again at the next word. Only the lines and what was written stay */
   w.sleep = async () => {
-    w.p = p = new Party(ctx, { HOST_KEY: 'key' });
-    await breath();
+    w.p = p = await begin();
   };
   w.line = async (hello) => {
-    const x = {
-      readyState: 1,
+    const x = end({
       got: [],
-      serializeAttachment: (a) => (x.a = structuredClone(a)),
-      deserializeAttachment: () => x.a && structuredClone(x.a),
       send(text) {
         const m = JSON.parse(text);
         x.got.push(m);
@@ -58,7 +27,7 @@ async function open(t, game = 'minority') {
         x.readyState = 2;
         x.code = code;
       },
-    };
+    });
     lines.push(x);
     x.say = (m) => p.webSocketMessage(x, JSON.stringify(m));
     await x.say(hello);
@@ -107,6 +76,7 @@ test('server: a press that comes twice counts once, and is answered twice', asyn
 test('server: also when the server slept in between', async (t) => {
   const w = await open(t);
   await w.host.say({ a: { type: 'add', name: 'New' }, n: 1 });
+  for (const x of w.lines) x.readyState = 3; // and no line is left either
   await w.sleep();
   const again = await w.line({ hello: 'host', key: 'key', me: 'host1' });
   await again.say({ a: { type: 'add', name: 'New' }, n: 1 });

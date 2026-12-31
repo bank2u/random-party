@@ -7,13 +7,15 @@
 (function (root) {
   'use strict';
   const PLAY = 2000, // silence before we ask, while a game runs
-    REST = 15000, // and while nothing does. Also how often we show the server that we are still here
-    PATIENCE = [1500, 8000], // how long an answer may take: four times what it usually takes, between these two
+    REST = 5000, // and while nothing does: a phone must know about the next question in time
+    HERE = 15000, // how often we show the server that we are still here, however much it says
+    PATIENCE = [1500, 5000], // how long an answer may take: four times what it usually takes, between these two
     MORE = 4000, // a new line that says nothing for so long gets another one next to it
     MOST = 4, // so many at once, then the oldest is given up
     AGAIN = [250, 3000], // the pause after a line that was refused. Doubles, and differs a little, so that 70 phones do not come at once
     ASLEEP = 4000, // no tick for so long: the phone was asleep, and its line is not to be trusted
-    SAY = 1200; // a line that is back sooner is not worth a word
+    SAY = 1200, // a line that is back sooner is not worth a word
+    LONG = 10000; // and after this the guest had better look at the wifi
 
   /* io: { socket(): a new WebSocket, hello(): what to say first or null when nobody is signed in, news(m), refused(why),
      trouble(word key or ''), busy(): a game runs, keep: how many ms a press may wait for a line, now, rand } */
@@ -128,7 +130,15 @@
     }
     function tell(t) {
       const late = down ? t - down > SAY : owed.length && t - owed[0].at > 2 * SAY,
-        word = ever ? (late ? 'offline' : '') : fails || (late && t - down > MORE) ? 'noServer' : '';
+        word = ever
+          ? late
+            ? down && t - down > LONG
+              ? 'offline_long'
+              : 'offline'
+            : ''
+          : fails || (late && t - down > MORE)
+            ? 'noServer'
+            : '';
       if (word !== told) io.trouble((told = word));
     }
     /* call it about four times a second */
@@ -158,7 +168,7 @@
             if (!tries.length) doubt++;
             dial();
           }
-        } else if (t - Math.max(heard, pinged) > (io.busy() ? PLAY : REST) || t - pinged > REST) ping(t);
+        } else if (t - Math.max(heard, pinged) > (io.busy() ? PLAY : REST) || t - pinged > HERE) ping(t);
       }
       tell(t);
     }

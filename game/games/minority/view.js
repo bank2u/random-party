@@ -176,7 +176,7 @@
           }
         }
     },
-    you(v, m, { esc, age, more, lost, left, look }) {
+    you(v, m, { esc, age, more, lost, gaveUp, left, look }) {
       const p = v.phase,
         picked = () =>
           `${t(m.auto ? 'minority_phone_boardPicked' : 'minority_phone_youPicked')} ${esc(T.side(v, m.pick))}`;
@@ -191,7 +191,7 @@
                 v.cutDone ? (v.lean ? t('prizeOpensOnScreen') : t('prizeOpensSoon')) : v.lean ? look : t('holdUp'),
               ]
             : ['out', '', t('outThisRound'), more];
-      if (m.quit) return ['out', '', t('status_skip'), lost];
+      if (m.quit) return ['out', '', ...gaveUp];
       if (p === 'reveal' && v.none) return ['idle', '', t('minority_all_nobodyPicked')];
       if (p === 'reveal' && age < DRUM && m.pick != null) return ['nervous', '', picked()];
       if (p === 'reveal' && m.alive && v.spare != null)
@@ -224,7 +224,7 @@
               ? ['minority_say_spare', T.side(v, v.stay), v.spare, T.side(v, 1 - v.stay)]
               : ['minority_say_allWin', T.side(v, v.stay)];
     },
-    then: { pick: 'reveal' },
+    then: {}, // what is said after the pick depends on it
     acted: (v, g) => (v.phase === 'pick' ? v.alive.filter((id) => g.picks[id] != null).length : null),
     status(id, v, g) {
       if (v.spare && !v.alive.includes(id) && v.picks[id] != null) return ['wait', t('minority_all_stillAChance')];

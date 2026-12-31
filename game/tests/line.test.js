@@ -259,5 +259,5 @@ test('line: in a quiet evening it says little', () => {
   };
   w.pass(600000);
   assert.equal(w.lines.length, 1);
-  assert.ok(pings >= 35 && pings <= 41, pings + ' in ten minutes');
+  assert.ok(pings >= 100 && pings <= 120, pings + ' in ten minutes');
 });

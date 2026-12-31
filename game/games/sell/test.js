@@ -140,3 +140,34 @@ test('sell: neither the top price nor its moment can be guessed', () => {
     assert.ok(share > 0.12 && share < 0.4, `${share} of the tops in quarter ${k + 1}`);
   }
 });
+
+test('sell: the bell sells for whoever holds on, and not for a phone that is lost by then', () => {
+  const rng = seeded(3),
+    s = party(12, ['sell'], [5]);
+  s.guests.forEach((p) => (p.phone = 'on'));
+  start(s, rng);
+  E.tick(s, 5000, rng);
+  E.act(s, { type: 'sell', id: 4 }, rng);
+  for (const id of [2, 3, 4]) E.act(s, { type: 'phone', id, on: 'off' }, rng);
+  E.act(s, { type: 'phone', id: 3, on: 'on' }, rng); // back before the bell
+  E.tick(s, 40000, rng);
+  assert.deepEqual(s.g.skip, { 2: 'lost' });
+  assert.deepEqual([!!s.g.sold[3], !!s.g.sold[4], !!s.g.sold[2]], [true, true, false]);
+  assert.equal(s.g.line[11], 2);
+});
+
+test('sell: fewer who sold than prizes', () => {
+  const rng = seeded(3),
+    s = party(12, ['sell'], [5]);
+  s.guests.forEach((p) => (p.phone = 'off'));
+  start(s, rng);
+  E.tick(s, 5000, rng);
+  for (const id of [2, 3]) E.act(s, { type: 'sell', id }, rng);
+  E.tick(s, 40000, rng);
+  assert.equal(E.view(s).board.length, 2);
+  assert.equal(E.step(s), null);
+  E.tick(s, 9000, rng);
+  assert.ok(E.view(s).board.every((x) => x.id));
+  assert.equal(E.mine(s, 2).told, true);
+  assert.equal(E.step(s), 'winners');
+});

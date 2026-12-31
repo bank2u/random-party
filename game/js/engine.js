@@ -3,7 +3,7 @@
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
-  const VERSION = 6; // raise it whenever the saved state changes shape: an older save cannot be played on
+  const VERSION = 7; // raise it whenever the saved state changes shape: an older save cannot be played on
   const TIME = { offer: 10000, more: 10000 };
   const { Games } = root;
   const game = (s) => Games.rules[s.rounds[s.r].game];
@@ -64,6 +64,17 @@
   const named = (n, since) =>
     since < NAMES.wait ? 0 : Math.min(n, 1 + Math.floor((since - NAMES.wait) / Math.min(NAMES.each, NAMES.all / n)));
   const need = (s) => Math.min(s.rounds[s.r].prizes.length, s.g.pool.length);
+  /* The board plays only for a guest who has no phone. Whoever has one gets what was pressed on it, and a lost signal
+     changes nothing about that: no press, no part in the round. */
+  const byBoard = (s, id) => {
+    const p = guest(s, id);
+    return p.phone === 'none' || (p.phone === 'off' && !!p.noPhone);
+  };
+  const lost = (s, id) => guest(s, id).phone === 'off' && !byBoard(s, id);
+  /* these gave up the round. Why is kept for their phones and for the host */
+  function giveUp(s, ids) {
+    for (const id of ids) s.g.skip[id] = lost(s, id) ? 'lost' : 'late';
+  }
 
   /* again: a practice is over, and the same round opens as if it never happened */
   function openRound(s, again) {
@@ -74,6 +85,7 @@
       pool,
       alive: pool.slice(),
       auto: {},
+      skip: {}, // who gave up the round, and why: late or lost
       line: null, // the game's result: everyone, best first
       winners: [],
       shown: 0,
@@ -390,6 +402,7 @@
       w: win ? { prize: win.prize, risk: win.risk } : null,
       pool: !!g && g.pool.includes(id),
       auto: !!g && !!(g.auto || {})[id],
+      skip: (g && (g.skip || {})[id]) || null,
       risked: !!v.swaps && v.swaps.some((x) => x.from === id),
       ...(rules ? rules.mine(s, id, v, own) : {}),
     };
@@ -401,7 +414,7 @@
       g =
         s.g &&
         Object.fromEntries(
-          ['pool', 'answers', 'endsAt', ...(s.phase === 'end' ? [] : game(s).desk(s))]
+          ['pool', 'answers', 'endsAt', 'skip', ...(s.phase === 'end' ? [] : game(s).desk(s))]
             .filter((k) => s.g[k] !== undefined)
             .map((k) => [k, s.g[k]]),
         );
@@ -445,6 +458,9 @@
     waiting,
     need,
     guest,
+    byBoard,
+    lost,
+    giveUp,
     note,
     shuffle,
     spread,

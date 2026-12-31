@@ -25,7 +25,7 @@
     sig = {};
     el.innerHTML = `<div class="board3">
       <div class="left"><ol class="rounds"></ol><dl class="stats"></dl><div class="modes3"><label class="switch"><input type="checkbox" id="phones"> ${t('noScreen')}</label><label class="switch"><input type="checkbox" id="risk"> ${t('riskOn')}</label></div></div>
-      <div class="middle"><div class="cue" aria-live="polite"></div><div class="peek" hidden><div class="phone1"></div></div><dl class="nums"></dl>
+      <div class="middle"><div class="cue" aria-live="polite"></div><p class="lost" role="status" hidden></p><div class="peek" hidden><div class="phone1"></div></div><dl class="nums"></dl>
         <div class="drive"><button id="pause" class="btn"><span></span><kbd>P</kbd></button><button id="more" class="btn"><span>${t('addSeconds')}</span><kbd>T</kbd></button><button id="practice" class="btn" hidden></button><button id="go" class="btn main"><span></span><kbd>Space</kbd></button></div></div>
       <div class="desk"><div class="tabs" role="tablist">${['guests', 'prizes', 'history'].map((k) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t(k)}</button>`).join('')}</div>
       <div class="pane" data-pane="guests"><div class="filter" role="group"></div><input id="find" type="search" placeholder="${t('find')}" aria-label="${t('find')}" value="${esc(find)}"><div class="chosen"></div><ul class="people"></ul><form id="add"><input id="newname" maxlength="40" placeholder="${t('newName')}" aria-label="${t('newName')}"><button class="btn">${t('addGuest')}</button></form></div>
@@ -94,14 +94,34 @@
     return [t(k, ...a), tip !== k && T.words[tip] ? t(tip) : ''];
   }
   /* the phone of a guest. Nobody waits for one who said at the desk that there is none */
-  const signal = (p) => (p.phone !== 'none' ? p.phone : p.noPhone || !p.here ? 'none' : 'wait');
+  const signal = (p) =>
+    p.phone === 'on'
+      ? 'on'
+      : p.noPhone || (p.phone === 'none' && !p.here)
+        ? 'none'
+        : p.phone === 'off'
+          ? 'off'
+          : 'wait';
+  /* Whoever lost the signal and has still to play. The host is told while there is time to do something about it */
+  const missing = (v) =>
+    s.g && (s.phase === 'intro' || playing(v))
+      ? s.guests.filter(
+          (p) =>
+            p.here &&
+            !p.won &&
+            signal(p) === 'off' &&
+            (s.phase === 'intro' || status(p, v)[0] === 'todo' || (s.g.endsAt && status(p, v)[0] === 'in')),
+        )
+      : [];
   /* where each guest stands, in one word */
   function status(p, v) {
     const g = s.g;
     if (p.won) return ['win', T.two(s.rounds[p.won.r].prizes[p.won.prize])];
     if (!p.here) return ['absent', t('status_absent')];
     if (!g || s.phase === 'end' || s.phase === 'intro' || !g.pool.includes(p.id)) return ['wait', t('status_wait')];
-    if (v.winners) return v.alive.includes(p.id) ? ['win', t('status_win')] : ['out', t('status_out')];
+    if (v.winners && v.alive.includes(p.id)) return ['win', t('status_win')];
+    if (g.skip && g.skip[p.id]) return ['out', t(g.skip[p.id] === 'lost' ? 'status_lost' : 'status_skip')];
+    if (v.winners) return ['out', t('status_out')];
     const own = playing(v).status(p.id, v, g);
     if (own) return own;
     if (!v.alive.includes(p.id)) return ['out', t('status_out')];
@@ -147,6 +167,14 @@
       const [say, look] = cue(v);
       $('.cue').innerHTML =
         `<p>${esc(where)}</p><b>${esc(say)}</b>${look ? `<span>${esc(look)}</span>` : ''}${then ? `<em>${t('thenSay')} <q>${esc(then)}</q></em>` : ''}`;
+    });
+    const lost = missing(v).map((p) => p.name);
+    once('lost', [lost, s.phase === 'intro', !!(g && g.endsAt)], () => {
+      const e = $('.lost');
+      e.hidden = !lost.length;
+      e.innerHTML = lost.length
+        ? `<b>${esc(t('lostNow', lost.length, lost.slice(0, 6).join(', ') + (lost.length > 6 ? ` +${lost.length - 6}` : '')))}</b> ${esc(t('lostNow_rule'))}${s.phase === 'intro' ? '' : ` ${esc(t(g.endsAt ? 'lostNow_more' : 'lostNow_wait'))}`}`
+        : '';
     });
     once('rounds', [s.r, s.phase === 'end', s.rounds], () => {
       $('.rounds').innerHTML = s.rounds
@@ -246,7 +274,7 @@
     const p = E.guest(s, me);
     if (p) {
       const b = (a, label, x) =>
-          `<button class="btn" data-do="${a}" ${x || ''} ${s.paused && a !== 'here' ? 'disabled' : ''}>${label}</button>`,
+          `<button class="btn" data-do="${a}" ${x || ''} ${s.paused && !['here', 'qr', 'board'].includes(a) ? 'disabled' : ''}>${label}</button>`,
         won = v.winners && v.winners.some((w) => w.id === me) && !(p.won && p.got),
         play =
           s.phase === 'offer' && won
@@ -259,6 +287,7 @@
         `<b>${esc(p.name)}</b><span>${[about(p), p.here ? t('signal_' + signal(p)) : ''].filter(Boolean).map(esc).join(' · ')}</span>` +
         (!p.won ? b('here', p.here ? t('markAbsent') : t('checkIn')) : '') +
         (opts.qr && p.here ? b('qr', t('showQr')) : '') +
+        (p.here && !p.won && ['off', 'wait'].includes(signal(p)) ? b('board', t('letBoardPlay')) : '') +
         (play ? `<em>${t('playFor')}</em>` + play : '') +
         (won ? b('redraw', t('redraw')) : '');
       once('chosen', html, () => {
@@ -368,6 +397,7 @@
         const move = playing(s.view) && playing(s.view).does[d];
         if (move) act({ ...move(b), id: me });
         if (d === 'qr') opts.qr(me);
+        if (d === 'board') act({ type: 'here', id: me, on: true, noPhone: true });
         if (d === 'here') {
           const on = !E.guest(s, me).here;
           act({ type: 'here', id: me, on });

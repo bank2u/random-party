@@ -17,7 +17,7 @@ A game may use any phase name except `lobby`, `intro`, `winners`, `offer`, `sett
 
 No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t` (milliseconds).
 
-`s.g` is this round: `pool` (who started), `alive` (who is still in), `auto` (guests the board played for), `endsAt` (when the clock runs out, or null), and your own fields. A guest is `Engine.guest(s, id)`; play for the ones whose `phone` is not `'on'`.
+`s.g` is this round: `pool` (who started), `alive` (who is still in), `auto` (guests the board played for), `skip` (who gave up, and why), `endsAt` (when the clock runs out, or null), and your own fields. A guest is `Engine.guest(s, id)`; play for the ones where `Engine.byBoard(s, id)` is true and for nobody else. Whoever has a phone and pressed nothing gives up: call `Engine.giveUp(s, ids)`, put them last in `line`, and leave them out of `last`.
 
 **The game's one duty**: before the result shows, set `s.g.line` to every guest in the pool, best first. If only some of them really won, set `s.g.last` to how many; prizes left over go down the line as lucky extras.
 
@@ -41,7 +41,7 @@ Every game can be practised without prizes, and you get that for free. Look at `
 
 Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now; an `id` of null is drawn as "?", on both displays), `named` (how many names of the board are up: each new one makes a sound, and the last one throws paper), `q` (change it to draw the page again within a phase).
 
-Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (how many of `n` names are up, `since` ms after the result: the last place comes first), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`).
+Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (how many of `n` names are up, `since` ms after the result: the last place comes first), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`), `byBoard(s, id)` (no phone, so the board plays), `lost(s, id)` (the signal is lost right now), `giveUp(s, ids)`.
 
 ## words.js: what is said
 
@@ -95,7 +95,7 @@ The big screen shows the seconds in its corner. Put the class `noclock` on somet
 | `scene(v, m, kit)` | The HTML of the upper part. Return `''` for `v.lean`, unless the buttons are here. `<ol class="top">` becomes the board: a row for each place, on the colour of the game. Put `<p class="ans"><strong class="sum">` above it for the number everyone waits for. |
 | `live(v, m, kit)` | What changes without building again. `kit.put(selector, words)`, `kit.age` (ms since the phase began), `kit.slide(parts, change)`: `change()` sets new sizes at once and the parts glide there |
 | `lasts: { phase: ms }` | How long `live` moves things by itself from the start of a phase, such as a drum roll. Between messages the phone draws only during this time and when the seconds change |
-| `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''`. `kit.lost` is the shared line for someone who is out |
+| `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''`. `kit.lost` is the shared line for someone who is out, and `...kit.gaveUp` the headline and small print for someone who gave up |
 | `todo(v, m)` | True while this guest has not answered: the last 3 seconds tick |
 | `cheer(v)` | True when a gold phone should also throw paper |
 | `does: { name(button, m) }` | The action of `<button data-a="name">`, without the id |
@@ -107,7 +107,7 @@ The big screen shows the seconds in its corner. Put the class `noclock` on somet
 | Part | What |
 |---|---|
 | `say(v)` | `[word key, ...values]` for the host to read aloud, when it needs values. Else `<name>_say_<phase>` |
-| `then: { phase: next }` | Which words can be shown early, because the result does not change them |
+| `then: { phase: next }` | Which words can be shown early, because the result does not change them. A test plays the game and compares |
 | `button(step, v)` | Another word key for the main button |
 | `acted(v, g)` | How many have played, or null |
 | `status(id, v, g)` | `[class, words]` for one guest: `todo`, `done`, `in`, `out` |
