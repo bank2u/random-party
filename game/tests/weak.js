@@ -6,6 +6,8 @@ const { chromium } = require('playwright'),
 const [url, key] = process.argv.slice(2),
   port = +new URL(url).port,
   nap = (ms) => new Promise((r) => setTimeout(r, ms));
+if (!/^http:\/\/127\.0\.0\.1:/.test(url))
+  throw new Error('It writes over what is on the server, so only on this machine');
 const until = async (f, what, most = 30000) => {
   const from = Date.now();
   while (!(await f())) {

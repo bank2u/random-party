@@ -5,6 +5,7 @@ Keep this page short. Remove what is done.
 ## Open
 
 - **Cloudflare is not connected.** The owner does this: import the repository, name `lucky-draw`, no build command, deploy command `npx wrangler deploy --config game/wrangler.jsonc`, and two secrets, `HOST_KEY` for the host and `CHECKIN_KEY` for the door. Steps are in `game/README.md`.
+- **Then rehearse on it**, before the real guest list goes in: `game/docs/rehearsal.md`. The owner adds the secrets `PARTY_URL` and `HOST_KEY` to the repository on GitHub.
 
 ## Not tested
 

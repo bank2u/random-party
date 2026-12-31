@@ -17,6 +17,8 @@
     return a;
   };
   const guest = (s, id) => s.guests.find((p) => p.id === id);
+  /* the only names that the robots of a rehearsal may touch (docs/rehearsal.md) */
+  const madeUp = (p) => /^แขก \d+$/.test(p.name);
   const note = (s, key, ...args) => {
     s.log.push({ t: s.t, r: s.r, key, args });
   };
@@ -455,6 +457,7 @@
     mine,
     desk,
     asks,
+    madeUp,
     // for the games
     waiting,
     need,
