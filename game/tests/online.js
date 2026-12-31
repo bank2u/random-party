@@ -76,7 +76,7 @@ function bot(code, seen) {
     began = Date.now(),
     log = (x) => console.log(((Date.now() - began) / 1000).toFixed(0) + ' s', x);
   const page = async (width, height, more) => {
-    const p = await (await browser.newContext({ viewport: { width, height }, locale: 'th-TH', ...more })).newPage();
+    const p = await (await browser.newContext({ viewport: { width, height }, locale: 'en-US', ...more })).newPage();
     p.on('pageerror', (e) => errors.push(e.stack.split('\n').slice(0, 4).join(' ')));
     p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     return p;
@@ -203,6 +203,7 @@ function bot(code, seen) {
   };
   const wrong = (re) => until(async () => re.test(await phone.textContent('.wrong')), String(re));
   await shot(phone, 'phone-gate');
+  assert.ok(await phone.evaluate(() => [...document.querySelectorAll('#gate *')].every((e) => e.getBoundingClientRect().right <= innerWidth)), 'the form fits the phone'); // prettier-ignore
   await type('0002');
   await wrong(/ยังไม่ได้ลงทะเบียน/);
   await type('9999');
@@ -216,10 +217,19 @@ function bot(code, seen) {
   await phone.tap('#no');
   await type('0001');
   await until(() => phone.isVisible('#sure'), 'the question again');
+  // the line is gone just before the yes: the question stays, and there is a way back
+  await phone.context().setOffline(true);
   await phone.tap('#yes');
+  await until(async () => (await phone.textContent('#net')) !== '', 'the word about the line');
+  assert.ok(await phone.isEnabled('#no'));
+  await phone.context().setOffline(false);
   await until(() => phone.isVisible(hand), 'the phone that typed');
+  assert.ok(await phone.isHidden('#sure'));
+  await phone.click('#lang');
   await phone.reload();
   await until(() => phone.isVisible(hand), 'the phone after a reload, without a question');
+  assert.equal(await phone.evaluate(() => document.documentElement.lang), 'en', 'the language is remembered');
+  await phone.click('#lang');
   // a second phone hears that the name is taken
   const twin = await page(390, 844, { isMobile: true, hasTouch: true });
   await twin.goto(url + '/play');

@@ -16,8 +16,8 @@
   const load = () => {
     try {
       const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && d.speak === 'en') T.lang = 'en';
       if (d && d.s && d.s.v === E.VERSION && (!d.kept || d.kept.s.v === E.VERSION)) {
-        T.lang = d.lang === 'en' ? 'en' : 'th';
         s = d.s;
         me = d.me || 1;
         kept = d.kept || null;
@@ -29,7 +29,7 @@
   const save = () => {
     saved = performance.now();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ s, me, kept, lang: T.lang }));
+      localStorage.setItem(KEY, JSON.stringify({ s, me, kept, speak: T.lang }));
     } catch (e) {
       /* a private window still plays */
     }

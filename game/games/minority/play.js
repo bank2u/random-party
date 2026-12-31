@@ -9,7 +9,7 @@ const questions =
   (width, height) =>
   async ({ open, press, assert }) => {
     const p = await open(width, height);
-    for (const lang of ['en', 'th']) {
+    for (const lang of ['th', 'en']) {
       const bad = await p.evaluate(() => {
         const out = [],
           s = Engine.create(Sample.make());
@@ -91,7 +91,7 @@ const lit =
 /* the smaller side has fewer people than there are prizes: both sides are told what happens to them, and it fits */
 const few = async ({ open, press, phase, assert }) => {
   const p = await open(390, 844, { reducedMotion: 'reduce' });
-  for (const lang of ['en', 'th']) {
+  for (const lang of ['th', 'en']) {
     for (const [phones, small, mine, key] of [
       [true, 4, true, 'youWin'],
       [true, 4, false, 'minority_phone_spareForYou'],

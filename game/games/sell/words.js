@@ -9,7 +9,7 @@
     ],
     sell_do_bell: ['Open the market', 'เปิดตลาด'],
     sell_all_startsAt: ['Starts at {0} baht', 'เริ่มที่ {0} บาท'],
-    sell_all_opensSoon: ['The market opens soon', 'ตลาดกำลังจะเปิด'],
+    sell_all_opensSoon: ['Market opens in', 'ตลาดกำลังจะเปิด'],
     sell_screen_price: ['{0} baht', '{0} บาท'],
     sell_all_closed: ['The market is closed', 'ตลาดปิดแล้ว'],
     sell_screen_bestSales: ['Highest sales', 'ขายได้ราคาสูงสุด'],

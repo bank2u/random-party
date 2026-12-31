@@ -236,6 +236,11 @@ test('server: a typed staff number tells whose it is, and only once that guest i
   assert.equal((await ask('0042')).used, true);
   await w.host.say({ a: { type: 'here', id: 7, on: false } });
   assert.deepEqual(await ask('0042'), { no: 'away' });
+  // nobody can read the whole list this way
+  w.p.asks.n = 1000;
+  assert.deepEqual(await ask('0042'), { no: 'busy' });
+  await w.pass(60000);
+  assert.deepEqual(await ask('0042'), { no: 'away' });
 });
 
 test('server: a robot can do nothing once one guest is real', async (t) => {

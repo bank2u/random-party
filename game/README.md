@@ -7,7 +7,7 @@ A party lucky draw that guests play on their phones. There are two ways to run i
 
 | Page | For |
 |---|---|
-| `/play` | Guests, on their own phones. They get in with the QR code or the code from the desk |
+| `/play` | Guests, on their own phones. They get in with the QR code, or with their staff number once they are checked in |
 | `/host` | The host. Several people may have it open. Needs the host password |
 | `/checkin` | The people at the door. It can check guests in and nothing else. Has its own password, and the host's works too |
 | `/screen` | The projector. Needs the host password. A clicker or the right arrow goes on |
@@ -44,6 +44,8 @@ The host chooses under Set up, and can switch at any moment at the desk. If the 
 
    The page says what it read and what is wrong, row by row. Nothing is sent before Save. Then choose a game for each round. Rehearse with made-up names first: [robots can fill the room](docs/rehearsal.md) while you are the host or a guest.
 2. **Check-in.** Open `/checkin`, on as many computers, tablets or phones as you like. Type a name or a staff number and tap the guest: they are checked in and the QR code opens. It closes by itself once the guest's phone is in, and the page is ready for the next one. For a guest with no phone, press No phone: the board plays for them. Somebody who is not on the list can be added there.
+
+   A guest who cannot scan opens `/play` and types the staff number. The page shows whose number it is and asks before it joins, and says so if a phone is already in under that name. It works only after check-in, so nobody can play from home. Capitals, spaces, dashes and zeros in front do not matter. A guest with no staff number, or one that two guests share, types the code under the QR instead. A staff number is no secret: whoever types a colleague's and says yes plays as that colleague, so look at the staff card when you hand over a prize.
 3. **Playing.** Open `/screen` on the projector and click once for sound and full screen. The large button at the desk moves the show on. Before round 1 it asks once, and names the guests whose phone is not connected yet. A clicker cannot start round 1.
 4. **After.** Download the winners as an Excel file, with staff numbers and departments, then Erase everything, which removes the names from the server.
 
@@ -55,8 +57,6 @@ The guest list and prizes can change only before the first round. Upload a newer
 - **Sell at the top.** One share each, one sale, 40 seconds. The highest prices win, the earlier sale on a tie. Whoever has not sold gets the closing price, except a guest whose phone has lost its signal by then: they give up the round.
 - **Closest guess.** One question, answered with a number. The closest win, the earlier guess on a tie. Whoever sends nothing in 30 seconds gives up the round. The host writes the question and answer under Prizes until the question is shown. The answer in the trial is made up. Meant for the last round.
 - **Stop the clock.** Everyone gets the same time, between 8 and 13 seconds, such as 9.347. The clock can be seen for 3 seconds and then hides. One press each, and the closest win, early or late. Whoever never presses gives up the round. Each phone measures its own time, so a slow signal costs nothing. Then the best times show without their last digits, and the names come up from the last place.
-
-After a round winners may keep the prize or give it back for a bigger one. Not in the last round. A prize given back goes to the next guest in the saved order.
 
 Games are chosen round by round at the host's desk.
 

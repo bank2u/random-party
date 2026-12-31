@@ -58,7 +58,8 @@
       gate({ code: 'badCode', key: 'badKey', nokey: 'noKey' }[why]);
     },
     news(m) {
-      if ($('gate').hidden === false) $('gate').hidden = true;
+      hidden('gate', true);
+      if (page === 'phone') hidden('sure', true);
       last = m;
       at = performance.now();
       show();
@@ -79,6 +80,7 @@
 
   function gate(why) {
     hide();
+    if (page === 'phone') $('sure').hidden = true;
     $('gate').hidden = false;
     document.querySelector('.wrong').textContent = why ? t(why) : '';
     $('cred').value = '';
@@ -119,19 +121,19 @@
     w.onclose = () => wrong('noServer');
     w.onmessage = (e) => {
       const m = JSON.parse(e.data);
-      if (m.no) return wrong({ away: 'notArrived' }[m.no] || 'badCode');
+      if (m.no) return wrong({ away: 'notArrived', busy: 'askLater' }[m.no] || 'badCode');
       done(() => {
         $('gate').hidden = true;
-        $('sure').hidden = false;
+        $('sure').hidden = $('yes').disabled = false;
         $('sureName').textContent = m.who;
         $('sure').querySelector('.used').hidden = !m.used;
         $('sureName').focus();
         $('yes').onclick = () => {
-          $('sure').hidden = true;
+          $('yes').disabled = true; // the question stays until the server has let the phone in: on a bad line there is a way back
           enter(m.code);
         };
         $('no').onclick = () => {
-          $('sure').hidden = true;
+          out();
           gate();
         };
       });
