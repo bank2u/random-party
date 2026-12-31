@@ -53,7 +53,7 @@
         );
         return (
           head(v, said(v)) +
-          `<div class="sides shown ${v.stay == null || v.spare ? '' : 'lose' + (1 - v.stay)}">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : v.spare ? '' : 'lose'}"><b style="font-size:${fit(T.side(v, s), 84, 600)}px">${esc(T.side(v, s))}</b><strong>${n[s]}</strong>${v.spare && s !== v.stay ? `<p>${t('minority_screen_spareHere', v.spare)}</p>` : ''}</div>`).join('')}</div>` +
+          `<div class="sides shown ${v.stay == null || v.spare ? '' : 'lose' + (1 - v.stay)}">${[0, 1].map((s) => `<div class="side s${s} ${v.stay == null ? '' : s === v.stay ? 'win' : v.spare ? '' : 'lose'}"><b style="font-size:${fit(T.side(v, s), 84, 600)}px">${esc(T.side(v, s))}</b><strong>${n[s]}</strong>${v.spare && v.stay != null && s !== v.stay ? `<p>${t('minority_screen_spareHere', v.spare)}</p>` : ''}</div>`).join('')}</div>` +
           (v.quit.length ? `<p class="tally">${t('minority_screen_gaveUp', v.quit.length)}</p>` : '')
         );
       }

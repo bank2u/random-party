@@ -54,10 +54,11 @@
     s.phase = 'trade';
   }
   const beat = (s) => Math.min(s.g.path.length - 1, Math.floor((s.t - s.g.openAt) / BEAT));
-  /* a phone shows a price a moment late: it sells at the price it showed, up to three beats old */
-  const sell = (s, id, saw) => {
+  /* A phone shows a price a moment late: it sells at the price it showed, up to three beats old. When its line was lost and is
+     back this moment (`late`), up to ten seconds old, because that is what was on the phone when it was pressed */
+  const sell = (s, id, saw, late) => {
     const now = beat(s),
-      k = Number.isInteger(saw) && saw <= now ? Math.max(saw, now - 3, 0) : now;
+      k = Number.isInteger(saw) && saw <= now ? Math.max(saw, now - (late ? 40 : 3), 0) : now;
     s.g.sold[id] = { p: s.g.path[k], at: k === now ? s.t : s.g.openAt + k * BEAT };
   };
   const dearest = (s) =>
@@ -128,7 +129,7 @@
     moves: {
       sell(s, a) {
         if (s.phase !== 'trade' || s.g.sold[a.id]) return false;
-        sell(s, a.id, a.beat);
+        sell(s, a.id, a.beat, a.late);
         return true;
       },
     },

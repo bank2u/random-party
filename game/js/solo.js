@@ -27,10 +27,13 @@
     let key = '',
       low = '',
       m = null,
+      sure = null, // the same without what we only hope
       v = null,
       was = null,
       wish = null, // what a press will change, until the server has answered
       since = 0,
+      drawn = 0, // how old the scene was when it was last drawn
+      built = '', // the scene that stands on the stage
       late = true,
       tickAt = 0,
       shape = '';
@@ -299,7 +302,8 @@
       v = shown || { ...mine.v, lean: true, names: {}, final: [], out: [], swaps: [] };
       const step = [v.r, v.phase, v.q, mine.id].join('/');
       if (el.dataset.step !== step) wish = null;
-      m = { ...mine, ...wish, alive: mine.v.alive.length > 0 };
+      sure = { ...mine, alive: mine.v.alive.length > 0 };
+      m = { ...sure, ...wish };
       shape = form();
       if (el.dataset.l !== shape) el.dataset.l = shape;
       el.classList.toggle('lean', !!v.lean);
@@ -308,7 +312,8 @@
         el.dataset.step = step;
         since = performance.now();
       }
-      const age = late || calm.matches || v.lean ? 1e9 : performance.now() - since; // a page that opens in the middle gets the result at once
+      drawn = performance.now() - since;
+      const age = late || calm.matches || v.lean ? 1e9 : drawn; // a page that opens in the middle gets the result at once
       const now = [
         T.lang,
         step,
@@ -322,7 +327,11 @@
         key = now;
         stage.dataset.p = v.phase;
         stage.dataset.g = v.game || '';
+        // the same scene again, because the phone was turned round: what is typed but not sent stays
+        const typed = built === step + shape ? Array.from(stage.querySelectorAll('input'), (x) => x.value) : [];
+        built = step + shape;
         stage.innerHTML = scene();
+        typed.forEach((x, i) => (stage.querySelectorAll('input')[i].value = x));
         stage.classList.remove('many');
         stage.scrollTop = 0;
         hide(stage, !stage.firstChild);
@@ -411,10 +420,16 @@
       forget(x) {
         if (x === wish) wish = null;
       },
-      /* true while the scene changes by its age alone, such as a drum roll. Otherwise only news and the seconds draw it again */
+      /* true while a button waits for this guest and the server has no press yet */
+      owes() {
+        const g = v && !v.paused && !soon() && playing();
+        return !!g && ['full', 'act'].includes(g.shape(v, sure)) && (!g.todo || !!g.todo(v, sure));
+      },
+      /* True while the scene changes by its age alone, such as a drum roll, until it was drawn once after that. A page in the
+         background is woken once a second at most, and may miss the end. Otherwise only news and the seconds draw it again */
       moving() {
-        const lasts = v && playing() && playing().lasts;
-        return !!lasts && performance.now() - since < (lasts[v.phase] || 0) + 300;
+        const ms = v && playing() && (playing().lasts || {})[v.phase];
+        return !!ms && drawn < ms + 300;
       },
       relang() {
         key = low = '';

@@ -69,13 +69,13 @@
       if (s.phase === 'run' && (ran(s) >= g.target + TIME.over || !waiting(s))) lock(s, rng);
     },
     moves: {
-      /* a.ms: what the phone's own clock said. Believed when it fits the server's clock, give or take a slow signal */
+      /* a.ms: what the phone's own clock said, and that is what counts. It may come long after, when the signal was lost,
+         and be ahead of ours, when the host held the game and the phone did not hear of it */
       stop(s, a) {
         const g = s.g;
         if (s.phase !== 'run' || a.id in g.stops) return false;
-        const now = ran(s),
-          said = Number.isFinite(a.ms) && a.ms >= 0 && a.ms <= now + 400 && a.ms >= now - TIME.over;
-        g.stops[a.id] = Math.round(said ? a.ms : now);
+        const said = Number.isFinite(a.ms) && a.ms >= 0 && (a.ms <= ran(s) + 400 || g.held);
+        g.stops[a.id] = Math.round(said ? a.ms : ran(s));
         g.pressed[a.id] = true;
         return true;
       },

@@ -18,6 +18,7 @@
   const CRED = { phone: 'code', checkin: 'checkin' }[page] || 'key';
   let cred = store(CRED),
     last = null,
+    owes = () => false, // on a phone: this guest still has to press
     at = 0;
 
   T.lang = store('lang') || ((navigator.language || '').startsWith('th') ? 'th' : 'en');
@@ -46,10 +47,11 @@
   const line = root.Line.make({
     socket: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
     hello: () => cred && { hello: page, code: cred, key: cred },
-    keep: { phone: 15000, checkin: 120000 }[page], // the server refuses a phone's press when the scene has changed since
-    /* a phone in the middle of a game says what the lost signal means for its guest */
-    trouble: (k) =>
-      net(page === 'phone' && busy() ? { offline: 'offline_play', offline_long: 'offline_playLong' }[k] || k : k),
+    /* A phone may press without a signal until the time is up, and the server refuses what was meant for another scene.
+       What moves the show is worth nothing later: the host would not expect it any more */
+    keep: (a) => (page === 'phone' ? 60000 : ['next', 'pause', 'more'].includes(a.type) ? 10000 : 120000),
+    /* a guest who still has to press is told what the lost signal means. For everyone else nothing is at stake */
+    trouble: (k) => net((owes() && { offline: 'offline_play', offline_long: 'offline_playLong' }[k]) || k),
     busy,
     refused(why) {
       out();
@@ -147,6 +149,7 @@
       draw();
       return ok;
     });
+    owes = solo.owes;
     const draw = () => {
       const left = last.m.v.left,
         m =

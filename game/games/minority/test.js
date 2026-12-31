@@ -116,3 +116,16 @@ test('minority: when the wifi of the whole room is away, nobody wins by having n
   assert.ok(!E.view(s).none);
   assert.deepEqual(s.g.pool.filter((id) => !s.g.skip[id]), [1, 12]); // prettier-ignore
 });
+
+test('minority: when all agree and there are prizes left, no side is told that it gets them', () => {
+  const rng = seeded(4),
+    s = party(12, ['minority'], [5]);
+  s.guests.forEach((p) => (p.phone = 'on'));
+  start(s, rng);
+  for (const id of [2, 3, 4]) E.act(s, { type: 'pick', id, choice: 0 }, rng);
+  E.tick(s, 20000, rng);
+  const v = E.view(s);
+  assert.deepEqual([v.stay, v.spare], [null, 2]);
+  const html = globalThis.Games.views.minority.screen.build(v, { head: () => '', esc: (x) => x, fit: () => 1 });
+  assert.ok(!html.includes(globalThis.Text.t('minority_screen_spareHere', 2)));
+});

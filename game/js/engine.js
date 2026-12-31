@@ -208,14 +208,14 @@
   /* a: { type, id, ... }. Returns false when the action is not allowed now. */
   function act(s, a, rng) {
     const g = s.g,
-      p = a.id != null ? guest(s, a.id) : null,
-      live = g && !s.paused;
+      p = a.id != null ? guest(s, a.id) : null;
     switch (a.type) {
       case 'next':
         return a.demo ? rehearse(s, rng) : next(s, rng);
       case 'pause':
         if (s.phase === 'lobby' || s.phase === 'end') return false;
         s.paused = !s.paused;
+        if (g) g.held = true; // the clock of a phone without a signal went on
         return true;
       case 'more':
         if (!g || !g.endsAt) return false;
@@ -285,11 +285,11 @@
         return true;
       }
       case 'answer':
-        if (!live || s.phase !== 'offer' || !g.winners.some((w) => w.id === a.id)) return false;
+        if (!g || s.phase !== 'offer' || !g.winners.some((w) => w.id === a.id)) return false;
         g.answers[a.id] = !!a.risk;
         return true;
       case 'redraw': {
-        if (!live || !['winners', 'offer', 'settled'].includes(s.phase)) return false;
+        if (!g || s.paused || !['winners', 'offer', 'settled'].includes(s.phase)) return false;
         const w = g.winners.find((x) => x.id === a.id);
         if (!w || (p.got && p.won)) return false;
         const id = substitute(s);
@@ -305,8 +305,9 @@
         return true;
       }
       default: {
-        // a guest's move in the game
-        if (!live || !g.alive.includes(a.id)) return false;
+        // A guest's move in the game. Also while the host holds it: the buttons are covered then, so this was pressed
+        // before, or on a phone without a signal, and the host holds the game for exactly that phone
+        if (!g || !g.alive.includes(a.id)) return false;
         const { moves } = game(s);
         return Object.prototype.hasOwnProperty.call(moves, a.type) && moves[a.type](s, a, rng);
       }

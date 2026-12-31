@@ -204,7 +204,7 @@ test('redraw replaces an absent winner', () => {
   }
 });
 
-test('pause stops the clock and the phones, and the clock runs only when something moves', () => {
+test('pause stops the clock, a press that was on its way still counts, and the clock runs only when something moves', () => {
   const rng = seeded(8),
     s = party(40, ['minority'], [4]);
   assert.equal(E.moving(s), false);
@@ -214,7 +214,12 @@ test('pause stops the clock and the phones, and the clock runs only when somethi
   assert.equal(E.moving(s), false);
   E.tick(s, 60000, rng);
   assert.equal(s.phase, 'pick');
-  assert.equal(E.act(s, { type: 'pick', id: 2, choice: 1 }, rng), false);
+  assert.equal(
+    E.act(s, { type: 'pick', id: 2, choice: 1 }, rng),
+    true,
+    'the phone may have been without a line when it was pressed',
+  );
+  assert.equal(E.act(s, { type: 'next' }, rng), false);
   E.act(s, { type: 'pause' }, rng);
   play(s, rng);
   assert.equal(E.moving(s), false);

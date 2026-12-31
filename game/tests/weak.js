@@ -15,12 +15,14 @@ const until = async (f, what, most = 30000) => {
   return Date.now() - from;
 };
 
-/* The line: `lag` ms each way. kill() lets nothing more through what is open now, and tells nobody, like a phone that left the wifi */
+/* The line: `lag` ms each way. kill() lets nothing more through what is open now, and tells nobody, like a phone that left the wifi.
+   While `away` is true a new line is dead too */
 const lines = new Set();
-let lag = 0;
+let lag = 0,
+  away = false;
 const bad = net.createServer((phone) => {
   const server = net.connect(port, '127.0.0.1'),
-    l = { dead: false };
+    l = { dead: away };
   lines.add(l);
   for (const [a, b] of [
     [phone, server],
@@ -41,11 +43,13 @@ const kill = () => lines.forEach((l) => (l.dead = true));
   let desk = null;
   const host = new WebSocket(url.replace('http', 'ws') + '/ws', { headers: { Origin: url } });
   host.onmessage = (e) => {
+    if (e.data === 'pong') return;
     const m = JSON.parse(e.data);
     if (m.d || m.empty) desk = m;
   };
   await new Promise((r) => (host.onopen = r));
   host.send(JSON.stringify({ hello: 'host', key }));
+  setInterval(() => host.send('ping'), 15000); // the server lets go of a page that is silent
   await until(() => desk, 'the desk');
   const order = (a) => host.send(JSON.stringify({ a })),
     next = () => order({ type: 'next', turn: desk.turn }),
@@ -111,6 +115,51 @@ const kill = () => lines.forEach((l) => (l.dead = true));
   const before = lines.size;
   await p.evaluate(() => dispatchEvent(new Event('online')));
   await until(() => lines.size > before, 'a new line', 1000);
+
+  /* no signal at all: whoever still has to press is told so, and nobody else is alarmed */
+  const says = () => p.locator('#net').evaluate((e) => e.dataset.k || '');
+  await play('minority', 'pick');
+  await until(async () => !(await is(0)) && !(await is(1)), 'the new question'); // the old one looks the same, but was answered
+  order({ type: 'more' });
+  order({ type: 'more' });
+  const without = async (word) => {
+    away = true;
+    kill();
+    await until(async () => (await says()) !== '', 'the phone to say so');
+    assert.equal(await says(), word);
+    away = false;
+    await until(async () => (await says()) === '', 'the signal to be back');
+  };
+  await without('offline_play');
+  await half(0).click();
+  await until(() => desk.d.g.picks[1] === 0, 'the pick');
+  await nap(300); // the phone hears of it
+  await without('offline');
+  assert.equal(now(), 'pick');
+
+  /* the page was in the background while the drum rolled: the result is there when it is looked at again */
+  await play('minority', 'pick');
+  await until(async () => !(await is(0)) && !(await is(1)), 'the new question');
+  for (let id = 2; id <= 12; id++) order({ type: 'pick', id, choice: id % 3 ? 1 : 0 });
+  await half(0).click();
+  await until(() => now() === 'reveal', 'the result');
+  await until(() => p.evaluate(() => document.getElementById('solo').dataset.step.includes('/reveal/')), 'the phone');
+  await p.evaluate(() => {
+    for (const end = performance.now() + 2500; performance.now() < end; ); // a hidden page has its timers held back
+  });
+  const dock = () => p.locator('.dock h2').textContent(),
+    asked = await dock();
+  await nap(400);
+  const word = await p.evaluate(() => Text.t('minority_phone_youPicked'));
+  assert.ok(!(await dock()).startsWith(word), `still "${asked}"`);
+
+  /* a phone that is turned round keeps the number that was typed */
+  await play('guess', 'guess');
+  for (const k of [4, 2]) await p.locator(`.keys9 [data-k="${k}"]`).click();
+  await p.setViewportSize({ width: 844, height: 390 });
+  await p.setViewportSize({ width: 390, height: 844 });
+  await nap(300);
+  assert.equal(await p.locator('.ask2 input').inputValue(), '42');
 
   /* sold on a dead line */
   await play('sell', 'trade');

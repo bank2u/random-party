@@ -3,7 +3,8 @@ const test = require('node:test'),
 require('../js/line.js');
 
 /* A made-up world: a clock, and a server behind a line that can be slow, dead without a word, or cut.
-   dead: nothing gets through the lines that are open now. shut: new ones do not open either. */
+   dead: nothing gets through the lines that are open now. shut: new ones do not open either.
+   As in a browser, one line opens at a time: the next waits until the one before it is open or closed. */
 function world({ lag = 50, busy = true, keep, code = 'ABC' } = {}) {
   const w = {
       t: 1e6,
@@ -21,8 +22,21 @@ function world({ lag = 50, busy = true, keep, code = 'ABC' } = {}) {
     },
     seen = new Map(); // the server counts a press of a page once, as server/worker.js does
   const later = (ms, f) => w.todo.push({ at: w.t + ms, f });
+  function knock() {
+    const s = w.lines.find((x) => !x.readyState);
+    if (!s || s.knocked) return;
+    s.knocked = true;
+    if (w.cut) return later(10, () => ((s.readyState = 3), knock(), s.onclose && s.onclose({ code: 1006 })));
+    s.dead = w.shut;
+    later(w.lag * 3, () => {
+      if (s.dead || s.readyState) return;
+      s.readyState = 1;
+      knock();
+      if (s.onopen) s.onopen();
+    });
+  }
   function socket() {
-    const s = { readyState: 0, dead: w.shut };
+    const s = { readyState: 0, dead: false };
     w.lines.push(s);
     const reply = (m) => later(w.lag, () => !s.dead && s.readyState === 1 && s.onmessage && s.onmessage({ data: m }));
     s.push = () => reply('{"m":1}');
@@ -43,12 +57,11 @@ function world({ lag = 50, busy = true, keep, code = 'ABC' } = {}) {
         reply(`{"ok":${m.n}}`);
       });
     };
-    s.close = () => (s.readyState = 3);
-    later(w.lag * 3, () => {
-      if (s.dead || s.readyState) return;
-      s.readyState = 1;
-      if (s.onopen) s.onopen();
-    });
+    s.close = () => {
+      s.readyState = 3;
+      knock();
+    };
+    knock();
     return s;
   }
   w.line = globalThis.Line.make({
@@ -62,7 +75,7 @@ function world({ lag = 50, busy = true, keep, code = 'ABC' } = {}) {
     },
     trouble: (k) => w.said.push(k),
     busy: () => w.busy,
-    keep,
+    keep: keep && (() => keep),
     now: () => w.t,
     rand: () => 0.5,
   });
@@ -198,7 +211,7 @@ test('line: when the network is away for a minute, it is back soon after, and do
   assert.ok(w.lines.length < 30, w.lines.length + ' tries');
   w.shut = false;
   const ms = w.back();
-  assert.ok(ms < 5000, ms + ' ms');
+  assert.ok(ms < 6500, ms + ' ms');
   // and at once when the browser says so
   w.kill();
   w.shut = true;
@@ -260,4 +273,34 @@ test('line: in a quiet evening it says little', () => {
   w.pass(600000);
   assert.equal(w.lines.length, 1);
   assert.ok(pings >= 100 && pings <= 120, pings + ' in ten minutes');
+});
+
+test('line: a phone on a very slow network still gets in', () => {
+  const w = world();
+  w.line.stop();
+  w.lag = 2700; // eight seconds only to open
+  w.news = 0;
+  w.line.start();
+  assert.ok(w.back(90000) < 40000);
+});
+
+test('line: when the old line is silent and new ones are refused, there is a pause between the tries', () => {
+  const w = world();
+  w.kill();
+  w.cut = true; // every new line is closed at once
+  const n = w.lines.length;
+  w.pass(60000);
+  assert.ok(w.lines.length - n < 45, `${w.lines.length - n} tries in a minute`);
+  w.cut = false;
+  assert.ok(w.back() < 6500);
+});
+
+test('line: the tenth time that it dies is noticed as fast as the first', () => {
+  const w = world({ busy: false });
+  for (let i = 0; i < 10; i++) {
+    w.pass(3000);
+    w.kill();
+    const ms = w.back();
+    assert.ok(ms < 5000, `${ms} ms, time ${i + 1}`);
+  }
 });

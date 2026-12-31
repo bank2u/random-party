@@ -51,6 +51,7 @@ async function open(t, game = 'minority') {
         { game, prizes: ['x'] },
         { game, prizes: ['y'] },
       ],
+      quiz: { ask: 'Q', unit: 'u', answer: 5 },
     },
   });
   for (const g of p.d.s.guests) await w.host.say({ a: { type: 'here', id: g.id, on: true } });
@@ -143,4 +144,69 @@ test('server: what the clock settles is written down before anybody is told', as
     saved = w.events.findIndex((e) => e.saved === 'reveal'),
     told = w.events.findIndex((e) => e.sent && phase(e.sent) === 'reveal');
   assert.ok(saved >= 0 && told >= 0 && saved < told, `written ${saved}, told ${told}`);
+});
+
+test('server: a press that comes back while the host holds the game counts', async (t) => {
+  for (const [game, wait, a, done] of [
+    ['minority', 1000, { type: 'pick', choice: 1 }, (g) => g.picks[1] === 1],
+    ['guess', 1000, { type: 'guess', n: 7 }, (g) => g.guess[1].n === 7],
+    ['sell', 9000, { type: 'sell' }, (g) => !!g.sold[1]],
+    ['stop', 9000, { type: 'stop', ms: 8500 }, (g) => g.stops[1] === 8500], // its clock went on while the game stood still
+  ]) {
+    t.mock.timers.reset();
+    const w = await open(t, game);
+    await w.phone(1);
+    await w.next();
+    await w.next();
+    await w.pass(wait);
+    if (game === 'stop') w.s().g.target = 9000;
+    await w.host.say({ a: { type: 'pause' } });
+    await w.pass(3000);
+    const again = await w.phone(1);
+    await again.say({ a: { ...a, turn: w.p.d.turn }, n: 1 });
+    assert.ok(done(w.s().g), game);
+    w.p.d = null;
+  }
+});
+
+test('server: on a new line a sale has the price that the phone showed when it was pressed', async (t) => {
+  const w = await open(t, 'sell'),
+    old = await w.phone(1),
+    good = await w.phone(2);
+  await w.next();
+  await w.next();
+  await w.pass(14000);
+  const sale = (beat) => ({ a: { type: 'sell', beat, turn: w.p.d.turn }, n: 1 }),
+    beat = w.p.d.s.g.path.length && Math.floor((w.s().t - w.s().g.openAt) / 250);
+  assert.ok(beat > 25);
+  old.readyState = 3;
+  const again = await w.phone(1);
+  await again.say(sale(beat - 16)); // four seconds ago
+  assert.equal(w.s().g.sold[1].p, w.s().g.path[beat - 16]);
+  // a phone whose line was never gone cannot choose an older price
+  await w.pass(4000);
+  const now = Math.floor((w.s().t - w.s().g.openAt) / 250);
+  await good.say(sale(now - 16));
+  assert.equal(w.s().g.sold[2].p, w.s().g.path[now - 3]);
+});
+
+test('server: the same when it is a press that finds the time to be up', async (t) => {
+  const w = await open(t);
+  for (let id = 1; id <= 6; id++) await w.phone(id);
+  await w.next();
+  await w.next();
+  const a = w.lines.at(-1);
+  while (w.s().g.endsAt - w.s().t > 100) await w.pass(100);
+  w.events.length = 0;
+  Date.now = (
+    (now) => () =>
+      now() + 150
+  )(Date.now); // the next beat is late, and the press comes first
+  await a.say({ a: { type: 'pick', choice: 1, turn: w.p.d.turn }, n: 1 });
+  assert.equal(w.s().phase, 'reveal');
+  const told = () => w.events.findIndex((e) => e.sent && ((e.sent.v || (e.sent.d && e.sent.d.view) || {}).phase) === 'reveal'), // prettier-ignore
+    saved = () => w.events.findIndex((e) => e.saved === 'reveal');
+  await w.pass(300);
+  assert.ok(saved() >= 0 && told() >= 0 && saved() < told(), `written ${saved()}, told ${told()}`);
+  assert.ok(w.lines.slice(1).every((x) => x.got.some((m) => m.v && m.v.phase === 'reveal')), 'everyone hears of it'); // prettier-ignore
 });

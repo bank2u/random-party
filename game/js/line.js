@@ -10,15 +10,16 @@
     REST = 5000, // and while nothing does: a phone must know about the next question in time
     HERE = 15000, // how often we show the server that we are still here, however much it says
     PATIENCE = [1500, 5000], // how long an answer may take: four times what it usually takes, between these two
-    MORE = 4000, // a new line that says nothing for so long gets another one next to it
-    MOST = 4, // so many at once, then the oldest is given up
+    MORE = [2500, 6000, 12000], // how long a new line may take before we try another: the first try, the later ones, and the most on a slow network
+    MOST = 4, // so many open ones that say nothing at once, then the oldest is given up
+    NEVER = 4000, // a page that never had a line says so after this
     AGAIN = [250, 3000], // the pause after a line that was refused. Doubles, and differs a little, so that 70 phones do not come at once
     ASLEEP = 4000, // no tick for so long: the phone was asleep, and its line is not to be trusted
     SAY = 1200, // a line that is back sooner is not worth a word
     LONG = 10000; // and after this the guest had better look at the wifi
 
   /* io: { socket(): a new WebSocket, hello(): what to say first or null when nobody is signed in, news(m), refused(why),
-     trouble(word key or ''), busy(): a game runs, keep: how many ms a press may wait for a line, now, rand } */
+     trouble(word key or ''), busy(): a game runs, keep(a): how many ms this press may wait for a line, now, rand } */
   function make(io) {
     const now = io.now || Date.now,
       rand = io.rand || Math.random,
@@ -27,11 +28,12 @@
     let ws = null, // the line that speaks
       tries = [], // new ones that have said nothing yet, the oldest first
       dialled = 0, // when the last one was opened
+      dials = 0, // how many since the server last spoke
+      woke = 0, // when `wake` last opened one
       heard = 0,
       asked = 0, // when we asked and have no answer yet
       pinged = 0,
       rtt = 300,
-      doubt = 0, // how often in a row an answer was late
       fails = 0,
       due = 0, // when to try again
       down = 0, // since when the line is gone or in doubt, 0 while all is well
@@ -54,6 +56,9 @@
     function dial() {
       const t = (dialled = now());
       if (!down) down = t;
+      dials++;
+      // a browser opens one line to a server at a time: behind one that is stuck, all others would wait
+      for (const x of tries.slice()) if (!x.open) drop(x);
       if (tries.length >= MOST) drop(tries[0]);
       let w;
       try {
@@ -75,8 +80,8 @@
     }
     /* a line was closed. The next one comes a little later, unless another is on its way */
     function lost() {
-      if (ws || tries.length) return;
-      if (!down) down = now();
+      if (tries.length) return;
+      if (!ws && !down) down = now();
       due = now() + Math.min(AGAIN[1], AGAIN[0] * 2 ** fails) * (0.5 + rand());
       fails++;
     }
@@ -91,7 +96,7 @@
         asked = 0;
       } else for (const x of tries.slice()) if (!x.open) drop(x); // it lives after all. One that has said hello takes over in a moment
       heard = t;
-      down = 0;
+      down = dials = 0;
       if (text === 'pong') {
         if (asked) took(t - asked);
         asked = 0;
@@ -117,8 +122,10 @@
     /* how long an answer took: slower counts at once, faster bit by bit */
     function took(ms) {
       rtt = Math.max(ms, rtt * 0.7 + ms * 0.3);
-      doubt = 0;
     }
+    /* longer each time. A page that never had a line may be on a very slow network. Later we know how slow it is */
+    const enough = () =>
+      Math.max(Math.min(MORE[ever ? 1 : 2], MORE[0] * 1.5 ** (dials - 1)), Math.min(MORE[2], rtt * 6));
     function say(x) {
       x.sent = now();
       ws.send(JSON.stringify({ a: x.a, n: x.n }));
@@ -136,7 +143,7 @@
               ? 'offline_long'
               : 'offline'
             : ''
-          : fails || (late && t - down > MORE)
+          : fails || (late && t - down > NEVER)
             ? 'noServer'
             : '';
       if (word !== told) io.trouble((told = word));
@@ -146,7 +153,7 @@
       const t = now();
       if (t < beat - 1000) {
         // somebody set the clock of the phone back
-        dialled = pinged = heard = t;
+        dialled = pinged = heard = woke = t;
         if (asked) asked = t;
         if (down) down = t;
         due = Math.min(due, t);
@@ -154,20 +161,17 @@
       }
       beat = t;
       if (!io.hello()) return;
-      const old = owed.filter((x) => t - x.at > (io.keep || 10000));
+      const old = owed.filter((x) => t - x.at > (io.keep ? io.keep(x.a) : 10000));
       owed = owed.filter((x) => !old.includes(x));
       for (const x of old) if (x.done) x.done();
 
-      const patience = Math.min(PATIENCE[1], Math.max(PATIENCE[0], rtt * 4)) * 1.5 ** Math.min(doubt, 3);
+      const patience = Math.min(PATIENCE[1], Math.max(PATIENCE[0], rtt * 4));
       if (!ws) {
-        if (tries.length ? t - dialled > MORE : t >= due) dial();
+        if (tries.length ? t - dialled > enough() : t >= due) dial();
       } else {
         if (fails && t - dialled > 5000) fails = 0; // this one holds
         if ((asked && t - asked > patience) || owed.some((x) => x.sent && t - x.sent > patience)) {
-          if (!tries.length || t - dialled > MORE) {
-            if (!tries.length) doubt++;
-            dial();
-          }
+          if (tries.length ? t - dialled > enough() : t >= due) dial();
         } else if (t - Math.max(heard, pinged) > (io.busy() ? PLAY : REST) || t - pinged > HERE) ping(t);
       }
       tell(t);
@@ -175,14 +179,14 @@
     return {
       tick,
       start() {
-        fails = due = 0;
+        fails = due = dials = 0;
         dial();
       },
       stop() {
         for (const x of [ws, ...tries]) if (x) drop(x);
         const old = owed;
         owed = [];
-        fails = due = down = asked = 0;
+        fails = due = down = asked = dials = 0;
         ever = false;
         for (const x of old) if (x.done) x.done();
         if (told) io.trouble((told = ''));
@@ -193,9 +197,11 @@
           slept = t - beat > ASLEEP;
         if (!io.hello()) return;
         if (ws) ping(t);
-        if ((fresh || slept || !ws) && t - dialled > 1000) {
-          fails = 0;
-          dial(); // several of these come together, and one new line is enough
+        // several of these come together, and one new line is enough. But one from before the network was back is worth nothing
+        if (fresh ? t - woke > 1000 : (slept || !ws) && t - dialled > 1000) {
+          woke = t;
+          fails = dials = 0;
+          dial();
         }
         tick();
       },

@@ -15,6 +15,7 @@ const E = globalThis.Engine,
   HOST = ['next', 'pause', 'more', 'risk', 'mode', 'game', 'add', 'here', 'got', 'quiz', 'answer', 'redraw', ...MOVES];
 const CHECKIN = ['here', 'add']; // the check-in page can do no more than this
 const AWAY = 5000, // a phone that drops may come back within this time
+  BACK = 3000, // what comes this soon on a new line was pressed on the one that died
   SILENT = 75000; // a phone asks every few seconds, or every minute while its page is hidden. After this it is gone
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // no 0/O, 1/I/L or U
@@ -64,6 +65,7 @@ export class Party extends DurableObject {
     this.last = Date.now();
     this.beats = 0;
     this.saved = 0;
+    this.told = -1; // the turn that everyone has heard of
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
       this.d = (await ctx.storage.get('party')) || null;
@@ -160,11 +162,10 @@ export class Party extends DurableObject {
     this.clock = setInterval(() => {
       const s = this.d && this.d.s;
       if (s) {
-        const { turn } = this.d;
         this.tick();
         this.beats++;
-        const turned = turn !== this.d.turn;
-        if (turned || Date.now() - this.saved > 2000) this.save(); // before anybody hears of it: what is sent waits until this is written
+        const turned = this.told !== this.d.turn; // here, or when a press found the time to be up
+        if (Date.now() - this.saved > 2000) this.save();
         if (this.beats % 100 === 0) this.sweep();
         if (turned || this.beats % 2 === 0) this.push(turned || this.beats % 6 === 0);
       }
@@ -182,7 +183,9 @@ export class Party extends DurableObject {
       was = s.phase;
     if (this.clock) E.tick(s, Math.min(1000, Math.max(0, now - this.last)), rng);
     this.last = now;
-    if (s.phase !== was) this.d.turn++;
+    if (s.phase === was) return;
+    this.d.turn++;
+    this.save(); // before anybody hears of it: what is sent waits until this is written
   }
 
   /* ---- people ---- */
@@ -293,7 +296,7 @@ export class Party extends DurableObject {
       if (!id || !PHONE.includes(a.type)) return;
       this.tick();
       if (a.turn != null && a.turn !== d.turn) return; // sent again after the scene changed: it was meant for another question
-      if (!E.act(d.s, { ...a, id }, rng)) return;
+      if (!E.act(d.s, { ...a, id, late: Date.now() - at.since < BACK }, rng)) return;
       this.save();
       // while time runs everyone hears it at the next beat, a fifth of a second away at most, but whoever pressed hears it now.
       // Seventy presses in one moment were seventy rounds of messages to seventy phones
@@ -398,6 +401,7 @@ export class Party extends DurableObject {
       stage = d && d.s.phones ? JSON.stringify(E.show(v)) : null,
       names = stage && JSON.stringify(v.names);
     let desk, door;
+    if (all) this.told = d && d.turn;
     for (const ws of only ? [only] : this.ctx.getWebSockets()) {
       const { role, code } = this.who(ws);
       let out, same;

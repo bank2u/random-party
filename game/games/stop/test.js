@@ -53,7 +53,7 @@ test('stop: a phone is believed only when its time fits the clock', () => {
   for (const id in said) E.act(s, { type: 'stop', id: +id, ms: said[id] }, rng);
   assert.deepEqual(
     [2, 3, 4, 5, 6, 7].map((id) => s.g.stops[id]),
-    [4200, 5000, 5000, 5000, 5000, 5000],
+    [4200, 5000, 100, 5000, 5000, 5000], // an early one may have waited for a signal, but nobody can press later than now
   );
 });
 
@@ -114,4 +114,14 @@ test('stop: a phone that lost its signal is waited for, and its own time counts 
   assert.equal(s.g.stops[5], 7500);
   E.tick(s, 100, rng);
   assert.equal(s.phase, 'locked');
+});
+
+test('stop: a press that arrives long after it was made counts with its own time', () => {
+  const rng = seeded(9),
+    s = running(rng),
+    { target } = s.g;
+  s.guests.forEach((p) => (p.phone = 'on'));
+  E.tick(s, target - 10, rng);
+  assert.ok(E.act(s, { type: 'stop', id: 3, ms: target - 5000 }, rng));
+  assert.equal(s.g.stops[3], target - 5000, 'not the moment it came, which would win');
 });

@@ -43,7 +43,7 @@ async function evening(t, seed) {
     c.line = globalThis.Line.make({
       rand,
       now,
-      keep: hello.hello === 'phone' ? 15000 : 10000,
+      keep: () => (hello.hello === 'phone' ? 60000 : 10000), // as js/live.js says
       hello: () => hello,
       refused: (why) => assert.fail('refused: ' + why),
       trouble: (k) => (c.said = k),
@@ -61,7 +61,7 @@ async function evening(t, seed) {
             setTimeout(f, last - now());
           };
         };
-        const l = { alive: c.net },
+        const l = { alive: true },
           there = way(),
           home = way(),
           mine = {
@@ -76,6 +76,10 @@ async function evening(t, seed) {
               });
             },
             close() {
+              if (l.waits) {
+                l.waits = false;
+                return c.knock();
+              }
               there(() => {
                 if (l.alive && server.readyState < 3) {
                   server.readyState = 3;
@@ -94,22 +98,34 @@ async function evening(t, seed) {
             },
           });
         l.server = server;
+        l.open = () => mine.onopen && mine.onopen();
         l.drop = () => {
           server.readyState = 3;
+          l.waits = false;
           if (l.alive && mine.onclose) mine.onclose({ code: 1006 });
         };
         c.all = [...(c.all || []), l];
-        // a line needs a network, and a few trips to open
-        setTimeout(() => {
-          if (!l.alive) return;
-          lines.push(server);
-          server.serializeAttachment({ since: now() }); // as fetch() does
-          if (mine.onopen) mine.onopen();
-        }, 3 * c.lag);
+        l.waits = true;
+        c.knock();
         return mine;
       },
     });
     c.phase = () => (c.last.empty ? 'lobby' : c.last.d ? c.last.d.phase : c.last.m.v.phase);
+    /* A line needs a network, and a few trips to open. A browser opens one at a time: behind one that is stuck the next ones wait */
+    c.knock = () => {
+      const l = (c.all || []).find((x) => x.waits);
+      if (!l || l.knocked) return;
+      l.knocked = true;
+      l.alive = c.net;
+      setTimeout(() => {
+        if (!l.alive || !l.waits) return;
+        l.waits = false;
+        lines.push(l.server);
+        l.server.serializeAttachment({ since: now() }); // as fetch() does
+        l.open();
+        c.knock();
+      }, 3 * c.lag);
+    };
     /* all that is open now is dead, and nobody is told */
     c.kill = () => {
       for (const l of c.all || []) l.alive = false;
@@ -208,7 +224,7 @@ async function evening(t, seed) {
     count.restarts++;
     clearInterval(p.clock);
     p.d = null; // the old one must not go on
-    for (const c of [host, ...phones]) for (const l of c.all) l.drop();
+    for (const c of [host, ...phones]) for (const l of c.all.slice()) l.drop();
     lines.length = 0;
     await serve();
   };
@@ -221,6 +237,7 @@ async function evening(t, seed) {
     assert.ok(now() - began < 45 * 60000, `seed ${seed}: the evening does not end: ${p.d.s.phase} ${E.step(p.d.s)}`);
     await wait(STEP * 5, trouble);
     if (chance(0.003)) await again();
+    if (host.last.d && chance(host.last.d.paused ? 0.1 : 0.004)) host.press({ type: 'pause' }); // holds the game for a while
     const todo = p.d && E.step(p.d.s);
     // the host goes on when the desk shows that it is time, as a person would
     if (

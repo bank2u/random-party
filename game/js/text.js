@@ -100,7 +100,7 @@
     offline_play: ['No signal. Press as usual, we send it when you are back', 'สัญญาณหลุด กดได้เลย ต่อติดแล้วส่งให้'],
     offline_playLong: [
       'No signal. Not back in time means you give up',
-      'สัญญาณหลุด กลับมาไม่ทันเวลา ถือว่า\u2060สละสิทธิ์',
+      'สัญญาณหลุด กลับมาไม่ทัน\u2060เวลา ถือว่า\u2060สละ\u2060สิทธิ์',
     ],
     noServer: ['Cannot reach the server', 'ต่อเซิร์ฟเวอร์ไม่ได้'],
     enterCode: ['Your code', 'รหัสของคุณ'],
@@ -262,7 +262,7 @@
     outThisRound: ['Sorry, you are out. No prize this round.', 'เสียใจด้วย คุณ\u2060ตก\u2060รอบ ไม่ได้รางวัล'],
     gaveUp: ['You gave up this round', 'สละสิทธิ์รอบนี้'],
     gaveUp_late: ['You did not press in time.', 'คุณไม่ได้กดในเวลา'],
-    gaveUp_lost: ['Your phone lost the signal and was not back in time.', 'มือถือสัญญาณหลุด กลับมาไม่ทันเวลา'],
+    gaveUp_lost: ['Your phone lost the signal and was not back in time.', 'มือถือสัญญาณหลุด กลับมาไม่ทัน\u2060เวลา'],
     backNext: ['You’re back in next round', 'รอบหน้าลุ้นใหม่ได้'],
     noPrizeTonight: ['No prize tonight. Thanks for playing!', 'คืนนี้ไม่ได้รางวัล ขอบคุณที่มาเล่นด้วยกัน'],
     canStillChange: ['You can still change', 'ยังเปลี่ยนใจได้'],

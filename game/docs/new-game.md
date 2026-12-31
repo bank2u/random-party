@@ -29,7 +29,7 @@ No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t`
 | `step(s)` | yes | What the host's button does next: a name in `go`, or `'winners'` when done. Nothing means wait. It is asked in `intro` too |
 | `go: { name(s, rng) }` | yes | Those steps. Each sets `s.phase`. The button's words are `<game>_do_<name>` |
 | `tick(s, rng)` | yes | Moves time: lock when `s.t >= s.g.endsAt`, or go on when an animation ends |
-| `moves: { type(s, a, rng) }` | yes | What a guest may do. Return false to refuse. Already checked: not paused, still in. Check the phase and the value yourself: it comes from a phone |
+| `moves: { type(s, a, rng) }` | yes | What a guest may do. Return false to refuse. Already checked: still in. It may come while the host holds the game, from a phone that had no signal. `a.late` is true when it was pressed on a line that died. Check the phase and the value yourself: it comes from a phone |
 | `view(s, v)` | yes | Add what everyone may see now to `v`. Never anything that is settled but not shown |
 | `show(v)` | yes | Names of the fields of `v` that the stage on a phone needs |
 | `shown(v)` | | More fields for that stage, made smaller |
