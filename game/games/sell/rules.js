@@ -3,7 +3,7 @@
    The best prices show without their last digits: 12.xx. After the bell the rest and the names come up one by one, the last place first. */
 (function (root) {
   'use strict';
-  const { guest, named: names, need, note, spread } = root.Engine;
+  const { byBoard, giveUp, lost, named: names, need, shuffle, note, spread } = root.Engine;
   const TIME = { bell: 5000, trade: 40000 };
   const BEAT = 250; // one point of the price every so many ms
 
@@ -47,33 +47,41 @@
     g.autoAt = {};
     g.path = walk(g.start, TIME.trade / BEAT, rng);
     for (const id of g.alive)
-      if (guest(s, id).phone !== 'on') {
+      if (byBoard(s, id)) {
         g.auto[id] = true;
         g.autoAt[id] = s.t + Math.floor(spread(rng, 3000, TIME.trade));
       }
     s.phase = 'trade';
   }
   const beat = (s) => Math.min(s.g.path.length - 1, Math.floor((s.t - s.g.openAt) / BEAT));
-  /* a phone shows a price a moment late: it sells at the price it showed, up to three beats old */
-  const sell = (s, id, saw) => {
+  /* A phone shows a price a moment late: it sells at the price it showed, up to three beats old. When its line was lost and is
+     back this moment (`late`), up to ten seconds old, because that is what was on the phone when it was pressed */
+  const sell = (s, id, saw, late) => {
     const now = beat(s),
-      k = Number.isInteger(saw) && saw <= now ? Math.max(saw, now - 3, 0) : now;
+      k = Number.isInteger(saw) && saw <= now ? Math.max(saw, now - (late ? 40 : 3), 0) : now;
     s.g.sold[id] = { p: s.g.path[k], at: k === now ? s.t : s.g.openAt + k * BEAT };
   };
   const dearest = (s) =>
     Object.entries(s.g.sold)
       .map(([id, x]) => ({ id: +id, n: x.p, at: x.at }))
       .sort((a, b) => b.n - a.n || a.at - b.at || a.id - b.id);
-  function close(s) {
+  /* The bell sells what is left, for whoever is there to hold it. A phone that is lost by then gives up the round */
+  function close(s, rng) {
     const g = s.g,
-      held = g.alive.filter((id) => !g.sold[id]);
-    for (const id of held) g.sold[id] = { p: g.path[beat(s)], at: s.t }; // the bell sells whatever is left
-    g.line = dearest(s).map((x) => x.id);
+      left = g.alive.filter((id) => !g.sold[id]),
+      gone = left.filter((id) => lost(s, id)),
+      held = left.filter((id) => !gone.includes(id));
+    for (const id of held) g.sold[id] = { p: g.path[beat(s)], at: s.t };
+    g.line = [...dearest(s).map((x) => x.id), ...shuffle(gone, rng)];
+    g.last = g.line.length - gone.length;
+    giveUp(s, gone);
     s.phase = 'closed';
     note(s, 'sell_log_closed', held.length);
+    if (gone.length) note(s, 'log_lost', gone.length);
   }
-  /* how many places have their name by now */
-  const named = (s) => names(need(s), s.t - s.g.openAt - TIME.trade);
+  /* the places after the bell: fewer than the prizes when too few sold. And how many have their name by now */
+  const places = (s) => Math.min(need(s), s.g.last);
+  const named = (s) => names(places(s), s.t - s.g.openAt - TIME.trade);
   /* the place of one guest among those who have sold, or 0 */
   const rank = (g, id) => {
     const a = (g.sold || {})[id],
@@ -102,7 +110,7 @@
   root.Games.add('sell', {
     time: TIME,
 
-    step: (s) => (s.phase === 'intro' ? 'bell' : s.phase === 'closed' && named(s) === need(s) ? 'winners' : null),
+    step: (s) => (s.phase === 'intro' ? 'bell' : s.phase === 'closed' && named(s) === places(s) ? 'winners' : null),
     go: {
       bell(s, rng) {
         s.phase = 'bell';
@@ -115,13 +123,13 @@
       if (s.phase === 'bell' && s.t >= g.endsAt) open(s, rng);
       else if (s.phase === 'trade') {
         for (const id of g.alive) if (!g.sold[id] && g.autoAt[id] <= s.t) sell(s, id);
-        if (s.t - g.openAt >= TIME.trade) close(s); // never sooner, even when all have sold: the chart would jump to its end
+        if (s.t - g.openAt >= TIME.trade) close(s, rng); // never sooner, even when all have sold: the chart would jump to its end
       }
     },
     moves: {
       sell(s, a) {
         if (s.phase !== 'trade' || s.g.sold[a.id]) return false;
-        sell(s, a.id, a.beat);
+        sell(s, a.id, a.beat, a.late);
         return true;
       },
     },
@@ -130,7 +138,7 @@
       if (!['bell', 'trade', 'closed'].includes(s.phase)) return;
       const g = s.g,
         on = s.phase !== 'bell',
-        n = need(s),
+        n = s.phase === 'closed' ? places(s) : need(s),
         known = s.phase === 'closed' ? named(s) : 0;
       Object.assign(v, {
         beats: TIME.trade / BEAT,
@@ -160,7 +168,7 @@
       return {
         sale: sale && s.phones && v.opened != null ? { ...sale, i: spotOf(v, sale.at) } : sale,
         stand: v.board ? stand(s.g, id, v.n, v.named) : null,
-        told: v.phase === 'closed' && place > v.n - v.named && place <= v.n, // the name of this place is up
+        told: v.phase === 'closed' && place > v.board.length - v.named && place <= v.board.length, // the name of this place is up
       };
     },
     desk: () => ['sold'],

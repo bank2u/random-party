@@ -20,6 +20,8 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 
 - **Everyone plays on their own phone, and the host runs it from one desk.** About 70 guests, at most 100, 30 prizes, 4 to 7 a round, larger prizes later.
 - **Two modes.** With a big screen the phones are only buttons. Without one, every phone is the button and the stage. The projector may fail, so the host can switch at any time.
+- **Guests and prizes come from one Excel file with two sheets**, and the page gives out an example to fill in. The owner asked for this. Guests have a staff number, a name and a department. Games and the question are chosen on the page, so the answer does not travel with the file.
+- **The door has its own page and password.** On the host's desk, Space by mistake started round 1. For the same reason the desk asks before round 1, and a clicker cannot start it.
 - **Free and steady.** One Cloudflare Worker with one Durable Object. No database to look after, no account for guests: a QR code from the check-in desk.
 - **Keep or risk.** A winner may give a prize back for a bigger one later, except in the last round.
 - **A practice for every game.** The owner asked for one: the real game on the real phones, with no prizes. It lives in the shared code, so a new game has it too.
@@ -29,6 +31,10 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **Say plainly that a guest is out**, and kindly: sorry, you are out, no prize. The owner found the older words too soft to understand.
 - **Sell at the top does not write the highest price of the chart at the close.** It said little, and gave away the hidden digits of the best sales.
 - **A start that runs by itself counts down in numbers that fill the screen**, on the big screen and on every phone.
+- **Smooth comes before fine.** The owner accepts slightly plainer pictures if the game runs better, and guests bring many kinds of phones. So paper bits are drawn at half size, a phone rests between messages, and an iPhone with iOS 15 or Chrome 88 is the oldest that must work.
+- **The connection must be strong, last, and be very fast.** The owner's words, about the venue's wifi. So a press shows at once, a dead line is replaced within a few seconds, and no press is lost or counted twice. Looked at and left alone, because nobody would feel it: the server's own work (0.5% of its time with 70 phones), smaller messages, and fewer saves.
+- **A phone that loses its signal gives up the round.** The owner's choice. Before this the board played for it, which nobody in the room could understand or check. It may come back until the time is up, and presses made meanwhile count. The board plays only for a guest without a phone, and the host can say so for a guest whose phone died. In Closest guess, whoever sends nothing gives up too: the server cannot tell at once whether a phone is lost or its guest is slow. In Sell at the top, holding on is a choice, so a phone that is connected still gets the closing price.
+- **Fewer people on the smaller side than prizes**: all of them win, and what is left is drawn from the other side. The rule is from the start. The owner asked how anyone would understand it, so every display now says it, and nobody is told they are out while they can still win.
 
 ## Lucky draw: look
 

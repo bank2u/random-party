@@ -11,10 +11,19 @@
   const playing = (v) => (SHARED.includes(v.phase) ? null : view(v));
   const esc = (s) =>
     String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const pen = document.createElement('canvas').getContext('2d');
-  const fit = (text, size, width, weight) => {
-    pen.font = `${weight || 700} 100px Mitr, Tahoma, sans-serif`;
-    return Math.floor(Math.min(size, (width / pen.measureText(text).width) * 98));
+  const pen = document.createElement('canvas').getContext('2d'),
+    wide = new Map(); // measuring is slow, and the same names come again and again
+  if (document.fonts && document.fonts.addEventListener)
+    document.fonts.addEventListener('loadingdone', () => wide.clear()); // measured with the wrong letters
+  const fit = (text, size, width, weight = 700) => {
+    const k = weight + '|' + text;
+    let w = wide.get(k);
+    if (w == null) {
+      if (wide.size > 600) wide.clear();
+      pen.font = `${weight} 100px Mitr, Tahoma, sans-serif`;
+      wide.set(k, (w = pen.measureText(text).width));
+    }
+    return Math.floor(Math.min(size, (width / w) * 98));
   };
   /* the paper every page stands on, so a phone and the big screen are the same colour in the same moment */
   const ground = (v) =>
@@ -135,23 +144,29 @@
   };
 
   function folk(v) {
-    const want = place(v);
-    for (const [id, name] of Object.entries(v.names)) {
-      let k = tokens.get(id);
+    const want = place(v),
+      came = document.createDocumentFragment();
+    for (const id in v.names) {
       const p = want[id];
-      if (!k) {
-        if (!p) continue;
-        const d = document.createElement('div');
-        d.className = 'who';
-        d.innerHTML = `<div class="body"></div><b></b>`;
-        d.style.setProperty('--beat', 1.3 + ((id * 37) % 60) / 100 + 's');
-        d.style.setProperty('--off', -((id * 53) % 200) / 100 + 's');
-        d.style.setProperty('--walk', ((id * 29) % 30) / 100 + 's');
-        d.style.transform = `translate(${p.x}px,1250px) scale(${p.s})`;
-        art.append(d);
-        tokens.set(id, (k = { d, sig: '' }));
-        d.offsetWidth;
-      }
+      if (!p || tokens.has(id)) continue;
+      const d = document.createElement('div');
+      d.className = 'who';
+      d.innerHTML = `<div class="body"></div><b></b>`;
+      d.style.setProperty('--beat', 1.3 + ((id * 37) % 60) / 100 + 's');
+      d.style.setProperty('--off', -((id * 53) % 200) / 100 + 's');
+      d.style.setProperty('--walk', ((id * 29) % 30) / 100 + 's');
+      d.style.transform = `translate(${p.x}px,1250px) scale(${p.s})`;
+      came.append(d);
+      tokens.set(id, { d, sig: '' });
+    }
+    if (came.firstChild) {
+      art.append(came);
+      void art.offsetWidth; // once for all of them: they start below the picture and walk in
+    }
+    for (const [id, name] of Object.entries(v.names)) {
+      const k = tokens.get(id),
+        p = want[id];
+      if (!k) continue;
       const sig = p ? [Math.round(p.x), Math.round(p.y), p.s.toFixed(2), p.mood, p.cls, name].join() : 'none';
       if (sig === k.sig) continue;
       k.sig = sig;
@@ -272,7 +287,7 @@
   function clock(v) {
     const c = $('.clock');
     if (c) {
-      c.hidden = v.left == null;
+      c.hidden = v.left == null || !!$('.soon,.noclock'); // a scene that shows the time itself
       if (v.left != null) {
         text('.clock', secs(v.left));
         c.classList.toggle('hot', v.left < 5500);
@@ -344,8 +359,8 @@
     if (entered) {
       if (v.phase === 'winners' && !v.slow) {
         S.grand();
-        B(260, 1080, 110, 1900, 0.9);
-        B(1660, 1080, 110, 1900, 0.9);
+        B(260, 1080, 80, 1900, 0.9);
+        B(1660, 1080, 80, 1900, 0.9);
       }
       if (v.phase === 'end') {
         S.grand();

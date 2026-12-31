@@ -31,18 +31,23 @@
     }
     c.paused = paused;
     c.node = node;
-    if (c.on) return;
     c.on = true;
-    const step = () => {
-      if (!c.on) return;
-      const ms = read(c);
-      if (c.node && !c.paused) {
-        const now = ms < rules.seen ? secs(Math.max(0, ms)) : HIDDEN;
-        if (c.node.textContent !== now) c.node.textContent = now;
-      }
-      requestAnimationFrame(step);
-    };
-    step();
+    if (!c.loop) step(c);
+  }
+  /* 30 pictures a second, which looks the same as 60. Once the clock hides there is nothing to draw, so the phone rests */
+  function step(c, now) {
+    c.loop = false;
+    if (!c.on || !c.node || c.paused) return;
+    const ms = read(c),
+      seen = ms < rules.seen;
+    if (!seen || !now || now - c.drew > 25) {
+      const text = seen ? secs(Math.max(0, ms)) : HIDDEN;
+      if (c.node.textContent !== text) c.node.textContent = text;
+      c.drew = now || 0;
+    }
+    if (!seen) return;
+    c.loop = true;
+    requestAnimationFrame((at) => step(c, at));
   }
   const rest = (owner) => {
     clock(owner).on = false;
@@ -60,12 +65,12 @@
       if (v.phase === 'times')
         return (
           head(v, t('stop_all_whoIsClosest')) +
-          `<div class="goal won"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div>` +
+          `<div class="goal won noclock"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div>` +
           board(t('stop_screen_closestList'))
         );
       return (
         head(v, v.phase === 'locked' ? t('locked') : t('stop_all_stopAt')) +
-        `<div class="goal"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
+        `<div class="goal noclock"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
       );
     },
     live(v, { $ }) {
@@ -80,6 +85,7 @@
 
   /* ---- a phone: the whole display is the button ---- */
   const phone = {
+    lasts: { run: rules.seen },
     demo: ({ few }) =>
       `<div class="demo dial"><b>9.347</b><span>${few([4])}</span><i>9.<u>?</u><u>?</u><u>?</u></i></div>`,
     shape(v, m) {
@@ -102,9 +108,9 @@
         put('.halt strong', read(clock(stage)) < rules.seen ? t('stop_phone_tapToStop') : t('stop_phone_keepCounting'));
       if (v.board) put('.whose', t(v.named < v.board.length ? 'namesComing' : 'stop_phone_theseWereClosest'));
     },
-    you(v, m, { lost }) {
+    you(v, m, { lost, gaveUp }) {
       if (m.auto && v.phase !== 'times') return ['nervous', '', t('boardPlays')];
-      if (['locked', 'times'].includes(v.phase) && !m.stopped) return ['out', '', t('status_skip'), lost];
+      if (['locked', 'times'].includes(v.phase) && !m.stopped) return ['out', '', ...gaveUp];
       if (v.phase !== 'times')
         return m.stopped ? ['nervous', '', t('stop_phone_youStopped'), t('stop_all_howClose')] : ['idle', '', ''];
       const at = t('stop_phone_youStoppedAt', secs(m.time));
@@ -112,6 +118,7 @@
       if (m.stand === 'out') return ['out', '', at, `${missed(m.by)}<br>${lost}`];
       return ['nervous', '', at, `${missed(m.by)}<br>${t(m.stand === 'in' ? 'yourNameSoon' : 'stop_phone_isItClose')}`];
     },
+    hope: () => ({ stopped: true }),
     /* the moment of the touch counts, so not a click, which comes when the finger lifts */
     wire(el, { act, stage }) {
       const press = (e) => {
@@ -135,7 +142,6 @@
     acted: (v) => (v.phase === 'run' ? v.done.length : null),
     status(id, v, g) {
       if (v.phase === 'run') return g.pressed[id] ? ['done', t('status_done')] : ['todo', t('status_todo')];
-      if (v.phase === 'locked' && !g.pressed[id]) return ['out', t('status_skip')];
     },
     playFor: (id, v, g, { button }) =>
       v.phase === 'run' && g.pool.includes(id) && !g.pressed[id] ? button('stop', t('stop_desk_stopForGuest')) : '',

@@ -4,7 +4,7 @@
    The rest, how far off they were and the names come up one by one, the last place first. */
 (function (root) {
   'use strict';
-  const { guest, named: names, need, note, shuffle, spread } = root.Engine;
+  const { byBoard, giveUp, named: names, need, note, shuffle, spread } = root.Engine;
   const TIME = { ready: 3000, over: 4000 }; // over: how long the clock runs past the target
   const LEAST = 8000,
     MOST = 13000,
@@ -13,13 +13,14 @@
   const ran = (s) => s.t - s.g.runAt;
   const miss = (g, id) => g.stops[id] - g.target; // below 0 is too early
   const closest = (g, ids) => ids.sort((a, b) => Math.abs(miss(g, a)) - Math.abs(miss(g, b)) || a - b);
-  const waiting = (s) => s.g.alive.some((id) => !(id in s.g.stops) && guest(s, id).phone === 'on');
+  /* also for a phone that lost its signal: it may be back before the time is up, with a press that counts */
+  const waiting = (s) => s.g.alive.some((id) => !(id in s.g.stops) && !byBoard(s, id));
 
   /* The whole result is settled here, before anything is shown. */
   function lock(s, rng) {
     const g = s.g;
     for (const id of g.alive)
-      if (!(id in g.stops) && guest(s, id).phone !== 'on') {
+      if (!(id in g.stops) && byBoard(s, id)) {
         g.stops[id] = Math.round(g.target + spread(rng, -1, 1) * spread(rng, 0, 2500)); // the board presses about as well as people do
         g.auto[id] = true;
       }
@@ -27,6 +28,7 @@
       gaveUp = g.alive.filter((id) => !(id in g.stops));
     g.line = [...closest(g, pressed), ...shuffle(gaveUp, rng)];
     g.last = pressed.length;
+    giveUp(s, gaveUp);
     g.pressed = Object.fromEntries(pressed.map((id) => [id, true]));
     s.phase = 'locked';
     note(s, 'stop_log_stopped', gaveUp.length);
@@ -67,13 +69,13 @@
       if (s.phase === 'run' && (ran(s) >= g.target + TIME.over || !waiting(s))) lock(s, rng);
     },
     moves: {
-      /* a.ms: what the phone's own clock said. Believed when it fits the server's clock, give or take a slow signal */
+      /* a.ms: what the phone's own clock said, and that is what counts. It may come long after, when the signal was lost,
+         and be ahead of ours, when the host held the game and the phone did not hear of it */
       stop(s, a) {
         const g = s.g;
         if (s.phase !== 'run' || a.id in g.stops) return false;
-        const now = ran(s),
-          said = Number.isFinite(a.ms) && a.ms >= 0 && a.ms <= now + 400 && a.ms >= now - TIME.over;
-        g.stops[a.id] = Math.round(said ? a.ms : now);
+        const said = Number.isFinite(a.ms) && a.ms >= 0 && (a.ms <= ran(s) + 400 || g.held);
+        g.stops[a.id] = Math.round(said ? a.ms : ran(s));
         g.pressed[a.id] = true;
         return true;
       },

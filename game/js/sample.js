@@ -13,6 +13,7 @@
       name,
       here: !ABSENT.includes(i),
       phone: NONE.includes(i) || ABSENT.includes(i) ? 'none' : LOST.includes(i) ? 'off' : 'on',
+      noPhone: NONE.includes(i),
     })),
     quiz: {
       ask: 'Add up the years everyone here has worked with us. How many?|อายุงานของทุกคนในห้องนี้ รวมกันได้กี่ปี?',

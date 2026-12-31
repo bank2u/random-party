@@ -8,7 +8,8 @@ A party lucky draw that guests play on their phones. There are two ways to run i
 | Page | For |
 |---|---|
 | `/play` | Guests, on their own phones. They get in with the QR code or the code from the desk |
-| `/host` | The host and the check-in desk. Several people may have it open. Needs the host password |
+| `/host` | The host. Several people may have it open. Needs the host password |
+| `/checkin` | The people at the door. It can check guests in and nothing else. Has its own password, and the host's works too |
 | `/screen` | The projector. Needs the host password. A clicker or the right arrow goes on |
 
 ## With or without a big screen
@@ -27,25 +28,32 @@ The host chooses under Set up, and can switch at any moment at the desk. If the 
 
 ## Put the real party online
 
-1. Make a free account at Cloudflare. Under Workers, make a new application by importing this repository.
-2. Name it `lucky-draw`, set the root directory to `game`, leave the build command empty and the deploy command as `npx wrangler deploy`. Every merge to `main` then goes live by itself.
+1. Make a free account at Cloudflare, and open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages). Choose **Create application**, then **GitHub**, and pick this repository. If the form asks for a build output directory, it is the one for Pages: go back.
+2. Name it `lucky-draw`, leave the build command empty, and tell it where the app is, in one of two ways. Every merge to `main` then goes live by itself.
+   - Set the root directory to `game` and leave the deploy command as `npx wrangler deploy`. After the first deploy the field is under **Settings**, **Build**.
+   - Or, when the form does not show a root directory, leave it alone and set the deploy command to `npx wrangler deploy --config game/wrangler.jsonc`.
 3. In the application's settings, under Variables and Secrets, add a **secret** named `HOST_KEY`. It is the host password: make it long, and keep it out of this public repository. Until it is set nobody can sign in.
-4. Open `/host` on the address that Cloudflare gives.
+4. Add a second secret named `CHECKIN_KEY`, another password for the people at the door. Without it they need the host's.
+5. Open `/host` on the address that Cloudflare gives.
 
 ## At the party
 
-1. **Before.** Under Set up, paste the guests' names, one per line, choose the rounds and paste the prizes. Rehearse with made-up names, then choose Start the draw over.
-2. **Check-in.** Tap a name, then Here. A QR code opens. It closes by itself once the guest's phone is in. A guest without a phone still plays: the board picks for them.
-3. **Playing.** Open `/screen` on the projector and click once for sound and full screen. The large button at the desk moves the show on.
-4. **After.** Download the winners, then Erase everything, which removes the names from the server.
+1. **Before.** Under Set up, download the example Excel file, fill it in and upload it. It has two sheets:
+   - **Guests**: staff number, name, department. Only the name is needed. The staff number tells two guests with one name apart, and the door can search for it.
+   - **Prizes**: round, prize, pieces. An empty round means the same as the row above.
 
-The guest list and prizes can change only before the first round. One guest can always be added at the desk. Start the draw over and Erase everything need `RESET` typed.
+   The page says what it read and what is wrong, row by row. Nothing is sent before Save. Then choose a game for each round. Rehearse with made-up names, then choose Start the draw over.
+2. **Check-in.** Open `/checkin`, on as many computers, tablets or phones as you like. Type a name or a staff number and tap the guest: they are checked in and the QR code opens. It closes by itself once the guest's phone is in, and the page is ready for the next one. For a guest with no phone, press No phone: the board plays for them. Somebody who is not on the list can be added there.
+3. **Playing.** Open `/screen` on the projector and click once for sound and full screen. The large button at the desk moves the show on. Before round 1 it asks once, and names the guests whose phone is not connected yet. A clicker cannot start round 1.
+4. **After.** Download the winners as an Excel file, with staff numbers and departments, then Erase everything, which removes the names from the server.
+
+The guest list and prizes can change only before the first round. Upload a newer file, or download the lists as they are now, change them and upload again: whoever stays on the list keeps the code and the check-in. One guest can always be added at the desk. Start the draw over and Erase everything need `RESET` typed.
 
 ## The games
 
-- **Odd ones in.** Two choices and 20 seconds. The smaller side stays in, and whoever has not picked in time is out. Once no more than twice the number of prizes are left, the lights go out one by one until the winners remain. If everyone agrees, nobody is out. If the smaller side has fewer guests than prizes, all of it wins and the rest are drawn from the side that just went out.
-- **Sell at the top.** One share each, one sale, 40 seconds. The highest prices win, the earlier sale on a tie. Whoever has not sold gets the closing price.
-- **Closest guess.** One question, answered with a number. The closest win, the earlier guess on a tie. The host writes the question and answer under Prizes until the question is shown. The answer in the trial is made up. Meant for the last round.
+- **Odd ones in.** Two choices and 20 seconds. The smaller side stays in, and whoever has not picked in time is out. Once no more than twice the number of prizes are left, the lights go out one by one until the winners remain. If everyone agrees, nobody is out. If the smaller side has fewer guests than prizes, all of it wins and the rest are drawn at random from the other side. There are then no lights out, and every display says so: the smaller side reads You win!, the other side reads that it still has a chance and how many prizes are left, and it keeps its bright colour until they are drawn.
+- **Sell at the top.** One share each, one sale, 40 seconds. The highest prices win, the earlier sale on a tie. Whoever has not sold gets the closing price, except a guest whose phone has lost its signal by then: they give up the round.
+- **Closest guess.** One question, answered with a number. The closest win, the earlier guess on a tie. Whoever sends nothing in 30 seconds gives up the round. The host writes the question and answer under Prizes until the question is shown. The answer in the trial is made up. Meant for the last round.
 - **Stop the clock.** Everyone gets the same time, between 8 and 13 seconds, such as 9.347. The clock can be seen for 3 seconds and then hides. One press each, and the closest win, early or late. Whoever never presses gives up the round. Each phone measures its own time, so a slow signal costs nothing. Then the best times show without their last digits, and the names come up from the last place.
 
 After a round winners may keep the prize or give it back for a bigger one. Not in the last round. A prize given back goes to the next guest in the saved order.
@@ -56,9 +64,27 @@ At the desk, Space goes on, P pauses and T adds 10 seconds. The phone in the mid
 
 **Practice first.** Before any round, the Practice first button plays that game for real, with everyone's own phone, and gives no prizes. It is marked Practice on the big screen and on every phone. End practice returns to the same round, at any moment, and it can be played as often as you like. Closest guess practises with another question, so yours stays secret. Odd ones in keeps Floor 7 or Floor 8 for the real round. There is no practice when there are enough prizes for everyone left.
 
+## Which phones work
+
+An iPhone with iOS 15 or newer, and an Android phone whose Chrome is version 88 (2021) or newer, are what it is written for. An older phone may open the page and look broken: check that guest in with No phone and the board plays for them. The host's desk and the big screen need a browser from the last two years.
+
+Every scene of every game was looked at in Chrome 92 and in a current WebKit, the engine of every browser on an iPhone. Those ran on a computer, not on a phone.
+
+## When a phone loses its signal
+
+Guests need to do nothing. During a game the phone finds out within a few seconds, joins again by itself and sends what was pressed meanwhile. It counts once. A phone that slept joins again when it is looked at. If it takes longer than a second, the phone says so at the top. A press that arrives after the question has closed does not count, and **a guest whose phone is not back in time gives up the round**. Their phone says so before it happens and afterwards, and they are in the next round again.
+
+The host's desk shows in a coral box who has lost the signal and still has to play. There are three things to do about it:
+
+- Press T for 10 more seconds, in the games with a clock that can be moved.
+- Press P to hold the game. Do this when many are lost at once: then it is the wifi, not a phone.
+- The phone is dead or broken: choose the guest and press **No phone: the board plays**. If the phone comes back, it takes over again.
+
+The host, the big screen and the check-in page join again the same way.
+
 ## Before the night
 
-It has not been tried on real phones on the venue's network, on a real projector, or in Safari and Firefox. An iPhone does not shake for a web page. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.
+It has not been tried on real phones on the venue's network, on a real projector, on an iPhone with iOS 15, or in Firefox. Bring the oldest phone you can find, and also open the QR code from inside LINE, which has a browser of its own. An iPhone does not shake for a web page. Rehearse with a few phones at the venue. If the internet fails there, the real party cannot be played.
 
 ## Change it
 

@@ -72,6 +72,83 @@ test('keep or risk: a risker goes back in and someone else gets the prize', () =
   }
 });
 
+/* 12 guests who press nothing: guests 1 and 12 have no phone, 2 lost the signal, 3 lost it and was marked by the host as without a
+   phone, and the others only watch. Someone presses, so that the round counts */
+const idle = (game, rng) => {
+  const s = party(12, [game, game], [3, 3], { phones: true });
+  E.act(s, { type: 'phone', id: 2, on: 'off' }, rng);
+  E.act(s, { type: 'phone', id: 3, on: 'off' }, rng);
+  E.act(s, { type: 'here', id: 3, on: true, noPhone: true }, rng);
+  const some = [8, 9, 10, 11],
+    pressed = new Set(),
+    bot = globalThis.Games.views[game].bot;
+  let plan = [],
+    was = '';
+  for (let i = 0; i < 400 && !s.g?.line && s.phase !== 'winners'; i++) {
+    if (was !== s.phase) plan = bot.plan(s, E.view(s), (ids) => ids.filter((id) => some.includes(id)), rng);
+    was = s.phase;
+    for (const [id, p] of plan) if (s.t >= p.at && E.act(s, { ...bot.move(s, p, rng), id }, rng)) pressed.add(id);
+    E.tick(s, 250, rng);
+    if (E.step(s) && !s.g?.endsAt) next(s, rng);
+    if (s.phase === 'reveal') break;
+  }
+  return [s, pressed];
+};
+for (const game of E.GAMES)
+  test(`${game}: a lost phone that pressed nothing gives up, and the board plays only for a guest without one`, () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const rng = seeded(seed),
+        [s, pressed] = idle(game, rng),
+        { skip, auto } = s.g;
+      assert.equal(skip[2], 'lost');
+      assert.deepEqual(Object.keys(auto).sort(), ['1', '12', '3'], 'and for nobody else');
+      assert.ok(!skip[1] && !skip[3] && !skip[12]);
+      assert.ok(pressed.size > 1);
+      for (const id of pressed) assert.ok(!skip[id]);
+      assert.ok(!('2' in (s.g.picks || s.g.sold || s.g.guess || s.g.stops)), 'nothing was made up for it');
+      if (s.g.line) {
+        assert.equal(s.g.line.length, 12);
+        assert.ok(s.g.line.indexOf(2) >= s.g.last, 'behind everyone who played');
+      }
+      // its own phone and the desk say why
+      const v = E.view(s);
+      assert.equal(E.mine(s, 2, v).skip, 'lost');
+      assert.equal(E.mine(s, 1, v).skip, null);
+      assert.equal(E.desk(s).g.skip[2], 'lost');
+    }
+  });
+
+for (const game of E.GAMES)
+  test(`${game}: a phone that comes back in time plays on, and nobody gives up the next round`, () => {
+    const rng = seeded(5),
+      s = party(12, [game, game], [3, 3]);
+    s.guests.forEach((p) => (p.phone = 'on'));
+    start(s, rng);
+    E.act(s, { type: 'phone', id: 2, on: 'off' }, rng);
+    while (E.view(s).left && !globalThis.Games.views[game].bot.plan(s, E.view(s), (x) => x, rng).length)
+      E.tick(s, 250, rng);
+    E.act(s, { type: 'phone', id: 2, on: 'on' }, rng);
+    const { bot } = globalThis.Games.views[game],
+      [[, p]] = bot.plan(s, E.view(s), () => [2], rng);
+    assert.ok(E.act(s, { ...bot.move(s, p, rng), id: 2 }, rng));
+    play(s, rng, null, () => s.r === 1);
+    assert.deepEqual(s.g.skip, {});
+  });
+
+for (const game of E.GAMES)
+  test(`${game}: what the host can read ahead is what is really said later`, () => {
+    const { say, then } = globalThis.Games.views[game].host,
+      words = (v) => JSON.stringify((say && say(v)) || null);
+    for (let seed = 1; seed <= 10; seed++) {
+      const early = {};
+      play(party(30, [game], [4], { phones: true }), seeded(seed), (s) => {
+        const v = E.view(s);
+        if (then[s.phase]) early[then[s.phase]] = words({ ...v, phase: then[s.phase] });
+        else if (early[s.phase]) assert.equal(words(v), early[s.phase], s.phase);
+      });
+    }
+  });
+
 test('a practice is the whole game and changes nothing', () => {
   for (const game of E.GAMES)
     for (let seed = 1; seed <= 10; seed++) {
@@ -127,7 +204,7 @@ test('redraw replaces an absent winner', () => {
   }
 });
 
-test('pause stops the clock and the phones, and the clock runs only when something moves', () => {
+test('pause stops the clock, a press that was on its way still counts, and the clock runs only when something moves', () => {
   const rng = seeded(8),
     s = party(40, ['minority'], [4]);
   assert.equal(E.moving(s), false);
@@ -137,7 +214,12 @@ test('pause stops the clock and the phones, and the clock runs only when somethi
   assert.equal(E.moving(s), false);
   E.tick(s, 60000, rng);
   assert.equal(s.phase, 'pick');
-  assert.equal(E.act(s, { type: 'pick', id: 2, choice: 1 }, rng), false);
+  assert.equal(
+    E.act(s, { type: 'pick', id: 2, choice: 1 }, rng),
+    true,
+    'the phone may have been without a line when it was pressed',
+  );
+  assert.equal(E.act(s, { type: 'next' }, rng), false);
   E.act(s, { type: 'pause' }, rng);
   play(s, rng);
   assert.equal(E.moving(s), false);
@@ -192,7 +274,9 @@ test('every game folder is complete and on every page', () => {
 });
 
 test('the shared code names no game', () => {
-  const shared = ['engine', 'screen', 'solo', 'host', 'coach', 'main', 'live', 'fx', 'cast'].map((f) => `js/${f}.js`);
+  const shared = ['engine', 'screen', 'solo', 'host', 'coach', 'main', 'live', 'fx', 'cast', 'checkin', 'lists'].map(
+    (f) => `js/${f}.js`,
+  );
   for (const f of shared)
     for (const g of E.GAMES) assert.ok(!new RegExp(`['"\`.]${g}\\b(?!\\()`).test(read(f)), `${f} names ${g}`);
 });
@@ -212,8 +296,12 @@ test('a word of a game is named <game>_<where>_<what>', () => {
 test('every word is used, and every word asked for exists', () => {
   const W = globalThis.Text.words,
     own = E.GAMES.flatMap((g) => ['rules', 'view'].map((f) => `games/${g}/${f}.js`)),
-    shared = ['engine', 'screen', 'solo', 'host', 'setup', 'coach', 'main', 'live'].map((f) => `js/${f}.js`),
-    code = [...own, ...shared, 'index.html', 'play.html', 'host.html', 'screen.html'].map(read).join('\n');
+    shared = ['engine', 'screen', 'solo', 'host', 'setup', 'coach', 'main', 'live', 'checkin', 'lists', 'xlsx'].map(
+      (f) => `js/${f}.js`,
+    ),
+    code = [...own, ...shared, 'index.html', 'play.html', 'host.html', 'screen.html', 'checkin.html']
+      .map(read)
+      .join('\n');
   const used = new Set();
   // written out: t('locked'), data-t="fullScreen", or passed along: ['count_here', 3]
   for (const [, k] of code.matchAll(/(?:\bt\(|data-t=)['"](\w+)['"]/g)) {
@@ -234,12 +322,144 @@ test('every word is used, and every word asked for exists', () => {
   for (const k of ['round', 'lock', 'winners', 'open', 'offer', 'settle', 'end']) used.add('do_' + k);
   for (const k of ['lobby', 'intro', 'winners', 'slow', 'offer', 'settled', 'end'])
     used.add('say_' + k).add('tip_' + k);
-  for (const k of ['all', 'todo', 'lost']) used.add('filter_' + k);
-  for (const k of ['on', 'off', 'none']) used.add('signal_' + k);
+  for (const k of ['all', 'todo', 'lost', 'absent', 'here', 'wait']) used.add('filter_' + k);
+  for (const k of ['on', 'off', 'none', 'wait']) used.add('signal_' + k);
   for (const k of ['screen', 'phones']) used.add('mode_' + k).add(`mode_${k}How`);
   for (const k of ['guests', 'prizes', 'history']) used.add(k); // the tabs of the desk
+  for (const k of ['offline', 'offline_long', 'noServer']) used.add(k); // js/line.js
   assert.deepEqual(
     Object.keys(W).filter((k) => !used.has(k)),
     [],
   );
+});
+
+/* ---- the lists of guests and prizes ---- */
+const L = globalThis.Lists;
+const sheet = (name, ...rows) => ({ name, rows: rows.map((cells, i) => ({ row: i + 1, cells })) });
+
+test('a guest on one line comes back the same, however much is known', () => {
+  for (const p of [
+    { staff: '', name: 'สมชาย ใจดี', dept: '' },
+    { staff: '0012', name: 'สมชาย ใจดี', dept: '' },
+    { staff: '', name: 'สมชาย ใจดี', dept: 'การตลาด' },
+    { staff: 'A-12', name: 'สมชาย ใจดี', dept: 'IT 2' },
+    { staff: 'boss', name: 'No Digit', dept: '' },
+    { staff: '', name: 'P1', dept: 'IT' },
+  ])
+    assert.deepEqual(L.guests(L.line(p)), [p], L.line(p));
+  assert.deepEqual(L.guests('0012\tสมชาย  ใจดี\tบัญชี\r\n\n | \n'), [
+    { staff: '0012', name: 'สมชาย ใจดี', dept: 'บัญชี' },
+  ]);
+});
+
+test('the same person twice is found, and two people with one name are not', () => {
+  assert.deepEqual(L.repeats(L.guests('1 | A\n1 | B\n2 | A\nC | X\nC | Y\nD\nd')), ['1 B', 'd']);
+});
+
+test('the file: headings anywhere, merged rounds, pieces, and what is wrong with it', () => {
+  const got = L.fromSheets([
+    sheet('Notes', ['hello']),
+    sheet(
+      'พนักงาน',
+      ['รายชื่องานเลี้ยง'],
+      [],
+      ['ลำดับ', 'แผนก', 'รหัส พนักงาน', 'ชื่อ', 'นามสกุล'],
+      ['1', 'บัญชี', '0007', 'สมชาย', 'ใจดี'],
+      ['2', 'บัญชี', '0008', '', ''],
+      ['3', '', '', 'ตัวอย่าง คนที่ 1', ''],
+      ['', '', '', '', ''],
+    ),
+    sheet(
+      'ของ',
+      ['รอบ', 'ของรางวัล', 'จํานวน (เว้นไว้ = 1)'], // written with two letters for one
+      ['รอบ 1', 'ร่ม', '2'],
+      ['', 'หมอน', ''],
+      ['๓', 'ทีวี', 'สอง'],
+      ['พิเศษ', 'ทอง', '1'],
+      ['3', '', '4'],
+    ),
+  ]);
+  assert.deepEqual(got.guests, [{ staff: '0007', name: 'สมชาย ใจดี', dept: 'บัญชี' }]);
+  assert.deepEqual(got.prizes, [['ร่ม', 'ร่ม', 'หมอน'], ['ทีวี']]);
+  assert.deepEqual(got.notes, [
+    ['fileRowNoName', 'พนักงาน', 5],
+    ['fileRowCount', 'ของ', 4, 'สอง'],
+    ['fileRowNoRound', 'ของ', 5, 'ทอง'],
+    ['fileRowNoPrize', 'ของ', 6],
+    ['fileGap', '2'],
+    ['fileSamples', 1],
+  ]);
+  for (const n of got.notes) assert.ok(!/undefined|\{\d\}/.test(globalThis.Text.t(...n)), n[0]);
+});
+
+test('the file that is downloaded reads back, and its examples never become guests', () => {
+  const back = (sheets) => L.fromSheets(sheets.map((s) => sheet(s.name, ...s.rows.map((r) => r.map(String)))));
+  for (const lang of ['th', 'en']) {
+    globalThis.Text.lang = lang;
+    assert.deepEqual(back(L.toSheets([], [[], []])), { guests: null, prizes: null, notes: [['fileSamples', 6]] });
+    const guests = L.guests('0001 | A B | IT\nC'),
+      prizes = [['x', 'x', 'y', 'x'], ['z']];
+    assert.deepEqual(back(L.toSheets(guests, prizes)), { guests, prizes, notes: [] });
+  }
+});
+
+test('the desk alone learns the staff number and the department', () => {
+  const s = party(12, ['sell'], [2]);
+  E.act(s, { type: 'add', name: ' New  One ', staff: 'S-77', dept: 'Dept-88' }, seeded(1));
+  const p = s.guests[12];
+  assert.deepEqual([p.name, p.staff, p.dept, p.here], ['New One', 'S-77', 'Dept-88', true]);
+  assert.ok(JSON.stringify(E.desk(s)).includes('S-77'));
+  play(s, seeded(2), () => {
+    const v = E.view(s);
+    for (const x of [v, E.show(v), E.mine(s, 13, v), E.mine(s, 1, v)])
+      assert.ok(!/S-77|Dept-88/.test(JSON.stringify(x)), s.phase);
+  });
+});
+
+test('a guest who said there is no phone is not waited for, until one connects', () => {
+  const s = party(3, ['sell'], [1]),
+    p = s.guests[0]; // has none yet
+  E.act(s, { type: 'here', id: 1, on: true, noPhone: true }, seeded(1));
+  assert.ok(p.noPhone);
+  E.act(s, { type: 'phone', id: 1, on: 'on' }, seeded(1));
+  assert.ok(!p.noPhone);
+  E.act(s, { type: 'here', id: 1, on: true, noPhone: true }, seeded(1));
+  assert.ok(!p.noPhone, 'the phone is right there');
+});
+
+/* Guests bring phones of many ages. The oldest that must work is an iPhone with iOS 15 and Chrome 88, see AGENTS.md.
+   Each of these came later, and an older phone drops the whole line without a word */
+test('the page for guests uses nothing that an older phone does not know', () => {
+  const fs = require('node:fs'),
+    path = require('node:path'),
+    home = path.join(__dirname, '..'),
+    page = fs.readFileSync(path.join(home, 'play.html'), 'utf8'),
+    files = [...page.matchAll(/(?:href|src)="([^"]+\.(?:css|js))"/g)].map((m) => m[1]),
+    found = [];
+  assert.ok(files.length > 20);
+  const CSS = [
+      [/:has\(/, ':has(). Say it with a class, or with data-has from js/solo.js'],
+      [
+        /(?<!@supports \(width:)\b1?\d*cq[whib]\b/,
+        'container units. Use var(--cw) and var(--ch)',
+        /^@supports \(width:1cqw\)/,
+      ],
+      [/[;{\s](?:translate|rotate|scale):/, 'translate, rotate or scale by itself. Use transform'],
+      [/@layer|@container|@scope|&/, 'nesting, layers or container queries'],
+    ],
+    JS = [
+      [/\.at\(/, '.at()'],
+      [/Object\.(hasOwn|groupBy)\(/, 'Object.hasOwn or groupBy'],
+      [/structuredClone|\.findLast|\.toSorted|\.toReversed|\.toSpliced|randomUUID|AbortSignal/, 'a new function'],
+      [/\(\?<[=!]/, 'a look behind in a pattern, which stops the whole file on an iPhone before 16.4'],
+    ];
+  for (const f of files)
+    for (const [i, line] of fs.readFileSync(path.join(home, f), 'utf8').split('\n').entries()) {
+      for (const [bad, why, but] of f.endsWith('.css') ? CSS : JS)
+        if (bad.test(line) && !(but && but.test(line))) found.push(`${f}:${i + 1} ${why}`);
+      const tall = /([a-z-]+):[^;}]*\ddvh/.exec(line);
+      if (tall && !new RegExp(tall[1] + ':[^;}]*\\dvh[^;}]*;').test(line))
+        found.push(`${f}:${i + 1} dvh without vh before it`);
+    }
+  assert.deepEqual(found, []);
 });

@@ -17,7 +17,7 @@ A game may use any phase name except `lobby`, `intro`, `winners`, `offer`, `sett
 
 No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t` (milliseconds).
 
-`s.g` is this round: `pool` (who started), `alive` (who is still in), `auto` (guests the board played for), `endsAt` (when the clock runs out, or null), and your own fields. A guest is `Engine.guest(s, id)`; play for the ones whose `phone` is not `'on'`.
+`s.g` is this round: `pool` (who started), `alive` (who is still in), `auto` (guests the board played for), `skip` (who gave up, and why), `endsAt` (when the clock runs out, or null), and your own fields. A guest is `Engine.guest(s, id)`; play for the ones where `Engine.byBoard(s, id)` is true and for nobody else. Whoever has a phone and pressed nothing gives up: call `Engine.giveUp(s, ids)`, put them last in `line`, and leave them out of `last`.
 
 **The game's one duty**: before the result shows, set `s.g.line` to every guest in the pool, best first. If only some of them really won, set `s.g.last` to how many; prizes left over go down the line as lucky extras.
 
@@ -29,7 +29,7 @@ No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t`
 | `step(s)` | yes | What the host's button does next: a name in `go`, or `'winners'` when done. Nothing means wait. It is asked in `intro` too |
 | `go: { name(s, rng) }` | yes | Those steps. Each sets `s.phase`. The button's words are `<game>_do_<name>` |
 | `tick(s, rng)` | yes | Moves time: lock when `s.t >= s.g.endsAt`, or go on when an animation ends |
-| `moves: { type(s, a, rng) }` | yes | What a guest may do. Return false to refuse. Already checked: not paused, still in. Check the phase and the value yourself: it comes from a phone |
+| `moves: { type(s, a, rng) }` | yes | What a guest may do. Return false to refuse. Already checked: still in. It may come while the host holds the game, from a phone that had no signal. `a.late` is true when it was pressed on a line that died. Check the phase and the value yourself: it comes from a phone |
 | `view(s, v)` | yes | Add what everyone may see now to `v`. Never anything that is settled but not shown |
 | `show(v)` | yes | Names of the fields of `v` that the stage on a phone needs |
 | `shown(v)` | | More fields for that stage, made smaller |
@@ -41,7 +41,7 @@ Every game can be practised without prizes, and you get that for free. Look at `
 
 Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now; an `id` of null is drawn as "?", on both displays), `named` (how many names of the board are up: each new one makes a sound, and the last one throws paper), `q` (change it to draw the page again within a phase).
 
-Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (how many of `n` names are up, `since` ms after the result: the last place comes first), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`).
+Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (how many of `n` names are up, `since` ms after the result: the last place comes first), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`), `byBoard(s, id)` (no phone, so the board plays), `lost(s, id)` (the signal is lost right now), `giveUp(s, ids)`.
 
 ## words.js: what is said
 
@@ -73,6 +73,8 @@ If the game has a `v.board`, `value(n)` writes its number (on the big screen als
 
 If play starts by itself after a few seconds, `countdown(v)` returns `[what is coming, what to know]` during that phase, else false. The shared code then fills the big screen and the phone with the seconds, ticks each one and rings when it ends; `build` and `scene` are not asked.
 
+The big screen shows the seconds in its corner. Put the class `noclock` on something in your scene to hide them.
+
 **screen**: the big screen, 1920 x 1080.
 
 | Part | What |
@@ -91,11 +93,13 @@ If play starts by itself after a few seconds, `countdown(v)` returns `[what is c
 | `demo(kit)` | A picture of how to play. `kit.few(ids)` draws small characters |
 | `shape(v, m)` | `full` or `act` when it is this guest's turn, `hero` when it is about them, else nothing |
 | `scene(v, m, kit)` | The HTML of the upper part. Return `''` for `v.lean`, unless the buttons are here. `<ol class="top">` becomes the board: a row for each place, on the colour of the game. Put `<p class="ans"><strong class="sum">` above it for the number everyone waits for. |
-| `live(v, m, kit)` | What changes without building again. `kit.put(selector, words)`, `kit.age` (ms since the phase began) |
-| `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''`. `kit.lost` is the shared line for someone who is out |
+| `live(v, m, kit)` | What changes without building again. `kit.put(selector, words)`, `kit.age` (ms since the phase began), `kit.slide(parts, change)`: `change()` sets new sizes at once and the parts glide there |
+| `lasts: { phase: ms }` | How long `live` moves things by itself from the start of a phase, such as a drum roll. Between messages the phone draws only during this time and when the seconds change |
+| `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''`. `kit.lost` is the shared line for someone who is out, and `...kit.gaveUp` the headline and small print for someone who gave up |
 | `todo(v, m)` | True while this guest has not answered: the last 3 seconds tick |
 | `cheer(v)` | True when a gold phone should also throw paper |
 | `does: { name(button, m) }` | The action of `<button data-a="name">`, without the id |
+| `hope(a, m)` | What this action will change in `m`, such as `{ pick: a.choice }`. The phone shows it at once, before the server has answered. Never a result, only what the guest did. For a press that cannot be taken back, a button with `class="sent" disabled` |
 | `wire(el, { act, again })` | Listeners for anything more than a button |
 
 **host**
@@ -103,7 +107,7 @@ If play starts by itself after a few seconds, `countdown(v)` returns `[what is c
 | Part | What |
 |---|---|
 | `say(v)` | `[word key, ...values]` for the host to read aloud, when it needs values. Else `<name>_say_<phase>` |
-| `then: { phase: next }` | Which words can be shown early, because the result does not change them |
+| `then: { phase: next }` | Which words can be shown early, because the result does not change them. A test plays the game and compares |
 | `button(step, v)` | Another word key for the main button |
 | `acted(v, g)` | How many have played, or null |
 | `status(id, v, g)` | `[class, words]` for one guest: `todo`, `done`, `in`, `out` |
@@ -115,7 +119,7 @@ If play starts by itself after a few seconds, `countdown(v)` returns `[what is c
 
 ## style.css
 
-Loaded after the shared styles. Put a class of your own on what you draw. Colours are `var(--red)`, `--sky`, `--pink`, `--butter`, `--ink`, `--night`, `--leaf`. On a phone, sizes are `var(--t1)` to `var(--t5)` and `calc(var(--u)*n)`.
+Loaded after the shared styles. Put a class of your own on what you draw. Colours are `var(--red)`, `--sky`, `--pink`, `--butter`, `--ink`, `--night`, `--leaf`. On a phone, sizes are `var(--t1)` to `var(--t5)` and `calc(var(--u)*n)`. Old phones must understand it too: see Smooth on every phone in `AGENTS.md`.
 
 ## test.js and play.js
 

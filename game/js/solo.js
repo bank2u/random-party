@@ -11,6 +11,9 @@
     SHARED = ['lobby', 'intro', 'winners', 'offer', 'settled', 'end'],
     { calm } = root.Fx;
   const OVER = ['winners', 'offer', 'settled'];
+  /* what is on the phone right now, told to the styles as data-has. `:has()` would say the same, but older phones do not know it,
+     and the others would look for it again at every change */
+  const PARTS = ['prize', 'keys', 'heads', 'soon', 'gifts6', 'split', 'told', 'candles', 'halt'];
   const BURST = `<svg class="burst" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M${Array.from(
     { length: 32 },
     (_, i) => {
@@ -24,9 +27,13 @@
     let key = '',
       low = '',
       m = null,
+      sure = null, // the same without what we only hope
       v = null,
       was = null,
+      wish = null, // what a press will change, until the server has answered
       since = 0,
+      drawn = 0, // how old the scene was when it was last drawn
+      built = '', // the scene that stands on the stage
       late = true,
       tickAt = 0,
       shape = '';
@@ -40,6 +47,14 @@
       '<header><b></b><i></i><strong></strong></header><div class="star"></div><section class="stage"></section><section class="dock" aria-live="polite"></section><div class="hush"></div><div class="bits" aria-hidden="true"></div>';
     const stage = $('.stage'),
       dock = $('.dock');
+    if (root.ResizeObserver && !(root.CSS && CSS.supports('width:1cqw')))
+      new ResizeObserver(() => {
+        el.style.setProperty('--cw', el.clientWidth / 100 + 'px');
+        el.style.setProperty('--ch', el.clientHeight / 100 + 'px');
+      }).observe(el);
+    const hide = (e, on) => {
+      if (e.hidden !== on) e.hidden = on; // saying it again makes the browser look at the whole page again
+    };
 
     /* ---- pieces ---- */
     const view = () => root.Games.views[v.game];
@@ -68,7 +83,7 @@
     const swarm = (ids) =>
       `<div class="swarm">${ids.map((id) => `<i class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, 'idle')}</i>`).join('')}</div>`;
     const row = (id, right, small, cls) =>
-      `<li class="${id === m.id ? 'mine' : ''} ${cls || ''}">${root.Cast.svg(id, cls === 'risk' ? 'nervous' : 'happy')}<b>${name(id)}</b><span>${right}</span>${small ? `<small>${esc(small)}</small>` : ''}</li>`;
+      `<li class="${id === m.id ? 'mine' : ''} ${cls || ''} ${small ? 'two' : ''}">${root.Cast.svg(id, cls === 'risk' ? 'nervous' : 'happy')}<b>${name(id)}</b><span>${right}</span>${small ? `<small>${esc(small)}</small>` : ''}</li>`;
     const kit = {
       esc,
       fit, // (text, largest size, width, weight): the font size that fits
@@ -79,6 +94,21 @@
       $,
       put, // (selector, words): writes only when the words changed
       stage,
+      /* (parts, change): they take their new sizes at once and then slide there. A size that grows step by step makes the
+         browser lay out and paint every step again, and a slow phone cannot keep up; a slide costs it nothing */
+      slide(parts, change) {
+        const was = parts.map((x) => x.getBoundingClientRect().top);
+        change();
+        if (calm.matches || !stage.animate) return;
+        parts.forEach((x, i) => {
+          const d = was[i] - x.getBoundingClientRect().top;
+          if (Math.abs(d) > 1)
+            x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], {
+              duration: 380,
+              easing: 'cubic-bezier(.2,.8,.2,1)',
+            });
+        });
+      },
       own: own !== false,
       act: (a) => act({ ...a, id: m.id }),
       again: () => live(1e9),
@@ -155,6 +185,7 @@
         if (top.dataset.now !== rows) {
           top.dataset.now = rows;
           top.style.setProperty('--rows', (v.board || []).length);
+          stage.classList.toggle('many', (v.board || []).length > 7);
           top.innerHTML = rows;
         }
       }
@@ -165,6 +196,7 @@
       const p = v.phase,
         more = m.v.demo ? t('realNext') : v.last ? '' : t('backNext'),
         lost = `${t('outThisRound')} ${more}`.trim(),
+        gaveUp = [t('gaveUp'), `${t(m.skip === 'lost' ? 'gaveUp_lost' : 'gaveUp_late')}<br>${more}`], // headline and small print
         look = t('lookUp'),
         left = v.lean ? '' : t('leftFor', v.in, v.n);
       if (!m.p.here && !m.won) return ['idle', '', t('notHere')];
@@ -208,7 +240,7 @@
         return v.lean
           ? ['idle', '', t(v.game + '_name'), t(v.game + '_how')]
           : ['idle', '', t('getReady'), t('hostStarts')];
-      const own = playing().you(v, m, { ...kit, age, more, lost, left, look });
+      const own = playing().you(v, m, { ...kit, age, more, lost, gaveUp, left, look });
       if (m.v.demo && own[2] === t('youWin')) own[2] = t('youWinDemo'); // nobody may think they have a prize
       return own;
     }
@@ -267,18 +299,21 @@
         was = null;
         key = '';
       }
-      m = { ...mine, alive: mine.v.alive.length > 0 };
       v = shown || { ...mine.v, lean: true, names: {}, final: [], out: [], swaps: [] };
+      const step = [v.r, v.phase, v.q, mine.id].join('/');
+      if (el.dataset.step !== step) wish = null;
+      sure = { ...mine, alive: mine.v.alive.length > 0 };
+      m = { ...sure, ...wish };
       shape = form();
       if (el.dataset.l !== shape) el.dataset.l = shape;
       el.classList.toggle('lean', !!v.lean);
-      const step = [v.r, v.phase, v.q, m.id].join('/');
       if (el.dataset.step !== step) {
         late = !el.dataset.step || !was;
         el.dataset.step = step;
         since = performance.now();
       }
-      const age = late || calm.matches || v.lean ? 1e9 : performance.now() - since; // a page that opens in the middle gets the result at once
+      drawn = performance.now() - since;
+      const age = late || calm.matches || v.lean ? 1e9 : drawn; // a page that opens in the middle gets the result at once
       const now = [
         T.lang,
         step,
@@ -287,13 +322,19 @@
         v.phase === 'lobby' && !v.lean && v.pool.join(),
         v.winners && !v.lean && JSON.stringify([v.winners, v.swaps]),
       ].join('|');
-      if (now !== key) {
+      let fresh = now !== key;
+      if (fresh) {
         key = now;
         stage.dataset.p = v.phase;
         stage.dataset.g = v.game || '';
+        // the same scene again, because the phone was turned round: what is typed but not sent stays
+        const typed = built === step + shape ? Array.from(stage.querySelectorAll('input'), (x) => x.value) : [];
+        built = step + shape;
         stage.innerHTML = scene();
+        typed.forEach((x, i) => (stage.querySelectorAll('input')[i].value = x));
+        stage.classList.remove('many');
         stage.scrollTop = 0;
-        stage.hidden = !stage.firstChild;
+        hide(stage, !stage.firstChild);
       }
       const [mood, tone, big, small, button] = you(age),
         html = `<div class="me2 ${mood}">${root.Cast.svg(m.id, mood)}</div><div class="say">${big ? `<h2>${big}</h2>` : ''}${small ? `<p>${small}</p>` : ''}</div>${button || ''}`;
@@ -301,6 +342,7 @@
         const at =
           document.activeElement && dock.contains(document.activeElement) ? document.activeElement.dataset.a : '';
         low = html;
+        fresh = true;
         dock.innerHTML = html;
         dock.classList.toggle('busy', !!button);
         if (at) {
@@ -317,7 +359,11 @@
           s.innerHTML = k ? BURST + root.Cast.svg(m.id, mood, true) : '';
         }
       }
-      dock.hidden = !big && !button;
+      hide(dock, !big && !button);
+      if (fresh) {
+        const has = PARTS.filter((k) => $(k === 'gifts6' ? '.gifts2 li:nth-child(6)' : '.' + k)).join(' ');
+        if (el.dataset.has !== has) el.dataset.has = has;
+      }
       live(age); // after the lower half, because a game may write into its own button there
       if (el.dataset.tone !== tone) el.dataset.tone = tone;
       {
@@ -344,7 +390,7 @@
       );
       el.classList.toggle('hot', m.v.left != null && m.v.left < 5500);
       put('.hush', v.paused ? t('paused') : '');
-      $('.hush').hidden = !v.paused;
+      hide($('.hush'), !v.paused);
       feel(tone);
       was = { tone, starts: !!soon(), won: !!(m.w && m.w.prize) || !!m.won };
     }
@@ -365,6 +411,26 @@
     } else el.inert = true;
     return {
       render,
+      /* what this press will change for this guest, shown until the server has answered. The game says it in `hope` */
+      expect(a) {
+        const f = m && playing() && playing().hope;
+        wish = a.type === 'answer' && m.w ? { w: { ...m.w, risk: a.risk } } : (f && f(a, m)) || null;
+        return wish;
+      },
+      forget(x) {
+        if (x === wish) wish = null;
+      },
+      /* true while a button waits for this guest and the server has no press yet */
+      owes() {
+        const g = v && !v.paused && !soon() && playing();
+        return !!g && ['full', 'act'].includes(g.shape(v, sure)) && (!g.todo || !!g.todo(v, sure));
+      },
+      /* True while the scene changes by its age alone, such as a drum roll, until it was drawn once after that. A page in the
+         background is woken once a second at most, and may miss the end. Otherwise only news and the seconds draw it again */
+      moving() {
+        const ms = v && playing() && (playing().lasts || {})[v.phase];
+        return !!ms && drawn < ms + 300;
+      },
       relang() {
         key = low = '';
       },

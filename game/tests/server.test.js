@@ -1,0 +1,212 @@
+/* server/worker.js itself, with made-up lines and a made-up clock. 70 phones on Cloudflare's own program: tests/online.js */
+const test = require('node:test'),
+  assert = require('node:assert'),
+  { cloud, end, breath } = require('./server.js');
+
+/* a party of 6 with two rounds of this game, everyone here, and the host signed in */
+async function open(t, game = 'minority') {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1e12 });
+  const lines = [],
+    events = [], // what was written and what was sent, in order
+    begin = await cloud(lines, (d) => events.push({ saved: d.s.phase }));
+  let p = await begin();
+  const w = { p, lines, events, s: () => p.d.s };
+  /* Cloudflare stops a quiet server and starts it again at the next word. Only the lines and what was written stay */
+  w.sleep = async () => {
+    w.p = p = await begin();
+  };
+  w.line = async (hello) => {
+    const x = end({
+      got: [],
+      send(text) {
+        const m = JSON.parse(text);
+        x.got.push(m);
+        events.push({ sent: m });
+      },
+      close(code) {
+        x.readyState = 2;
+        x.code = code;
+      },
+    });
+    lines.push(x);
+    x.say = (m) => p.webSocketMessage(x, JSON.stringify(m));
+    await x.say(hello);
+    while (!x.a) await breath();
+    await breath();
+    return x;
+  };
+  w.pass = async (ms) => {
+    for (; ms > 0; ms -= 100) {
+      t.mock.timers.tick(100);
+      await breath();
+    }
+  };
+  w.host = await w.line({ hello: 'host', key: 'key', me: 'host1' });
+  await w.host.say({
+    a: {
+      type: 'setup',
+      phones: true,
+      guests: ['A', 'B', 'C', 'D', 'E', 'F'],
+      rounds: [
+        { game, prizes: ['x'] },
+        { game, prizes: ['y'] },
+      ],
+      quiz: { ask: 'Q', unit: 'u', answer: 5 },
+    },
+  });
+  for (const g of p.d.s.guests) await w.host.say({ a: { type: 'here', id: g.id, on: true } });
+  w.next = () => w.host.say({ a: { type: 'next', turn: p.d.turn } });
+  w.phone = (id, me = 'phone' + id) => w.line({ hello: 'phone', code: p.d.codes[id], me });
+  return w;
+}
+const answers = (x) => x.got.filter((m) => m.ok).map((m) => m.ok);
+
+test('server: a press that comes twice counts once, and is answered twice', async (t) => {
+  const w = await open(t);
+  for (let i = 0; i < 2; i++) await w.host.say({ a: { type: 'add', name: 'New' }, n: 1 });
+  assert.equal(w.s().guests.length, 7);
+  await w.host.say({ a: { type: 'add', name: 'Other' }, n: 2 });
+  assert.equal(w.s().guests.length, 8);
+  // also when it comes again on a new line of the same page
+  const again = await w.line({ hello: 'host', key: 'key', me: 'host1' });
+  await again.say({ a: { type: 'add', name: 'Other' }, n: 2 });
+  assert.equal(w.s().guests.length, 8);
+  assert.deepEqual([answers(w.host), answers(again)], [[1, 1, 2], [2]]);
+});
+
+test('server: also when the server slept in between', async (t) => {
+  const w = await open(t);
+  await w.host.say({ a: { type: 'add', name: 'New' }, n: 1 });
+  for (const x of w.lines) x.readyState = 3; // and no line is left either
+  await w.sleep();
+  const again = await w.line({ hello: 'host', key: 'key', me: 'host1' });
+  await again.say({ a: { type: 'add', name: 'New' }, n: 1 });
+  assert.equal(w.s().guests.length, 7);
+  await again.say({ a: { type: 'add', name: 'Other' }, n: 2 });
+  assert.equal(w.s().guests.length, 8);
+});
+
+test('server: a press for another question is answered, and does not count', async (t) => {
+  const w = await open(t),
+    a = await w.phone(1);
+  await w.next();
+  await w.next();
+  assert.equal(w.s().phase, 'pick');
+  const { turn } = a.got.findLast((m) => m.turn);
+  assert.equal(turn, w.p.d.turn);
+  await a.say({ a: { type: 'pick', choice: 1, turn: turn - 1 }, n: 1 });
+  assert.equal(w.s().g.picks[1], undefined);
+  await a.say({ a: { type: 'pick', choice: 1, turn }, n: 2 });
+  assert.equal(w.s().g.picks[1], 1);
+  assert.deepEqual(answers(a), [1, 2]);
+});
+
+test('server: the same page on a new line takes the place of the old one, and the guest was never gone', async (t) => {
+  const w = await open(t),
+    a = await w.phone(1),
+    other = await w.phone(1, 'tablet'); // a second device with the same code stays
+  const b = await w.phone(1);
+  assert.equal(a.code, 4000);
+  a.readyState = 3;
+  w.p.webSocketClose(a, 4000);
+  await w.pass(8000);
+  assert.equal(w.s().guests[0].phone, 'on');
+  assert.deepEqual([other.readyState, b.readyState], [1, 1]);
+});
+
+test('server: a phone that is silent for long is let go, and one that asks is not', async (t) => {
+  const w = await open(t),
+    dead = await w.phone(1),
+    good = await w.phone(2);
+  for (let i = 0; i < 8; i++) {
+    await w.pass(10000);
+    good.pinged = new Date();
+  }
+  await w.phone(3); // somebody joins, a good moment to look
+  await w.pass(6000);
+  assert.deepEqual(
+    w.s().guests.slice(0, 3).map((g) => g.phone), // prettier-ignore
+    ['off', 'on', 'on'],
+  );
+  assert.equal(dead.code, 4002);
+});
+
+test('server: what the clock settles is written down before anybody is told', async (t) => {
+  const w = await open(t);
+  for (let id = 1; id <= 6; id++) await w.phone(id);
+  await w.next();
+  await w.next();
+  await w.pass(1000);
+  w.events.length = 0;
+  await w.pass(20000);
+  assert.equal(w.s().phase, 'reveal');
+  const phase = (m) => (m.v || (m.d && m.d.view) || {}).phase,
+    saved = w.events.findIndex((e) => e.saved === 'reveal'),
+    told = w.events.findIndex((e) => e.sent && phase(e.sent) === 'reveal');
+  assert.ok(saved >= 0 && told >= 0 && saved < told, `written ${saved}, told ${told}`);
+});
+
+test('server: a press that comes back while the host holds the game counts', async (t) => {
+  for (const [game, wait, a, done] of [
+    ['minority', 1000, { type: 'pick', choice: 1 }, (g) => g.picks[1] === 1],
+    ['guess', 1000, { type: 'guess', n: 7 }, (g) => g.guess[1].n === 7],
+    ['sell', 9000, { type: 'sell' }, (g) => !!g.sold[1]],
+    ['stop', 9000, { type: 'stop', ms: 8500 }, (g) => g.stops[1] === 8500], // its clock went on while the game stood still
+  ]) {
+    t.mock.timers.reset();
+    const w = await open(t, game);
+    await w.phone(1);
+    await w.next();
+    await w.next();
+    await w.pass(wait);
+    if (game === 'stop') w.s().g.target = 9000;
+    await w.host.say({ a: { type: 'pause' } });
+    await w.pass(3000);
+    const again = await w.phone(1);
+    await again.say({ a: { ...a, turn: w.p.d.turn }, n: 1 });
+    assert.ok(done(w.s().g), game);
+    w.p.d = null;
+  }
+});
+
+test('server: on a new line a sale has the price that the phone showed when it was pressed', async (t) => {
+  const w = await open(t, 'sell'),
+    old = await w.phone(1),
+    good = await w.phone(2);
+  await w.next();
+  await w.next();
+  await w.pass(14000);
+  const sale = (beat) => ({ a: { type: 'sell', beat, turn: w.p.d.turn }, n: 1 }),
+    beat = w.p.d.s.g.path.length && Math.floor((w.s().t - w.s().g.openAt) / 250);
+  assert.ok(beat > 25);
+  old.readyState = 3;
+  const again = await w.phone(1);
+  await again.say(sale(beat - 16)); // four seconds ago
+  assert.equal(w.s().g.sold[1].p, w.s().g.path[beat - 16]);
+  // a phone whose line was never gone cannot choose an older price
+  await w.pass(4000);
+  const now = Math.floor((w.s().t - w.s().g.openAt) / 250);
+  await good.say(sale(now - 16));
+  assert.equal(w.s().g.sold[2].p, w.s().g.path[now - 3]);
+});
+
+test('server: the same when it is a press that finds the time to be up', async (t) => {
+  const w = await open(t);
+  for (let id = 1; id <= 6; id++) await w.phone(id);
+  await w.next();
+  await w.next();
+  const a = w.lines.at(-1);
+  while (w.s().g.endsAt - w.s().t > 100) await w.pass(100);
+  w.events.length = 0;
+  Date.now = (
+    (now) => () =>
+      now() + 150
+  )(Date.now); // the next beat is late, and the press comes first
+  await a.say({ a: { type: 'pick', choice: 1, turn: w.p.d.turn }, n: 1 });
+  assert.equal(w.s().phase, 'reveal');
+  const told = () => w.events.findIndex((e) => e.sent && ((e.sent.v || (e.sent.d && e.sent.d.view) || {}).phase) === 'reveal'), // prettier-ignore
+    saved = () => w.events.findIndex((e) => e.saved === 'reveal');
+  await w.pass(300);
+  assert.ok(saved() >= 0 && told() >= 0 && saved() < told(), `written ${saved()}, told ${told()}`);
+  assert.ok(w.lines.slice(1).every((x) => x.got.some((m) => m.v && m.v.phase === 'reveal')), 'everyone hears of it'); // prettier-ignore
+});

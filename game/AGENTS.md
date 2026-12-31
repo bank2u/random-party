@@ -18,15 +18,19 @@ Shared code. It must not name a game, and a test checks that:
 | `js/solo.js`, `css/solo.css` | A guest's phone, with or without a big screen |
 | `js/host.js`, `css/host.css` | The host's desk |
 | `js/setup.js` | The host's Set up page |
+| `js/lists.js`, `js/xlsx.js` | Guests and prizes as lines of text and as two Excel sheets, and the Excel file itself |
+| `js/checkin.js`, `css/checkin.css` | The page for the people at the door |
 | `js/text.js` | Shared words, `[English, Thai]` |
 | `js/cast.js` | The characters and who gets which. Read `CAST.md` before drawing |
 | `js/fx.js` | Paper bits and sound |
 | `js/main.js`, `js/coach.js`, `js/sample.js` | Only the trial: the page, the tips while practising, the made-up guests and evening |
 | `css/game.css` | Colours, the trial's page, and shared pieces of the big screen |
-| `js/live.js` | Only the real party: signing in, joining again after a lost signal |
-| `server/worker.js`, `wrangler.jsonc`, `.assetsignore` | The server: one Durable Object holds the party. The last file lists what is served |
+| `js/live.js` | Only the real party: signing in, what comes from the server and goes to it |
+| `js/line.js` | Only the real party: the line to the server. When it is dead, a new one, and presses that are never lost. No DOM and no timers, so tests give it a made-up clock |
+| `js/whole.js` | Only the real party: loads the page again when one of its files did not arrive |
+| `server/worker.js`, `wrangler.jsonc`, `.assetsignore`, `_headers` | The server: one Durable Object holds the party. `.assetsignore` lists what is served, `_headers` how long a phone keeps it |
 
-Pages: `index.html` is the trial. `play.html`, `host.html` and `screen.html` are the real party. The game tags between the marks on each page are written by `node game/tools/games.js`.
+Pages: `index.html` is the trial. `play.html`, `host.html`, `screen.html` and `checkin.html` are the real party. The game tags between the marks on each page are written by `node game/tools/games.js`.
 
 ## How data flows
 
@@ -38,6 +42,7 @@ Pages: `index.html` is the trial. `play.html`, `host.html` and `screen.html` are
 | `show` | the stage on every phone when there is no big screen, cut from `view` |
 | `mine` | one phone: only its own guest |
 | `desk` | the host |
+| `door`, in `server/worker.js` | the check-in page: guests and their codes, nothing about the draw |
 
 Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `offer`, `settled`, and at last `end`.
 
@@ -49,12 +54,43 @@ A phone has one of four shapes: `full` (the whole display is the button), `act` 
 
 - A result is settled and saved before anything about it shows. `view`, `show`, `mine` and `desk` never hint at one. Tests check this.
 - The host cannot see a result early or choose a winner. Whoever writes the closest guess question knows its answer and must not play that round. Drawing again for an absent winner is written in the history.
-- A guest wins at most once. Whoever has no phone, lost the signal or was too late is played by the board.
+- A guest wins at most once.
+- **The board plays only for a guest without a phone.** Whoever has one and presses nothing in time gives up the round, also when the signal was lost. The one exception: in Sell at the top, whoever still holds the share and is connected gets the closing price. `Engine.byBoard`, `Engine.lost` and `Engine.giveUp` say who is who.
 - A phone can act only for its own guest. With a big screen it is sent nothing about others.
-- A slow signal costs nobody anything: send what the phone was showing, not when the server heard it. A phone that drops has 5 seconds to come back before the board plays for it.
+- A slow signal costs nobody anything: send what the phone was showing, not when the server heard it. A phone that drops may be back at any moment before the time is up, and what was pressed meanwhile counts. The host is told who is lost, and can add time, hold the game, or let the board play for a guest whose phone is dead.
 - Erasing needs `RESET` typed.
+- Staff numbers and departments go to the host and the door only, never to a phone or the big screen. Tests check this.
+- An Excel file is read in the browser. It is never sent, and no Excel file is in the repository: the example is made by `js/lists.js`.
 - No network requests in the trial, and it opens from `file://`: classic scripts, no modules, own fonts.
 - Raise `VERSION` in `js/engine.js` when the saved state changes shape. A running party then starts its draw over, with guests, codes and check-ins kept, so never merge such a change on the day.
+
+## The line to the server
+
+Venue wifi drops people without a word: the browser still says the line is open. Before this was built, a phone needed 28 seconds to notice, and the press was lost.
+
+- **A dead line is found by asking.** After 2 seconds of silence while a game runs, 5 at rest, `js/line.js` sends `ping`. No answer within four times the usual time opens a second line next to the first, and whichever speaks first is the line. So a wrong guess costs nothing on a slow network. Cloudflare answers `ping` by itself, without waking the server.
+- **A press counts once, never twice, and is not lost.** Each has a number `n`. The page keeps it until the server says `{"ok":n}` and sends it again on a new line. The server saves the last number of each page together with the party, so this also holds when the server starts again. A phone keeps a press for a minute, longer than any question is open. The desk and the check-in page keep theirs for two minutes, except what moves the show: ten seconds.
+- **A late press never lands on another question.** Everything a phone sends carries the `turn` it was looking at, and the server refuses it when the scene has changed.
+- **One line opens at a time.** A browser lets a second one wait while the first is still opening, so `js/line.js` closes a stuck one before it tries again. Measured: without this a phone needed 16 seconds after the signal was back.
+- **A press counts with what was on the phone when it was made**: the price in Sell at the top, the time in Stop the clock. It counts too when it arrives while the host holds the game, because the host holds it for that phone.
+- **A press shows at once.** `phone.hope` says what it will change. The server's answer then takes its place, or takes it back.
+- **The server lets go of every page that is silent for 75 seconds.** It looks when a page joins, when the host goes on, and every 10 seconds while a game runs. Whatever stands in for a page in a test must therefore send `ping` too.
+- **Waiting times belong in `js/line.js` only**, at its top. Do not add a second reconnect somewhere else.
+
+`node tools/test.js line` runs `tests/line.test.js` (the rules, made-up clock), `tests/server.test.js` (the server's side), `tests/chaos.test.js` (whole evenings where lines die, phones sleep and the server starts again) and `tests/weak.js` (a real page on a line that is slow or dies). Measured with 70 phones, the server is busy about 0.5% of the time and a message is about 1 KB, so there is nothing to win by making those smaller.
+
+## Smooth on every phone
+
+Guests bring what they have, so the slowest phone in the room sets the pace. The floor is iOS 15 and Chrome 88.
+
+- **Nothing newer than the floor in the files of `play.html`.** A test looks for the usual ones. No `:has()`: use a class, or `data-has` on `.solo`, which `js/solo.js` fills from its list `PARTS`. No bare `cqw`, `cqh`: use `var(--cw)`, `var(--ch)`. Write `vh` before `dvh`, and `transform`, not `translate` alone.
+- **Write to the page only when something changed.** `kit.put`, `kit.text` and `hidden` compare first. Setting the same value again still costs a look at the whole page.
+- **Let the browser move things.** Animate `transform` and `opacity` only. For sizes that change use `kit.slide`.
+- **At rest a phone does nothing.** It draws on a message, twice a second while time runs, and for as long as `phone.lasts` says. A loop of your own must stop once there is nothing to see.
+- **A character is drawn into the page the first time it is used**, by `Cast.use`. Do not put all of them in.
+- **While time runs the server tells everyone together**, five times a second. Only the phone that pressed is answered at once.
+
+`node game/tests/perf.js [phone,screen,host] [games] [folder of another copy of game/]` plays a round to a slowed-down browser and prints the work for each second. Run it before and after, on the same machine with nothing else running. Compare the ALL line and the longest task.
 
 ## Look
 

@@ -3,7 +3,7 @@
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
-  const VERSION = 5; // raise it whenever the saved state changes shape: an older save cannot be played on
+  const VERSION = 7; // raise it whenever the saved state changes shape: an older save cannot be played on
   const TIME = { offer: 10000, more: 10000 };
   const { Games } = root;
   const game = (s) => Games.rules[s.rounds[s.r].game];
@@ -46,8 +46,11 @@
       guests: guests.map((p, i) => ({
         id: i + 1,
         name: p.name,
+        staff: p.staff || '', // staff and dept are for the desk alone, to tell two guests apart
+        dept: p.dept || '',
         here: p.here !== false,
         phone: p.phone || 'on',
+        noPhone: !!p.noPhone, // said so at the desk, so nobody waits for one
         won: null,
         got: false,
       })),
@@ -61,6 +64,17 @@
   const named = (n, since) =>
     since < NAMES.wait ? 0 : Math.min(n, 1 + Math.floor((since - NAMES.wait) / Math.min(NAMES.each, NAMES.all / n)));
   const need = (s) => Math.min(s.rounds[s.r].prizes.length, s.g.pool.length);
+  /* The board plays only for a guest who has no phone. Whoever has one gets what was pressed on it, and a lost signal
+     changes nothing about that: no press, no part in the round. */
+  const byBoard = (s, id) => {
+    const p = guest(s, id);
+    return p.phone === 'none' || (p.phone === 'off' && !!p.noPhone);
+  };
+  const lost = (s, id) => guest(s, id).phone === 'off' && !byBoard(s, id);
+  /* these gave up the round. Why is kept for their phones and for the host */
+  function giveUp(s, ids) {
+    for (const id of ids) s.g.skip[id] = lost(s, id) ? 'lost' : 'late';
+  }
 
   /* again: a practice is over, and the same round opens as if it never happened */
   function openRound(s, again) {
@@ -71,6 +85,7 @@
       pool,
       alive: pool.slice(),
       auto: {},
+      skip: {}, // who gave up the round, and why: late or lost
       line: null, // the game's result: everyone, best first
       winners: [],
       shown: 0,
@@ -193,14 +208,14 @@
   /* a: { type, id, ... }. Returns false when the action is not allowed now. */
   function act(s, a, rng) {
     const g = s.g,
-      p = a.id != null ? guest(s, a.id) : null,
-      live = g && !s.paused;
+      p = a.id != null ? guest(s, a.id) : null;
     switch (a.type) {
       case 'next':
         return a.demo ? rehearse(s, rng) : next(s, rng);
       case 'pause':
         if (s.phase === 'lobby' || s.phase === 'end') return false;
         s.paused = !s.paused;
+        if (g) g.held = true; // the clock of a phone without a signal went on
         return true;
       case 'more':
         if (!g || !g.endsAt) return false;
@@ -217,15 +232,21 @@
         s.rounds[a.round].game = a.game;
         return true;
       case 'add': {
-        const name = String(a.name || '')
-          .trim()
-          .slice(0, 40);
+        const text = (x, n) =>
+            String(x || '')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, n),
+          name = text(a.name, 40);
         if (!name) return false;
         s.guests.push({
           id: Math.max(0, ...s.guests.map((x) => x.id)) + 1,
           name,
+          staff: text(a.staff, 20),
+          dept: text(a.dept, 40),
           here: true,
           phone: 'none',
+          noPhone: false,
           won: null,
           got: false,
         });
@@ -234,12 +255,14 @@
       }
       case 'here':
         if (!p || p.won) return false;
+        if (p.here !== !!a.on) note(s, a.on ? 'log_arrived' : 'log_left', p.name);
         p.here = !!a.on;
-        note(s, a.on ? 'log_arrived' : 'log_left', p.name);
+        p.noPhone = p.here && !!a.noPhone && p.phone !== 'on';
         return true;
       case 'phone':
         if (!p) return false;
         p.phone = a.on;
+        if (a.on === 'on') p.noPhone = false;
         return true;
       case 'got':
         if (!p || !p.won) return false;
@@ -262,11 +285,11 @@
         return true;
       }
       case 'answer':
-        if (!live || s.phase !== 'offer' || !g.winners.some((w) => w.id === a.id)) return false;
+        if (!g || s.phase !== 'offer' || !g.winners.some((w) => w.id === a.id)) return false;
         g.answers[a.id] = !!a.risk;
         return true;
       case 'redraw': {
-        if (!live || !['winners', 'offer', 'settled'].includes(s.phase)) return false;
+        if (!g || s.paused || !['winners', 'offer', 'settled'].includes(s.phase)) return false;
         const w = g.winners.find((x) => x.id === a.id);
         if (!w || (p.got && p.won)) return false;
         const id = substitute(s);
@@ -282,10 +305,11 @@
         return true;
       }
       default: {
-        // a guest's move in the game
-        if (!live || !g.alive.includes(a.id)) return false;
+        // A guest's move in the game. Also while the host holds it: the buttons are covered then, so this was pressed
+        // before, or on a phone without a signal, and the host holds the game for exactly that phone
+        if (!g || !g.alive.includes(a.id)) return false;
         const { moves } = game(s);
-        return Object.hasOwn(moves, a.type) && moves[a.type](s, a, rng);
+        return Object.prototype.hasOwnProperty.call(moves, a.type) && moves[a.type](s, a, rng);
       }
     }
   }
@@ -379,6 +403,7 @@
       w: win ? { prize: win.prize, risk: win.risk } : null,
       pool: !!g && g.pool.includes(id),
       auto: !!g && !!(g.auto || {})[id],
+      skip: (g && (g.skip || {})[id]) || null,
       risked: !!v.swaps && v.swaps.some((x) => x.from === id),
       ...(rules ? rules.mine(s, id, v, own) : {}),
     };
@@ -390,7 +415,7 @@
       g =
         s.g &&
         Object.fromEntries(
-          ['pool', 'answers', 'endsAt', ...(s.phase === 'end' ? [] : game(s).desk(s))]
+          ['pool', 'answers', 'endsAt', 'skip', ...(s.phase === 'end' ? [] : game(s).desk(s))]
             .filter((k) => s.g[k] !== undefined)
             .map((k) => [k, s.g[k]]),
         );
@@ -434,6 +459,9 @@
     waiting,
     need,
     guest,
+    byBoard,
+    lost,
+    giveUp,
     note,
     shuffle,
     spread,

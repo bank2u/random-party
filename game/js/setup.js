@@ -3,13 +3,9 @@
   'use strict';
   const T = root.Text,
     E = root.Engine,
+    { Lists: L, Xlsx } = root,
     t = (...a) => T.t(...a),
     { esc } = root.Screen;
-  const lines = (x) =>
-    x
-      .split(/\r?\n/)
-      .map((l) => l.replace(/\s+/g, ' ').trim())
-      .filter(Boolean);
   const blank = () =>
     ['minority', 'sell', 'minority', 'stop', 'guess'].map((game, i) => ({ game, slow: i > 2, prizes: [] }));
   let el,
@@ -17,6 +13,7 @@
     done,
     key = '',
     form = null,
+    report = null,
     waiting = false;
   const $ = (q) => el.querySelector(q);
 
@@ -37,16 +34,21 @@
       };
   }
   function counts() {
-    $('.many').textContent = t('setGuestsHow', lines(form.names).length);
+    const guests = L.guests(form.names),
+      twice = L.repeats(guests);
+    $('.many').textContent = t('setGuestsHow', guests.length);
+    $('.twice').textContent = twice.length
+      ? t('setTwice', twice.slice(0, 6).join(', ') + (twice.length > 6 ? ` +${twice.length - 6}` : ''))
+      : '';
     el.querySelectorAll('.round').forEach((r, i) => {
-      r.querySelector('.n').textContent = t('setPrizes', lines(form.rounds[i].text).length);
+      r.querySelector('.n').textContent = t('setPrizes', L.prizes(form.rounds[i].text).length);
     });
   }
   function draw(open, none) {
     const off = open ? '' : 'disabled',
       quiz = E.asks(form.rounds);
-    el.innerHTML = `${open ? '' : `<p class="locked">${t('setLocked')}</p>`}<form><fieldset ${off}>
-      <section><h2>${t('setGuests')}</h2><p class="many"></p><textarea id="names" rows="16" aria-label="${t('setGuests')}" spellcheck="false">${esc(form.names)}</textarea></section>
+    el.innerHTML = `${open ? '' : `<p class="locked">${t('setLocked')}</p>`}<div class="excel"><div><h2>${t('fileTitle')}</h2><p>${t('fileHow')}</p></div><button type="button" class="btn" data-get>${t(none && !form.names.trim() ? 'fileGet' : 'fileGetNow')}</button>${open ? `<button type="button" class="btn main" data-put>${t('filePut')}</button><input type="file" accept=".xlsx" hidden>` : ''}<div class="read" role="status">${told()}</div></div><form><fieldset ${off}>
+      <section><h2>${t('setGuests')}</h2><p class="many"></p><p class="twice" role="status"></p><textarea id="names" wrap="off" rows="16" aria-label="${t('setGuests')}" spellcheck="false">${esc(form.names)}</textarea></section>
       <section><div class="modes" role="radiogroup" aria-label="${t('modeH')}"><h2>${t('modeH')}</h2>${['screen', 'phones'].map((k) => `<label><input type="radio" name="mode" value="${k}" ${(k === 'phones') === form.phones ? 'checked' : ''}><b>${t('mode_' + k)}</b><span>${t('mode_' + k + 'How')}</span></label>`).join('')}</div><h2>${t('setRounds')}</h2>${form.rounds.map((r, i) => `<div class="round"><div><b>${i + 1}</b><select aria-label="${t('round', i + 1, form.rounds.length)}">${E.GAMES.map((g) => `<option value="${g}" ${g === r.game ? 'selected' : ''}>${t(g + '_name')}</option>`).join('')}</select><label><input type="checkbox" ${r.slow ? 'checked' : ''}> ${t('setSlow')}</label><button type="button" class="btn" data-drop="${i}">${t('setDrop')}</button></div><p class="n"></p><textarea rows="5" aria-label="${t('prizes')} ${i + 1}" spellcheck="false">${esc(r.text)}</textarea></div>`).join('')}<button type="button" class="btn" data-more>${t('setAdd')}</button>
       ${quiz ? `<div class="ask"><h2>${t('quizTitle')}</h2><label>${t('quizAsk')}<input id="ask" maxlength="120" value="${esc(form.quiz.ask)}"></label><label>${t('quizAnswer')}<input id="answer" inputmode="numeric" maxlength="11" value="${esc(form.quiz.answer)}"></label><label>${t('quizUnit')}<input id="unit" maxlength="24" value="${esc(form.quiz.unit)}"></label></div>` : ''}</section></fieldset>
       ${open ? `<div class="save"><button class="btn main">${t('setSave')}</button><p class="said" role="status"></p></div>` : ''}</form>
@@ -65,18 +67,44 @@
       }`;
     counts();
   }
+  /* what the last file held, and what to look at in it */
+  function told() {
+    if (!report) return '';
+    const say = ([k, ...a]) => esc(t(k, ...a)),
+      { bad, good, notes } = report;
+    return `<b class="${bad ? 'bad' : ''}">${say(bad || good)}</b>${notes.length ? `<ul>${notes.map((n) => `<li>${say(n)}</li>`).join('')}</ul>` : ''}`;
+  }
+  /* The file only fills the form. Nothing leaves this computer before Save. */
+  async function put(file, again) {
+    let notes = [];
+    try {
+      const got = L.fromSheets(await Xlsx.read(await file.arrayBuffer())),
+        { guests, prizes } = got;
+      notes = got.notes;
+      read();
+      if (!guests && !prizes) throw new Error(notes.length ? 'fileEmpty' : 'fileNoHead');
+      if (guests) form.names = guests.map(L.line).join('\n');
+      if (prizes)
+        form.rounds = prizes.map((list, i) => ({
+          ...(form.rounds[i] || { game: E.GAMES[0], slow: false }),
+          text: list.join('\n'),
+        }));
+      const n = [guests ? guests.length : 0, prizes ? prizes.flat().length : 0, prizes ? prizes.length : 0];
+      report = { good: [guests && prizes ? 'fileBoth' : guests ? 'fileOnlyGuests' : 'fileOnlyPrizes', ...n], notes };
+    } catch (e) {
+      report = { bad: [/^file[A-Z]/.test(e.message) ? e.message : 'fileBroken'], notes };
+    }
+    again();
+  }
+  const redraw = () => draw(true, !el.querySelector('.danger-zone'));
   function render(m) {
     const none = !!m.empty,
       open = none || m.d.phase === 'lobby',
-      now = JSON.stringify([
-        T.lang,
-        none,
-        open,
-        none ? 0 : [m.d.phones, m.d.rounds, m.d.quiz, m.d.guests.map((p) => p.name)],
-      ]);
+      now = JSON.stringify([T.lang, none, open, none ? 0 : [m.d.phones, m.d.rounds, m.d.quiz, m.d.guests.map(L.line)]]);
     if (now === key) return;
     if (waiting) {
       waiting = false;
+      report = null;
       key = now;
       done();
       return;
@@ -91,7 +119,7 @@
         }
       : {
           phones: m.d.phones,
-          names: m.d.guests.map((p) => p.name).join('\n'),
+          names: m.d.guests.map(L.line).join('\n'),
           rounds: m.d.rounds.map((r) => ({ ...r, text: r.prizes.join('\n') })),
           quiz: { ...m.d.quiz, answer: m.d.quiz.ask ? m.d.quiz.answer : '' },
         };
@@ -109,16 +137,28 @@
     el.addEventListener('change', (e) => {
       if (e.target.matches('select')) {
         read();
-        draw(true, !document.querySelector('.danger-zone'));
+        redraw();
       }
+      if (e.target.type === 'file' && e.target.files[0]) put(e.target.files[0], redraw);
     });
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
+      if (b && 'put' in b.dataset) return $('[type=file]').click();
+      if (b && 'get' in b.dataset) {
+        read();
+        return Xlsx.save(
+          L.toSheets(
+            L.guests(form.names),
+            form.rounds.map((r) => L.prizes(r.text)),
+          ),
+          'lucky-draw.xlsx',
+        );
+      }
       if (!b || !('drop' in b.dataset || 'more' in b.dataset)) return;
       read();
       if ('drop' in b.dataset) form.rounds.splice(+b.dataset.drop, 1);
       else form.rounds.push({ game: E.GAMES[0], slow: false, text: '' });
-      draw(true, !document.querySelector('.danger-zone'));
+      redraw();
     });
     el.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -131,8 +171,8 @@
         return;
       }
       read();
-      const guests = lines(form.names),
-        rounds = form.rounds.map((r) => ({ game: r.game, slow: r.slow, prizes: lines(r.text) })),
+      const guests = L.guests(form.names),
+        rounds = form.rounds.map((r) => ({ game: r.game, slow: r.slow, prizes: L.prizes(r.text) })),
         asks = E.asks(rounds);
       if (
         !guests.length ||
@@ -143,7 +183,12 @@
         $('.said').textContent = t('setNeed') + (asks ? '. ' + t('setNeedQuiz') : '');
         return;
       }
-      if (rounds.some((r) => r.prizes.length > 10) || guests.length > 150) {
+      const { MAX } = L;
+      if (
+        rounds.some((r) => r.prizes.length > MAX.prizes) ||
+        guests.length > MAX.guests ||
+        rounds.length > MAX.rounds
+      ) {
         $('.said').textContent = t('setTooMany');
         return;
       }

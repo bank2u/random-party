@@ -8,17 +8,20 @@
     bits = [],
     frame = 0,
     before = 0;
+  const FINE = 0.5; // the paper falls fast, so half the points are enough, and that is a quarter of the work
   function attach(canvas) {
     cv = canvas;
-    cv.width = 1920;
-    cv.height = 1080;
+    cv.width = 1920 * FINE;
+    cv.height = 1080 * FINE;
+    cv.hidden = true; // a sheet of glass over the whole picture costs something even when it is empty
     g = cv.getContext('2d');
   }
   function draw(now) {
     frame = 0;
     const dt = Math.min((now - before) / 1000 || 0, 0.05);
     before = now;
-    g.clearRect(0, 0, 1920, 1080);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cv.width, cv.height);
     bits = bits.filter((b) => b.y < 1120 && (b.life -= dt) > 0);
     for (const b of bits) {
       b.vy += 900 * dt;
@@ -28,15 +31,15 @@
       b.y += b.vy * dt;
       b.r += b.vr * dt;
       b.f += b.vf * dt;
-      g.save();
-      g.translate(b.x, b.y);
-      g.rotate(b.r);
-      g.scale(1, Math.cos(b.f));
+      const c = Math.cos(b.r) * FINE,
+        s = Math.sin(b.r) * FINE,
+        f = Math.cos(b.f);
+      g.setTransform(c, s, -s * f, c * f, b.x * FINE, b.y * FINE);
       g.fillStyle = b.c;
       g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      g.restore();
     }
     if (bits.length) frame = requestAnimationFrame(draw);
+    else cv.hidden = true;
   }
   function burst(x, y, count, power, spread) {
     if (calm.matches || !g) return;
@@ -58,6 +61,7 @@
         life: 4.5,
       });
     }
+    cv.hidden = false;
     if (!frame) {
       before = performance.now();
       frame = requestAnimationFrame(draw);

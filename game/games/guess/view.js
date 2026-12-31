@@ -58,7 +58,8 @@
     },
     live(v, m, { $, put, shape, own }) {
       if (v.count != null) put('.sum', T.num(v.count));
-      put('.whose', t(v.phase === 'answer' && v.named < v.n ? 'namesComing' : 'guess_all_closestList'));
+      if (v.board)
+        put('.whose', t(v.phase === 'answer' && v.named < v.board.length ? 'namesComing' : 'guess_all_closestList'));
       if (v.phase !== 'guess') return;
       put(
         '.tally2',
@@ -72,10 +73,11 @@
       if (f && !own && m.guess && f.n.value !== String(m.guess.n)) f.n.value = m.guess.n;
       if (f) f.classList.toggle('sent', !!m.guess && typed(f.n.value) === String(m.guess.n));
     },
-    you(v, m, { look, lost }) {
+    you(v, m, { look, lost, gaveUp }) {
       const p = v.phase,
         said = m.guess ? t('guess_all_youGuessed', T.num(m.guess.n)) : '';
       if (p === 'guess') return m.guess ? ['happy', '', ''] : ['idle', '', ''];
+      if (!m.guess) return ['out', '', ...gaveUp];
       if (p === 'locked') return ['nervous', '', said, v.lean ? look : t('watchCount')];
       if (p === 'roll')
         return m.top
@@ -85,6 +87,7 @@
       return m.top ? ['nervous', '', said, t('yourNameSoon')] : ['out', '', said, lost];
     },
     todo: (v, m) => v.phase === 'guess' && m.pool && !m.guess,
+    hope: (a) => (/^\d+$/.test(a.n) ? { guess: { n: +a.n } } : null),
     wire(el, { act, again }) {
       const key = (b) => {
         const n = el.querySelector('.ask2').n;
@@ -136,10 +139,10 @@
     say(v, g, me, go) {
       if (v.phase !== 'roll' && v.phase !== 'answer') return;
       const top = root.Games.rules.guess.top(g, me, v.count, v.n),
-        mine = T.num(g.guess[me].n);
+        mine = g.guess[me] ? T.num(g.guess[me].n) : '–';
       return v.phase === 'roll'
         ? [t(top ? 'guess_all_youAreClose' : 'guess_all_othersAreCloser'), t('guess_all_youGuessed', mine)]
-        : v.named < v.n
+        : v.named < v.board.length
           ? [t('namesComing'), t('guess_all_youGuessed', mine)]
           : [t(top ? 'guess_coach_won' : 'coach_lost'), t('guess_coach_result', mine, T.num(v.count)), go];
     },

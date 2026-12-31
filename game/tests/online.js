@@ -19,8 +19,9 @@ const [url, key, folder, some, mode] = process.argv.slice(2),
 const join = (hello, on, origin = url) => {
   const w = new WebSocket(wsUrl, { headers: { Origin: origin } });
   w.onopen = () => w.send(JSON.stringify(hello));
-  w.onmessage = (e) => on(JSON.parse(e.data), w);
+  w.onmessage = (e) => e.data !== 'pong' && on(JSON.parse(e.data), w);
   w.onerror = () => {};
+  setInterval(() => w.readyState === 1 && w.send('ping'), 15000).unref(); // as js/line.js does: the server lets go of a page that is silent
   return w;
 };
 /* One limit for every wait, and a long one: it costs nothing until something is broken. If a wait fails, the thing never
@@ -35,7 +36,9 @@ const until = async (f, what) => {
     await nap(60);
   }
 };
-const SECRET = ['"line"', '"path"', '"autoAt"', '"goal"', '"res"'];
+const SECRET = ['"line"', '"path"', '"autoAt"', '"goal"', '"res"'],
+  PRIVATE = ['"staff"', '"dept"', 'D-only'], // for the desk, never for a phone
+  DOOR = 'door-key'; // CHECKIN_KEY, as tools/test.js sets it
 
 /* one simulated guest: plays what it is shown, like a person with a phone */
 function bot(code, seen) {
@@ -101,9 +104,11 @@ function bot(code, seen) {
       refused({ hello: 'host', key: 'nope' }),
       refused({ hello: 'screen' }),
       refused({ hello: 'phone', code: 'AAAAAAAA' }),
+      refused({ hello: 'checkin', key: 'nope' }),
+      refused({ hello: 'host', key: DOOR }),
       refused({ hello: 'host', key }, 'https://elsewhere.example'),
     ]),
-    ['key', 'key', 'code', null],
+    ['key', 'key', 'code', 'key', 'key', null],
   );
 
   const host = await page(1280, 800);
@@ -120,25 +125,53 @@ function bot(code, seen) {
     await host.click('[data-wipe=erase] button');
     await until(async () => !(await host.locator('[data-wipe=erase]').count()), 'an empty server');
   }
-  await host.click('#setup .main');
+  await host.click('.save .main');
   assert.notEqual(await host.textContent('.said'), '');
   if (alone) await host.check('[value=phones]');
-  await host.fill('#names', Array.from({ length: N + 3 }, (_, i) => 'แขก ' + (i + 1)).join('\n'));
-  while ((await host.locator('.round').count()) > games.length) await host.locator('.round [data-drop]').last().click();
-  for (const [i, g] of games.entries()) {
-    await host.locator('.round select').nth(i).selectOption(g);
-    await host
-      .locator('.round textarea')
-      .nth(i)
-      .fill(Array.from({ length: COUNT[i] }, (_, k) => `ของ ${i + 1}.${k + 1}`).join('\n'));
-  }
+  await host.locator('.round [data-drop]').last().click();
+  // the example file goes out and comes back: its rows are not guests
+  const upload = async (buffer) => {
+    await host.evaluate(() => (document.querySelector('.read').textContent = ''));
+    await host.setInputFiles('[type=file]', { name: 'party.xlsx', mimeType: 'application/octet-stream', buffer });
+    await until(async () => (await host.textContent('.read')) !== '', 'the file to be read');
+    return host.textContent('.read');
+  };
+  const [example] = await Promise.all([host.waitForEvent('download'), host.click('[data-get]')]);
+  const fs = require('node:fs');
+  assert.match(await upload(fs.readFileSync(await example.path())), /ยังไม่มีรายชื่อ.*ข้ามแถวตัวอย่าง.*6/);
+  assert.equal(await host.inputValue('#names'), '');
+  await host.click('[data-more]'); // clears nothing that was read
+  assert.notEqual(await host.textContent('.read'), '');
+  // the real one
+  const file2 = await host.evaluate(
+    async ([n, count]) => {
+      const guests = Array.from({ length: n }, (_, i) => [String(i + 1).padStart(4, '0'), 'แขก ' + (i + 1), 'D-only']),
+        gifts = count.flatMap((c, r) => [
+          [r + 1, 'ร่ม', 2],
+          ...Array.from({ length: c - 2 }, (_, k) => [r + 1, `ของ ${r + 1}.${k + 1}`, '']),
+        ]);
+      const blob = Xlsx.write([
+        { name: 'แขก', widths: [9, 9, 9], text: [0], rows: [['รหัสพนักงาน', 'ชื่อ-นามสกุล', 'แผนก'], ...guests] },
+        { name: 'ของรางวัล', widths: [9, 9, 9], rows: [['รอบ', 'ของรางวัล', 'จำนวน'], ...gifts] },
+      ]);
+      return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    },
+    [N + 3, COUNT],
+  );
+  assert.equal(
+    await upload(Buffer.from(file2)),
+    `อ่านได้ แขก ${N + 3} คน ของ ${total} ชิ้น ${games.length} รอบ ตรวจด้านล่างแล้วกดบันทึก`,
+  );
+  assert.ok((await host.inputValue('#names')).startsWith('0001 | แขก 1 | D-only\n'));
+  assert.equal(await host.locator('.round').count(), games.length);
+  for (const [i, g] of games.entries()) await host.locator('.round select').nth(i).selectOption(g);
   if (await host.isVisible('#ask')) {
     await host.fill('#ask', 'รวมกี่ปี?');
     await host.fill('#answer', '512');
     await host.fill('#unit', 'ปี');
   }
   await shot(host, 'setup');
-  await host.click('#setup .main');
+  await host.click('.save .main');
   await until(() => host.isVisible('#host'), 'the desk after saving');
   log('set up');
 
@@ -171,12 +204,60 @@ function bot(code, seen) {
   await nap(300);
   const order = (a) => boss.send(JSON.stringify({ a }));
   for (let id = 2; id <= N; id++) order({ type: 'here', id, on: true });
+  // the check-in page, with its own password: find, tap, and the QR is there
+  const door = await page(820, 1100);
+  await door.goto(url + '/checkin');
+  await door.fill('#cred', DOOR);
+  await door.press('#cred', 'Enter');
+  await until(() => door.isVisible('.folks'), 'the check-in page');
+  const is = (id) => desk.d.guests[id - 1];
+  await until(() => is(N).here, 'everyone else to be here');
+  assert.equal(await door.locator('.folks button').count(), 3, 'it opens with those who are still to come');
+  await shot(door, 'door');
+  await door.fill('#find', String(N + 1).padStart(4, '0'));
+  await door.press('#find', 'Enter');
+  await until(() => door.isVisible('#qr'), 'the QR at the door');
+  await shot(door, 'door-qr');
+  assert.equal((await door.textContent('#qr .code')).replace(/\s/g, ''), desk.codes[N + 1]);
+  await until(() => is(N + 1).here, 'the guest to be here');
+  await door.click('[data-undo]');
+  await until(() => !is(N + 1).here, 'the undo');
+  await door.fill('#find', 'แขก ' + (N + 2));
+  await door.click('.folks button');
+  await door.click('[data-no-phone]');
+  await until(() => is(N + 2).noPhone, 'no phone');
+  assert.equal(await door.inputValue('#find'), '', 'ready for the next one');
+  await door.click('[data-f=here]');
+  await door.locator('.folks button', { hasText: 'แขก ' + (N + 2) }).click();
+  await door.click('[data-undo]');
+  await until(() => !is(N + 2).here, 'the second undo');
+  // it may do nothing else, and neither the clicker nor one press at the desk opens the evening
+  const sly = join({ hello: 'checkin', key: DOOR }, (m, w) => {
+    if (m.c)
+      for (const a of [
+        { type: 'next', turn: desk.turn },
+        { type: 'erase', word: 'RESET' },
+        { type: 'mode', phones: !alone },
+      ])
+        w.send(JSON.stringify({ a }));
+    if (m.c) assert.ok(!/"rounds"|"quiz"|"line"/.test(JSON.stringify(m)));
+  });
+  const early = join({ hello: 'screen', key }, (m, w) => w.send(JSON.stringify({ a: { type: 'next', turn: m.turn } })));
+  await host.click('#go');
+  await until(() => host.isVisible('#ready'), 'the question before round 1');
+  await shot(host, 'ready');
+  await host.click('#ready [value=no]');
+  await nap(400);
+  assert.equal(desk.d.phase, 'lobby');
+  assert.equal(desk.d.phones, alone);
+  sly.close();
+  early.close();
   let leaks = 0;
   const names = desk.d.guests.map((p) => p.name);
   const bots = Array.from({ length: N - 1 }, (_, i) =>
     bot(desk.codes[i + 2], (b, m, text) => {
       if (
-        SECRET.some((k) => text.includes(k)) ||
+        [...SECRET, ...PRIVATE].some((k) => text.includes(k)) ||
         (!alone && (names.some((n) => n !== m.p.name && text.includes('"' + n + '"')) || text.includes('"count"')))
       )
         leaks++;
@@ -298,13 +379,12 @@ function bot(code, seen) {
   await shot(screen, 'screen-end');
   await shot(host, 'host-end');
   const [file] = await Promise.all([host.waitForEvent('download'), host.click('#results')]);
-  assert.equal(
-    require('node:fs')
-      .readFileSync(await file.path(), 'utf8')
-      .trim()
-      .split('\r\n').length,
-    total + 1,
+  const winners = await host.evaluate(
+    async (bytes) => (await Xlsx.read(new Uint8Array(bytes).buffer))[0].rows.map((r) => r.cells),
+    [...fs.readFileSync(await file.path())],
   );
+  assert.equal(winners.length, total + 1);
+  assert.match(winners[1].slice(2, 5).join(), /^00\d\d,แขก \d+,D-only$/);
   const most = Math.max(...bots.map((b) => b.count)),
     kb = Math.max(...bots.map((b) => b.bytes)) / 1024;
   log(`busiest phone: ${most} messages, ${kb.toFixed(0)} KB`);

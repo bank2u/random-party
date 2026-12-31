@@ -29,6 +29,15 @@ They share nothing. A change to one never touches the other.
 - `main` is live at https://bank2u.github.io/random-party/ about a minute after a merge. Work on a branch, and merge only when the owner asks. "pub" means open a pull request, merge it, then check the live site. Merge only when the checks of that very commit are green and the branch holds the latest `main`.
 - Do not bring back a game or an idea that `docs/decisions.md` lists as dropped.
 
+### How larger work is run
+
+The owner asked for this. One main agent runs the work and keeps everything going the same way:
+
+1. Write the list of tasks first, in Thai, and keep it up to date. One goal for each task.
+2. Fix one cause at a time, and prove it (see "When a test fails").
+3. Before saying it is done, have a fresh sub-agent look for bugs in the whole change, read-only. Confirm each finding before you act on it.
+4. After each step tell the owner in a few short lines: what is done, what is next, what needs a decision. Do not wait for the end.
+
 ## Language and tokens
 
 - Docs, code comments, commits and sub-agent prompts: English.
@@ -56,7 +65,7 @@ Good for one game, one bug or one set of words. Keep work that touches everythin
 node tools/test.js
 ```
 
-Runs everything except the server, in about half a minute, and prints details only for what failed. For one part: `node tools/test.js rules`, `board`, `trial`, a game such as `sell`, or `online` for 70 phones on the real server code (`online sell phones` for one game in one mode). GitHub runs the same on every push to a branch, so push as soon as the work is done.
+Runs everything except the server, in about half a minute, and prints details only for what failed. For one part: `node tools/test.js rules`, `board`, `trial`, a game such as `sell`, `line` for a phone on a bad signal, or `online` for 70 phones on the real server code (`online sell phones` for one game in one mode). GitHub runs the same on every push to a branch, so push as soon as the work is done.
 
 After a visual change, also look at the pictures: `node game/tests/browser.js <folder> <game>` or `node tests/browser.js shots`.
 

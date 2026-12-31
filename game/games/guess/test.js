@@ -45,3 +45,23 @@ test('guess: nobody sees the answer or who is close before the count', () => {
   });
   assert.equal(s.phase, 'end');
 });
+
+test('guess: whoever sends nothing gives up, also when that leaves fewer than there are prizes', () => {
+  for (const many of [0, 1, 6]) {
+    const rng = seeded(8),
+      s = party(12, ['guess'], [3], { phones: true });
+    s.guests.forEach((p) => (p.phone = 'on'));
+    start(s, rng);
+    for (let id = 1; id <= many; id++) E.act(s, { type: 'guess', id, n: id }, rng);
+    E.tick(s, 30000, rng);
+    assert.equal(Object.keys(s.g.skip).length, 12 - many);
+    next(s, rng);
+    E.tick(s, 9000, rng);
+    assert.equal(E.view(s).board.length, Math.min(3, many));
+    E.tick(s, 9000, rng);
+    assert.equal(E.step(s), 'winners');
+    next(s, rng);
+    assert.equal(s.g.winners.length, 3);
+    assert.equal(s.g.winners.filter((w) => w.extra).length, Math.max(0, 3 - many));
+  }
+});

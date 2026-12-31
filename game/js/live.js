@@ -15,14 +15,10 @@
     }
     return null;
   };
-  const CRED = page === 'phone' ? 'code' : 'key';
-  let ws = null,
-    cred = store(CRED),
-    heard = 0,
-    wait = 500,
-    again = 0,
-    joined = false,
+  const CRED = { phone: 'code', checkin: 'checkin' }[page] || 'key';
+  let cred = store(CRED),
     last = null,
+    owes = () => false, // on a phone: this guest still has to press
     at = 0;
 
   T.lang = store('lang') || ((navigator.language || '').startsWith('th') ? 'th' : 'en');
@@ -32,84 +28,56 @@
     history.replaceState(null, '', location.pathname);
   } // the code does not stay in the address bar
 
+  const hidden = (i, on) => {
+    const e = typeof i === 'string' ? $(i) : i;
+    if (e.hidden !== on) e.hidden = on; // saying it again makes the browser look at the whole page again
+  };
+
   /* ---- the line to the server ---- */
   function net(key) {
+    if ($('net').dataset.k === (key || '')) return;
     $('net').hidden = !key;
     $('net').textContent = key ? t(key) : '';
     $('net').dataset.k = key || '';
   }
-  function connect() {
-    clearTimeout(again);
-    if (!cred) return gate();
-    const w = (ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'));
-    heard = Date.now();
-    w.onopen = () => w.send(JSON.stringify({ hello: page, code: cred, key: cred }));
-    w.onmessage = (e) => {
-      if (w !== ws) return;
-      heard = Date.now();
-      if (e.data === 'pong') return;
-      const m = JSON.parse(e.data);
-      if (m.no) {
-        cred = null;
-        ws = null;
-        store(CRED, null);
-        last = null;
-        w.close();
-        return gate({ code: 'badCode', key: 'badKey', nokey: 'noKey' }[m.no]);
-      }
-      wait = 500;
-      joined = true;
-      net('');
-      $('gate').hidden = true;
+  function busy() {
+    const v = last && (last.v || (last.m && last.m.v) || (last.d && last.d.view));
+    return !!v && !v.paused && !['lobby', 'intro', 'winners', 'settled', 'end'].includes(v.phase);
+  }
+  const line = root.Line.make({
+    socket: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
+    hello: () => cred && { hello: page, code: cred, key: cred },
+    /* A phone may press without a signal until the time is up, and the server refuses what was meant for another scene.
+       What moves the show is worth nothing later: the host would not expect it any more */
+    keep: (a) => (page === 'phone' ? 60000 : ['next', 'pause', 'more'].includes(a.type) ? 10000 : 120000),
+    /* a guest who still has to press is told what the lost signal means. For everyone else nothing is at stake */
+    trouble: (k) => net((owes() && { offline: 'offline_play', offline_long: 'offline_playLong' }[k]) || k),
+    busy,
+    refused(why) {
+      out();
+      gate({ code: 'badCode', key: 'badKey', nokey: 'noKey' }[why]);
+    },
+    news(m) {
+      if ($('gate').hidden === false) $('gate').hidden = true;
       last = m;
       at = performance.now();
       show();
-    };
-    w.onclose = (e) => {
-      if (w !== ws) return;
-      if (e.code === 4001) {
-        ws = null;
-        cred = null;
-        store(CRED, null);
-        last = null;
-        return gate('badCode');
-      }
-      net(joined ? 'offline' : 'noServer');
-      again = setTimeout(connect, wait + Math.random() * 400);
-      wait = Math.min(5000, wait * 1.7);
-    };
+    },
+  });
+  const send = line.send;
+  function out() {
+    cred = null;
+    store(CRED, null);
+    last = null;
+    line.stop();
   }
-  const send = (a) => {
-    if (!ws || ws.readyState !== 1) {
-      net('offline');
-      return false;
-    }
-    ws.send(JSON.stringify({ a }));
-    return true;
-  };
-  setInterval(() => {
-    if (!ws || ws.readyState !== 1) return;
-    const v = last && (last.v || (last.m && last.m.v) || (last.d && last.d.view)),
-      quiet = v && v.left != null ? 5000 : 20000; // ask less often while nothing is counting: the free plan counts messages
-    if (Date.now() - heard > quiet + 9000) {
-      const w = ws;
-      w.onclose({ code: 1006 });
-      ws = null;
-      w.close();
-    } else if (Date.now() - heard > quiet) ws.send('ping');
-  }, 2500);
-  const wake = () => {
-    if (document.visibilityState === 'visible' && cred && (!ws || ws.readyState > 1)) {
-      wait = 500;
-      connect();
-    }
-  };
-  document.addEventListener('visibilitychange', wake);
-  addEventListener('online', wake);
+  setInterval(line.tick, 250);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && line.wake());
+  addEventListener('pageshow', () => line.wake());
+  addEventListener('focus', () => line.wake());
+  addEventListener('online', () => line.wake(true));
 
   function gate(why) {
-    joined = false;
-    net('');
     hide();
     $('gate').hidden = false;
     document.querySelector('.wrong').textContent = why ? t(why) : '';
@@ -122,16 +90,15 @@
     if (!v) return;
     cred = v;
     store(CRED, v);
-    wait = 500;
     document.querySelector('.wrong').textContent = '';
-    connect();
+    line.start();
   };
 
   function words() {
     document.documentElement.lang = T.lang;
     for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
     $('lang').textContent = T.lang === 'th' ? 'English' : 'ไทย';
-    if ($('net').dataset.k) net($('net').dataset.k);
+    if ($('net').dataset.k) $('net').textContent = t($('net').dataset.k);
   }
   $('lang').onclick = () => {
     T.lang = T.lang === 'th' ? 'en' : 'th';
@@ -140,30 +107,63 @@
     relang();
     if (last) show();
   };
-  $('cast').innerHTML = root.Cast.sheet();
+  if ($('cast')) root.Cast.attach($('cast'));
 
-  /* ---- the three pages ---- */
+  /* ---- the four pages ---- */
   let show, hide, relang;
+  /* the QR that signs one guest in, with the code under it for whoever cannot scan */
+  function square(c) {
+    const q = root.qrcode(0, 'M');
+    q.addData(`${location.origin}/play#${c}`);
+    q.make();
+    const n = q.getModuleCount();
+    let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+    return `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg><p class="code">${c.slice(0, 4)} ${c.slice(4)}</p>`;
+  }
+  if (page === 'checkin') {
+    root.Checkin.attach($('checkin'), send, square);
+    show = () => {
+      $('empty').hidden = !last.empty;
+      $('checkin').hidden = !!last.empty;
+      if (!last.empty) root.Checkin.render(last);
+    };
+    hide = () => {
+      $('checkin').hidden = $('empty').hidden = true;
+      for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    };
+    relang = () => root.Checkin.relang();
+  }
   if (page === 'phone') {
     let names = {},
       loud = store('quiet') !== '1';
     const foot = document.querySelector('.foot'),
       CALM = ['lobby', 'intro', 'settled', 'end'];
-    const solo = root.Solo.make($('solo'), send);
+    /* a press shows at once. The server's answer then takes its place, or takes it back */
+    const solo = root.Solo.make($('solo'), (a) => {
+      const wish = solo.expect(a);
+      const ok = send({ ...a, turn: last.turn }, () => {
+        solo.forget(wish);
+        if (last) draw();
+      });
+      draw();
+      return ok;
+    });
+    owes = solo.owes;
     const draw = () => {
       const left = last.m.v.left,
         m =
           left == null || last.m.v.paused
             ? last.m
             : { ...last.m, v: { ...last.m.v, left: Math.max(0, left - (performance.now() - at)) } };
-      $('solo').hidden = false;
-      $('mute').hidden = !m.phones;
-      foot.hidden = !CALM.includes(m.v.phase); // nothing to hit by mistake next to the game's button
+      hidden('solo', false);
+      hidden('mute', !m.phones);
+      hidden(foot, !CALM.includes(m.v.phase)); // nothing to hit by mistake next to the game's button
       solo.render(m, m.phones ? { ...last.v, names } : null);
     };
     show = () => {
       if (last.names) names = last.names;
-      $('leave').hidden = false;
+      hidden('leave', false);
       draw();
     };
     hide = () => {
@@ -185,16 +185,24 @@
       Fx.sound.set(loud);
       hear();
     };
+    /* between two messages only the seconds and the first moments of a scene change by themselves */
+    let second = '';
     setInterval(() => {
-      if (last) draw();
+      if (!last) return;
+      const { left, paused } = last.m.v,
+        now = left == null || paused ? '' : Math.ceil(Math.max(0, left - (performance.now() - at)) / 500);
+      if (now === second && !solo.moving()) return;
+      second = now;
+      draw();
     }, 100);
+    const again = () => {
+      solo.relang();
+      if (last) draw();
+    };
+    addEventListener('resize', again);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', again); // sizes were measured with other letters
     $('leave').onclick = () => {
-      const w = ws;
-      ws = null;
-      cred = null;
-      store(CRED, null);
-      last = null;
-      if (w) w.close();
+      out();
       gate();
     };
     let lock = null;
@@ -220,9 +228,9 @@
     let started = false;
     Screen.attach($('screen'));
     show = () => {
-      $('empty').hidden = !last.empty;
-      $('screen').hidden = !!last.empty;
-      $('begin').hidden = started;
+      hidden('empty', !last.empty);
+      hidden('screen', !!last.empty);
+      hidden('begin', started);
       if (!last.empty) Screen.render(last.v);
       else Screen.reset();
     };
@@ -256,20 +264,13 @@
       setting = false;
     const E = root.Engine,
       act = (a) => send(a.type === 'next' ? { ...a, turn: last.turn } : a);
-    const code = (id) => last.codes[id] || '',
-      pretty = (c) => c.slice(0, 4) + ' ' + c.slice(4);
+    const code = (id) => last.codes[id] || '';
     function qr(id) {
       const p = last.d.guests.find((x) => x.id === id),
         c = code(id);
       if (!p || !c) return;
-      const q = root.qrcode(0, 'M');
-      q.addData(`${location.origin}/play#${c}`);
-      q.make();
-      const n = q.getModuleCount();
-      let d = '';
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
       $('qr').innerHTML =
-        `<h2>${Screen.esc(p.name)}</h2><p>${t('scanMe')}</p><svg viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg><p class="code">${pretty(c)}</p><button class="btn main">${t('close')}</button>`;
+        `<h2>${Screen.esc(p.name)}</h2><p>${t('scanMe')}</p>${square(c)}<button class="btn main">${t('close')}</button>`;
       $('qr').querySelector('button').onclick = () => $('qr').close();
       $('qr').dataset.id = id;
       if (!$('qr').open) $('qr').showModal();
@@ -281,7 +282,7 @@
         me = id;
         show();
       },
-      { qr, preview: true, keys: true },
+      { qr, preview: true, keys: true, ask: true },
     );
     root.Setup.attach($('setup'), send, () => {
       setting = false;
@@ -296,6 +297,7 @@
       $('setupOpen').textContent = t(setting ? 'backDesk' : 'setup');
       $('results').hidden = none || !last.d.guests.some((p) => p.won);
       $('big').hidden = none || last.d.phones;
+      $('door').hidden = none || setting;
       if (setting) return root.Setup.render(last);
       if (!last.d.guests.some((p) => p.id === me)) me = last.d.guests[0].id;
       root.Host.render(last.d, me);
@@ -309,7 +311,13 @@
       }
     };
     hide = () => {
-      $('setup').hidden = $('host').hidden = $('results').hidden = $('setupOpen').hidden = $('big').hidden = true;
+      $('setup').hidden =
+        $('host').hidden =
+        $('results').hidden =
+        $('setupOpen').hidden =
+        $('big').hidden =
+        $('door').hidden =
+          true;
       if ($('qr').open) $('qr').close();
     };
     relang = () => {
@@ -322,29 +330,35 @@
       show();
     };
     $('results').onclick = () => {
-      const cell = (x) => {
-          x = String(x);
-          if (/^[=+\-@\t\r]/.test(x)) x = "'" + x;
-          return '"' + x.replace(/"/g, '""') + '"';
-        },
-        d = last.d;
-      const rows = [
-        [t('roundH'), t('prizeH'), t('nameH'), t('gotH')],
-        ...d.guests
-          .filter((p) => p.won)
-          .sort((a, b) => a.won.r - b.won.r || a.won.prize - b.won.prize)
-          .map((p) => [p.won.r + 1, T.two(d.rounds[p.won.r].prizes[p.won.prize]), p.name, p.got ? '✓' : '']),
-      ];
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(
-        new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }),
+      const d = last.d;
+      root.Xlsx.save(
+        [
+          {
+            name: t('winnersSheet'),
+            widths: [8, 36, 20, 34, 26, 10],
+            text: [1, 2, 3, 4],
+            rows: [
+              ['roundH', 'prizeH', 'staffH', 'fileName', 'deptH', 'gotH'].map((k) => t(k)),
+              ...d.guests
+                .filter((p) => p.won)
+                .sort((x, y) => x.won.r - y.won.r || x.won.prize - y.won.prize)
+                .map((p) => [
+                  p.won.r + 1,
+                  T.two(d.rounds[p.won.r].prizes[p.won.prize]),
+                  p.staff,
+                  p.name,
+                  p.dept,
+                  p.got ? '✓' : '',
+                ]),
+            ],
+          },
+        ],
+        'winners.xlsx',
       );
-      a.download = 'winners.csv';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
   }
   words();
   hide();
-  connect();
+  if (cred) line.start();
+  else gate();
 })(globalThis);

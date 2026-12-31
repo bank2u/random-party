@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert');
-const { E, seeded, party, start, play } = require('../../tests/load.js');
+const { E, seeded, party, start, play, next } = require('../../tests/load.js');
 
 test('minority: the smaller side stays in', () => {
   const rng = seeded(9),
@@ -78,4 +78,54 @@ test('minority: nobody picks, or no more than there are prizes', () => {
   const few = asked((i) => (i < 2 ? 0 : null));
   assert.equal(E.step(few), 'winners');
   assert.deepEqual(few.g.line.slice(0, 2).sort(), few.g.alive.slice().sort());
+});
+
+test('minority: fewer on the smaller side than prizes: all of them win, and the rest goes to the other side', () => {
+  const s = asked((i) => (i < 2 ? 0 : 1)),
+    v = E.view(s),
+    small = s.g.pool.slice(0, 2);
+  assert.equal(v.stay, 0);
+  assert.equal(v.spare, 1, 'one prize is left for the other side, and everyone is told');
+  assert.equal(E.show(v).spare, 1);
+  for (const x of [v, E.show(v), ...s.g.pool.map((id) => E.mine(s, id, v))])
+    assert.ok(!('line' in x), 'but not who gets it');
+  assert.equal(E.step(s), 'winners', 'no lights out');
+  E.act(s, { type: 'next' }, seeded(2));
+  const won = E.view(s).winners;
+  assert.equal(won.length, 3);
+  assert.deepEqual(won.filter((w) => !w.extra).map((w) => w.id).sort(), small.sort()); // prettier-ignore
+  assert.equal(won.filter((w) => w.extra).length, 1);
+});
+
+test('minority: exactly as many as prizes, or more: nothing is left over', () => {
+  for (const n of [3, 4]) assert.ok(!E.view(asked((i) => (i < n ? 0 : 1))).spare, n + ' people');
+});
+
+test('minority: when the wifi of the whole room is away, nobody wins by having no phone', () => {
+  const rng = seeded(9),
+    s = party(20, ['minority'], [3]); // guests 1 and 12 have no phone
+  start(s, rng);
+  E.tick(s, 20000, rng);
+  assert.ok(E.view(s).none);
+  assert.deepEqual([s.g.alive.length, s.g.quit, s.g.skip, s.g.picks], [20, [], {}, {}]);
+  assert.equal(E.step(s), 'pick');
+  // but phones that are known to be lost are not waited for without end
+  for (const p of s.guests) if (p.phone === 'on') p.phone = 'off';
+  next(s, rng);
+  E.tick(s, 20000, rng);
+  assert.ok(!E.view(s).none);
+  assert.deepEqual(s.g.pool.filter((id) => !s.g.skip[id]), [1, 12]); // prettier-ignore
+});
+
+test('minority: when all agree and there are prizes left, no side is told that it gets them', () => {
+  const rng = seeded(4),
+    s = party(12, ['minority'], [5]);
+  s.guests.forEach((p) => (p.phone = 'on'));
+  start(s, rng);
+  for (const id of [2, 3, 4]) E.act(s, { type: 'pick', id, choice: 0 }, rng);
+  E.tick(s, 20000, rng);
+  const v = E.view(s);
+  assert.deepEqual([v.stay, v.spare], [null, 2]);
+  const html = globalThis.Games.views.minority.screen.build(v, { head: () => '', esc: (x) => x, fit: () => 1 });
+  assert.ok(!html.includes(globalThis.Text.t('minority_screen_spareHere', 2)));
 });

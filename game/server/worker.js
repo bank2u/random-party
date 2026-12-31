@@ -13,7 +13,10 @@ const E = globalThis.Engine,
   MOVES = Object.values(globalThis.Games.rules).flatMap((g) => Object.keys(g.moves)),
   PHONE = ['answer', ...MOVES],
   HOST = ['next', 'pause', 'more', 'risk', 'mode', 'game', 'add', 'here', 'got', 'quiz', 'answer', 'redraw', ...MOVES];
-const AWAY = 5000;
+const CHECKIN = ['here', 'add']; // the check-in page can do no more than this
+const AWAY = 5000, // a phone that drops may come back within this time
+  BACK = 3000, // what comes this soon on a new line was pressed on the one that died
+  SILENT = 75000; // a phone asks every few seconds, or every minute while its page is hidden. After this it is gone
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // no 0/O, 1/I/L or U
 const newCode = () => Array.from({ length: 8 }, () => LETTERS[Math.floor(rng() * LETTERS.length)]).join('');
@@ -27,6 +30,10 @@ const line = (x, n) =>
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, n);
+const person = (x) => {
+  const p = typeof x === 'string' ? { name: x } : x || {};
+  return { staff: line(p.staff, 20), name: line(p.name, 40), dept: line(p.dept, 40) };
+};
 async function same(a, b) {
   // compares in constant time
   const [x, y] = await Promise.all(
@@ -43,7 +50,7 @@ export default {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
     const from = req.headers.get('Origin');
     if (!from || new URL(from).host !== url.host) return new Response('Wrong origin', { status: 403 });
-    return env.PARTY.get(env.PARTY.idFromName('party')).fetch(req);
+    return env.PARTY.get(env.PARTY.idFromName('party'), { locationHint: 'apac' }).fetch(req); // near the guests, whoever opens it first
   },
 };
 
@@ -53,15 +60,19 @@ export class Party extends DurableObject {
     this.d = null;
     this.sent = new Map();
     this.named = new Map();
+    this.byCode = { of: null, map: new Map() };
     this.clock = null;
     this.last = Date.now();
     this.beats = 0;
     this.saved = 0;
+    this.told = -1; // the turn that everyone has heard of
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
       this.d = (await ctx.storage.get('party')) || null;
       const d = this.d;
-      if (d && d.s.v !== E.VERSION) this.fresh(d.s.guests); // the rules changed shape: keep the guests, start the draw again
+      const lost = d && d.setup.rounds.filter((r) => !E.GAMES.includes(r.game)); // a game that was taken out since
+      if (lost) for (const r of lost) r.game = E.GAMES[0];
+      if (d && (d.s.v !== E.VERSION || lost.length)) this.fresh(d.s.guests); // the rules changed shape: keep the guests, start the draw again
       if (d)
         setTimeout(() => {
           for (const p of d.s.guests) if (p.phone === 'on' && !this.online(p.id)) this.away(p.id);
@@ -71,11 +82,11 @@ export class Party extends DurableObject {
     });
   }
 
-  /* d: { setup: { guests, rounds, quiz }, codes: { id: code }, s, turn } */
+  /* d: { setup: { guests, rounds, quiz }, codes: { id: code }, s, turn, heard: { page: number } } */
   fresh(old) {
     const d = this.d;
     d.s = E.create({
-      guests: d.setup.guests.map((name) => ({ name, here: false, phone: 'none' })),
+      guests: d.setup.guests.map((x) => ({ ...person(x), here: false, phone: 'none' })),
       rounds: d.setup.rounds,
       quiz: d.setup.quiz,
       phones: d.setup.phones,
@@ -83,12 +94,18 @@ export class Party extends DurableObject {
     const codes = {},
       pool = (old || []).slice();
     for (const p of d.s.guests) {
-      // same name, same code, still checked in
-      const i = pool.findIndex((x) => x.name === p.name);
+      // the same person keeps the code, and is still checked in. The staff number says who it is, else the name does
+      const tests = [
+        (x) => p.staff && x.staff === p.staff,
+        (x) => !(p.staff && x.staff) && x.name === p.name && x.dept === p.dept,
+        (x) => !(p.staff && x.staff) && x.name === p.name,
+      ];
+      const i = tests.reduce((at, f) => (at < 0 ? pool.findIndex(f) : at), -1);
       if (i < 0) continue;
       const [was] = pool.splice(i, 1);
       p.here = was.here;
       p.phone = was.phone;
+      p.noPhone = !!was.noPhone;
       if (d.codes[was.id]) codes[p.id] = d.codes[was.id];
     }
     d.codes = codes;
@@ -98,13 +115,27 @@ export class Party extends DurableObject {
   fillCodes() {
     for (const p of this.d.s.guests) if (!this.d.codes[p.id]) this.d.codes[p.id] = newCode();
   }
+  /* who has this code. Asked for every phone at every message, so the list is turned round once and kept */
   idOf(code) {
     if (!this.d || !code) return null;
-    const x = Object.entries(this.d.codes).find(([, c]) => c === code);
-    return x ? +x[0] : null;
+    const { codes } = this.d;
+    if (this.byCode.of !== codes || !this.byCode.map.has(code))
+      this.byCode = { of: codes, map: new Map(Object.entries(codes).map(([id, c]) => [c, +id])) };
+    return this.byCode.map.get(code) || null;
   }
   who(ws) {
     return ws.deserializeAttachment() || {};
+  }
+  /* the number of the last press of each page, so that one sent twice counts once */
+  heard() {
+    return this.d ? (this.d.heard = this.d.heard || {}) : {};
+  }
+  /* saved together with what the press changes, so it holds even if the server starts again. The pages heard last are kept */
+  hear(me, n) {
+    const h = this.heard();
+    delete h[me];
+    h[me] = n;
+    for (const old of Object.keys(h).slice(0, -300)) delete h[old];
   }
   online(id) {
     return this.ctx.getWebSockets().some((w) => {
@@ -131,12 +162,12 @@ export class Party extends DurableObject {
     this.clock = setInterval(() => {
       const s = this.d && this.d.s;
       if (s) {
-        const { turn } = this.d;
         this.tick();
         this.beats++;
-        const turned = turn !== this.d.turn;
-        if (turned || this.beats % 2 === 0) this.push(turned || this.beats % 6 === 0);
+        const turned = this.told !== this.d.turn; // here, or when a press found the time to be up
         if (Date.now() - this.saved > 2000) this.save();
+        if (this.beats % 100 === 0) this.sweep();
+        if (turned || this.beats % 2 === 0) this.push(turned || this.beats % 6 === 0);
       }
       if (!this.moving()) {
         clearInterval(this.clock);
@@ -152,13 +183,16 @@ export class Party extends DurableObject {
       was = s.phase;
     if (this.clock) E.tick(s, Math.min(1000, Math.max(0, now - this.last)), rng);
     this.last = now;
-    if (s.phase !== was) this.d.turn++;
+    if (s.phase === was) return;
+    this.d.turn++;
+    this.save(); // before anybody hears of it: what is sent waits until this is written
   }
 
   /* ---- people ---- */
   async fetch() {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ since: Date.now() });
     return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage(ws, text) {
@@ -174,14 +208,33 @@ export class Party extends DurableObject {
     if (!m || typeof m !== 'object') return;
     if (m.hello) return this.hello(ws, m);
     if (!at.role || !m.a || typeof m.a !== 'object') return;
-    try {
-      await this.does(at, m.a);
-    } catch (e) {
-      console.error('Action failed', m.a.type, e);
+    // a page numbers its presses and sends one again when it had no answer: the line may have died before or after it came
+    const n = Number.isInteger(m.n) && at.me ? m.n : 0;
+    if (!n || n > (this.heard()[at.me] || 0)) {
+      if (n) this.hear(at.me, n);
+      try {
+        await this.does(at, m.a, ws);
+      } catch (e) {
+        console.error('Action failed', m.a.type, e);
+      }
+    }
+    if (n && ws.readyState === 1) ws.send(`{"ok":${n}}`); // also when it was refused: asking again would not help
+  }
+  /* A phone without power says no goodbye. Every page asks (js/line.js), so whoever has not done so for a long time is gone.
+     Also a line that died before it said who it is, and a desk or a screen */
+  sweep() {
+    for (const ws of this.ctx.getWebSockets()) {
+      const { since } = this.who(ws),
+        asked = this.ctx.getWebSocketAutoResponseTimestamp(ws);
+      if (ws.readyState !== 1 || Date.now() - Math.max(since || 0, +asked || 0) < SILENT) continue;
+      ws.close(4002, 'Silent');
+      this.gone(ws);
     }
   }
   async hello(ws, m) {
     if (this.who(ws).role) return;
+    const me = line(m.me, 20),
+      since = Date.now();
     const no = async (why) => {
       await new Promise((r) => setTimeout(r, 800));
       ws.send(JSON.stringify({ no: why }));
@@ -191,14 +244,23 @@ export class Party extends DurableObject {
       const code = clean(m.code),
         id = this.idOf(code);
       if (!id) return no('code');
-      ws.serializeAttachment({ role: 'phone', code });
+      ws.serializeAttachment({ role: 'phone', code, me, since });
       E.act(this.d.s, { type: 'phone', id, on: 'on' }, rng);
       this.save();
-    } else if (m.hello === 'host' || m.hello === 'screen') {
-      if (!this.env.HOST_KEY) return no('nokey');
-      if (!(await same(m.key, this.env.HOST_KEY))) return no('key');
-      ws.serializeAttachment({ role: m.hello });
+    } else if (['host', 'screen', 'checkin'].includes(m.hello)) {
+      const { HOST_KEY, CHECKIN_KEY } = this.env;
+      if (!HOST_KEY) return no('nokey');
+      // the host's password opens every page, the one for check-in only its own
+      const ok =
+        (await same(m.key, HOST_KEY)) || (m.hello === 'checkin' && !!CHECKIN_KEY && (await same(m.key, CHECKIN_KEY)));
+      if (!ok) return no('key');
+      ws.serializeAttachment({ role: m.hello, me, since });
     } else return no('code');
+    // the same page on a new line: its old one is dead, even if nobody told us
+    for (const w of this.ctx.getWebSockets()) {
+      if (me && w !== ws && this.who(w).me === me) w.close(4000, 'Joined again');
+    }
+    this.sweep();
     this.push(true);
   }
   webSocketClose(ws, code) {
@@ -227,29 +289,36 @@ export class Party extends DurableObject {
       }, AWAY); // a short drop is forgiven
   }
 
-  async does(at, a) {
+  async does(at, a, ws) {
     const d = this.d;
     if (at.role === 'phone') {
       const id = this.idOf(at.code);
       if (!id || !PHONE.includes(a.type)) return;
       this.tick();
-      if (!E.act(d.s, { ...a, id }, rng)) return;
+      if (a.turn != null && a.turn !== d.turn) return; // sent again after the scene changed: it was meant for another question
+      if (!E.act(d.s, { ...a, id, late: Date.now() - at.since < BACK }, rng)) return;
       this.save();
-      this.push();
+      // while time runs everyone hears it at the next beat, a fifth of a second away at most, but whoever pressed hears it now.
+      // Seventy presses in one moment were seventy rounds of messages to seventy phones
+      this.push(false, this.clock ? ws : null);
       return;
     }
     if (at.role === 'host' && ['setup', 'again', 'erase'].includes(a.type)) return this.manage(a);
-    if (!d || !(at.role === 'host' ? HOST : ['next']).includes(a.type)) return;
+    const may = { host: HOST, checkin: CHECKIN, screen: d && d.s.phase === 'lobby' ? [] : ['next'] }; // the host's desk opens the evening
+    if (!d || !may[at.role].includes(a.type)) return;
     this.tick();
     if (a.type === 'next' && a.turn !== d.turn) return; // two hosts, or a double press: only the first counts
     if (!E.act(d.s, a, rng)) return this.push(true);
-    if (a.type === 'next') d.turn++;
+    if (a.type === 'next') {
+      d.turn++;
+      this.sweep(); // so that the host sees who is missing before the game begins
+    }
     if (a.type === 'mode') d.setup.phones = d.s.phones;
     if (a.type === 'quiz') d.setup.quiz = d.s.quiz;
     if (a.type === 'game') d.setup.rounds[a.round].game = a.game;
     if (a.type === 'add') {
       this.fillCodes();
-      d.setup.guests.push(d.s.guests[d.s.guests.length - 1].name);
+      d.setup.guests.push(person(d.s.guests[d.s.guests.length - 1]));
     }
     this.last = Date.now();
     this.run();
@@ -260,8 +329,8 @@ export class Party extends DurableObject {
     if (a.type === 'setup') {
       if (this.d && this.d.s.phase !== 'lobby') return;
       const guests = (Array.isArray(a.guests) ? a.guests : [])
-        .map((x) => line(x, 40))
-        .filter(Boolean)
+        .map(person)
+        .filter((p) => p.name)
         .slice(0, 150);
       const rounds = (Array.isArray(a.rounds) ? a.rounds : [])
         .slice(0, 12)
@@ -279,6 +348,7 @@ export class Party extends DurableObject {
       const old = this.d;
       this.d = {
         codes: old ? old.codes : {},
+        heard: old ? old.heard : {},
         turn: old ? old.turn : 0,
         setup: {
           guests,
@@ -306,14 +376,33 @@ export class Party extends DurableObject {
     if (!this.d) for (const w of this.ctx.getWebSockets()) if (this.who(w).role === 'phone') w.close(4001, 'code');
   }
 
+  /* the check-in page: who is coming and their codes, and nothing about the draw */
+  door() {
+    const { s, codes } = this.d;
+    return {
+      c: s.guests.map(({ id, name, staff, dept, here, phone, noPhone, won }) => ({
+        id,
+        name,
+        staff,
+        dept,
+        here,
+        phone,
+        noPhone,
+        won: !!won,
+      })),
+      codes,
+    };
+  }
+
   /* ---- each one gets its own view, and only when it changed ---- */
-  push(all) {
+  push(all, only) {
     const d = this.d,
       v = d && E.view(d.s),
       stage = d && d.s.phones ? JSON.stringify(E.show(v)) : null,
       names = stage && JSON.stringify(v.names);
-    let desk;
-    for (const ws of this.ctx.getWebSockets()) {
+    let desk, door;
+    if (all) this.told = d && d.turn;
+    for (const ws of only ? [only] : this.ctx.getWebSockets()) {
       const { role, code } = this.who(ws);
       let out, same;
       if (!role || ws.readyState !== 1) continue;
@@ -321,17 +410,18 @@ export class Party extends DurableObject {
         const id = this.idOf(code);
         if (!id) continue;
         const m = E.mine(d.s, id, v);
-        same = JSON.stringify({ ...m, v: { ...m.v, left: 0, ran: 0 } }) + stage + names;
+        same = JSON.stringify({ ...m, v: { ...m.v, left: 0, ran: 0 } }) + d.turn + stage + names;
         if (this.sent.get(ws) === same) continue; // the phone counts down by itself
-        out = `{"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${stage && this.named.get(ws) !== names ? `,"names":${names}` : ''}}`; // no big screen: the stage goes along, and the names only when they change
+        out = `{"turn":${d.turn},"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${stage && this.named.get(ws) !== names ? `,"names":${names}` : ''}}`; // no big screen: the stage goes along, and the names only when they change
         if (stage) this.named.set(ws, names);
       } else if (role === 'screen') out = same = JSON.stringify(d ? { v, turn: d.turn } : { empty: true });
-      else if (all)
+      else if (!all) continue;
+      else if (role === 'checkin') out = same = door = door || JSON.stringify(d ? this.door() : { empty: true });
+      else
         out =
           same =
           desk =
             desk || JSON.stringify(d ? { d: E.desk(d.s), codes: d.codes, turn: d.turn } : { empty: true });
-      else continue;
       if (this.sent.get(ws) === same) continue;
       this.sent.set(ws, same);
       try {
