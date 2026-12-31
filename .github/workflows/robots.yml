@@ -1,0 +1,44 @@
+# A rehearsal on the real server, started by hand: Actions, robots, Run workflow. What it does: game/docs/rehearsal.md
+# It needs two secrets of this repository: PARTY_URL and HOST_KEY. Everybody can read what a run prints, so it prints no name and no key
+name: robots
+run-name: robots, ${{ inputs.mode }}
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'alone = หุ่นยนต์เล่นเองทั้งหมด, host = คุณเป็นพิธีกร, play = คุณเป็นแขก'
+        type: choice
+        options: [alone, host, play]
+      real:
+        description: 'มือถือจริงกี่เครื่อง (ไม่ใช้กับ alone)'
+        default: '3'
+      screen:
+        description: 'มีจอใหญ่'
+        type: boolean
+        default: true
+      games:
+        description: 'เกมที่เล่น ตามลำดับ'
+        default: 'minority,sell,guess,stop'
+# one at a time: there is only one server
+concurrency:
+  group: robots
+permissions:
+  contents: read
+jobs:
+  robots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # what was typed goes in as variables, never into the command itself
+      - run: node game/tests/robots.js "$PARTY_URL" "$MODE" "real=$REAL" "games=$GAMES" "screen=$SCREEN"
+        env:
+          PARTY_URL: ${{ secrets.PARTY_URL }}
+          HOST_KEY: ${{ secrets.HOST_KEY }}
+          MODE: ${{ inputs.mode }}
+          REAL: ${{ inputs.real }}
+          GAMES: ${{ inputs.games }}
+          SCREEN: ${{ inputs.screen && 'yes' || 'no' }}

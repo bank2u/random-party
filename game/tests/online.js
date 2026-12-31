@@ -16,6 +16,8 @@ const [url, key, folder, some, mode] = process.argv.slice(2),
   N = 70,
   wsUrl = url.replace(/^http/, 'ws') + '/ws',
   nap = (ms) => new Promise((r) => setTimeout(r, ms));
+if (!/^http:\/\/127\.0\.0\.1:/.test(url))
+  throw new Error('It erases the server first. For a real one there is robots.js');
 const join = (hello, on, origin = url) => {
   const w = new WebSocket(wsUrl, { headers: { Origin: origin } });
   w.onopen = () => w.send(JSON.stringify(hello));

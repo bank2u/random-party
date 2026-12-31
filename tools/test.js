@@ -7,6 +7,8 @@
    node tools/test.js online     70 phones on the real server code, on this machine, with a big screen and then with
                                  phones only. Add a game, screen or phones to play only that: online sell phones
    node tools/test.js line       the line to the server, also a phone on a bad one. It is part of `online` too
+   node tools/test.js robots     the robots of docs/rehearsal.md, alone on a server on this machine. Add games to play only
+                                 those. `online` plays one game with them
    Browser tests need Playwright: npm install --no-save --no-package-lock playwright && npx playwright install chromium */
 const { spawn, execSync } = require('child_process'),
   fs = require('fs'),
@@ -46,10 +48,10 @@ const env = {
 };
 
 let failed = 0;
-const run = (name, cmd, args) =>
+const run = (name, cmd, args, more) =>
   new Promise((done) => {
     const began = Date.now(),
-      p = spawn(cmd, args, { cwd: root, env });
+      p = spawn(cmd, args, { cwd: root, env: { ...env, ...more } });
     let out = '';
     tests.add(p);
     for (const s of [p.stdout, p.stderr]) s.on('data', (x) => (out += x));
@@ -99,10 +101,10 @@ async function ports() {
   return list;
 }
 
-/* names: the games to play, or none to try one phone on a bad line */
-async function online(names) {
+/* the real server code on this machine, for as long as `work(url)` takes. It gives false when a test failed */
+async function served(name, work) {
   const [port, inspector] = await ports(),
-    data = path.join(home, names.join('-') || 'line'),
+    data = path.join(home, name),
     log = data + '.log',
     url = `http://127.0.0.1:${port}`;
   const server = spawn(
@@ -140,21 +142,9 @@ async function online(names) {
   try {
     if (!(await up()))
       throw new Error(
-        `The server for ${names} did not start${server.exitCode == null ? '' : ', it ended with ' + server.exitCode}. ${tail()}`,
+        `The server for ${name} did not start${server.exitCode == null ? '' : ', it ended with ' + server.exitCode}. ${tail()}`,
       );
-    if (!names.length && !(await run('a bad line', 'node', ['game/tests/weak.js', url, 'test-key'])))
-      console.log(tail());
-    for (const mode of !names.length ? [] : modes.length ? modes : Object.keys(MODES)) {
-      const ok = await run(`online ${names.join(', ')} ${mode}`, 'node', [
-        'game/tests/online.js',
-        url,
-        'test-key',
-        '-',
-        names.join(),
-        MODES[mode],
-      ]);
-      if (!ok) console.log(tail());
-    }
+    if (!(await work(url))) console.log(tail());
   } finally {
     try {
       process.kill(-server.pid);
@@ -164,21 +154,44 @@ async function online(names) {
   }
 }
 
+const online = (g) =>
+  served(g, async (url) => {
+    let ok = true;
+    for (const mode of modes.length ? modes : Object.keys(MODES))
+      ok =
+        (await run(`online ${g} ${mode}`, 'node', ['game/tests/online.js', url, 'test-key', '-', g, MODES[mode]])) &&
+        ok;
+    return ok;
+  });
+const weak = () => served('line', (url) => run('a bad line', 'node', ['game/tests/weak.js', url, 'test-key']));
+const robots = (names) =>
+  served('robots', async (url) => {
+    const args = ['game/tests/robots.js', url, 'alone', 'games=' + names],
+      more = { HOST_KEY: 'test-key', GITHUB_STEP_SUMMARY: '' }; // its report is for a real server
+    return (
+      (await run('robots and a real party', 'node', ['game/tests/guard.js', url, 'test-key'])) &&
+      (await run('robots ' + names.join(', '), 'node', args, more))
+    );
+  });
+
 (async () => {
-  const odd = rest.find((x) => what !== 'online' || !(games.includes(x) || x in MODES));
+  const odd = rest.find(
+    (x) => !(games.includes(x) && ['online', 'robots'].includes(what)) && !(x in MODES && what === 'online'),
+  );
   if (odd) throw new Error(`I do not know "${odd}" here`);
   if (!what) await Promise.all([rules(games), board(), browser('trial'), ...games.map(browser)]);
   else if (what === 'rules') await rules(games);
   else if (what === 'board') await Promise.all([run('rules', 'node', ['--test', 'tests/draw.test.js']), board()]);
   else if (what === 'trial') await browser('trial');
-  else if (what === 'line') await Promise.all([rules([]), online([])]);
+  else if (what === 'line') await Promise.all([rules([]), weak()]);
+  else if (what === 'robots') await robots(only.length ? only : games);
   else if (what === 'online') {
     // fetched once, before any server: four npx at the same time install into one folder and delete each other's files
     execSync('npx --yes wrangler --version', { cwd: path.join(root, 'game'), env, stdio: 'pipe' });
-    const line = !only.length && modes[0] !== 'screen' ? [online([])] : [];
-    await Promise.all([...line, ...(only.length ? only : games).map((g) => online([g]))]);
+    const once = !only.length && modes[0] !== 'screen' ? [weak(), robots(games.slice(-1))] : [];
+    await Promise.all([...once, ...(only.length ? only : games).map(online)]);
   } else if (games.includes(what)) await Promise.all([rules([what]), browser(what)]);
-  else throw new Error('Say nothing, or one of: rules, board, trial, line, online, ' + games.join(', '));
+  else throw new Error('Say nothing, or one of: rules, board, trial, line, robots, online, ' + games.join(', '));
   process.exit(failed ? 1 : 0);
 })().catch((e) => {
   console.error(e.message);

@@ -42,7 +42,7 @@ The host chooses under Set up, and can switch at any moment at the desk. If the 
    - **Guests**: staff number, name, department. Only the name is needed. The staff number tells two guests with one name apart, and the door can search for it.
    - **Prizes**: round, prize, pieces. An empty round means the same as the row above.
 
-   The page says what it read and what is wrong, row by row. Nothing is sent before Save. Then choose a game for each round. Rehearse with made-up names, then choose Start the draw over.
+   The page says what it read and what is wrong, row by row. Nothing is sent before Save. Then choose a game for each round. Rehearse with made-up names first: [robots can fill the room](docs/rehearsal.md) while you are the host or a guest.
 2. **Check-in.** Open `/checkin`, on as many computers, tablets or phones as you like. Type a name or a staff number and tap the guest: they are checked in and the QR code opens. It closes by itself once the guest's phone is in, and the page is ready for the next one. For a guest with no phone, press No phone: the board plays for them. Somebody who is not on the list can be added there.
 3. **Playing.** Open `/screen` on the projector and click once for sound and full screen. The large button at the desk moves the show on. Before round 1 it asks once, and names the guests whose phone is not connected yet. A clicker cannot start round 1.
 4. **After.** Download the winners as an Excel file, with staff numbers and departments, then Erase everything, which removes the names from the server.

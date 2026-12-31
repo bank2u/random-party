@@ -104,3 +104,5 @@ Cut paper: flat sheets, slanted cuts, one large character.
 ## Test
 
 `node tools/test.js <game>` for one game, `trial` for the page around it, `rules` for a quick check, `online` after a change to the server, `engine.js` or `live.js`. All from the root.
+
+These run on this machine. `tests/robots.js` plays on the real server with a clock on every press, alone or together with people: `docs/rehearsal.md`. `tests/online.js` never does, because it erases the server first.
