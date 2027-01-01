@@ -276,9 +276,20 @@ test('every game folder is complete and on every page', () => {
 });
 
 test('the shared code names no game', () => {
-  const shared = ['engine', 'screen', 'solo', 'host', 'coach', 'main', 'live', 'fx', 'cast', 'checkin', 'lists'].map(
-    (f) => `js/${f}.js`,
-  );
+  const shared = [
+    'engine',
+    'screen',
+    'solo',
+    'host',
+    'coach',
+    'main',
+    'live',
+    'fx',
+    'cast',
+    'presenter',
+    'checkin',
+    'lists',
+  ].map((f) => `js/${f}.js`);
   for (const f of shared)
     for (const g of E.GAMES) assert.ok(!new RegExp(`['"\`.]${g}\\b(?!\\()`).test(read(f)), `${f} names ${g}`);
 });
@@ -322,7 +333,7 @@ test('every word is used, and every word asked for exists', () => {
       used.add(`${g}_say_${k}`).add(`${g}_tip_${k}`);
   }
   for (const k of ['round', 'lock', 'winners', 'open', 'settle', 'end']) used.add('do_' + k);
-  for (const k of ['lobby', 'intro', 'winners', 'slow', 'settled', 'end']) used.add('say_' + k).add('tip_' + k);
+  for (const k of ['lobby', 'intro', 'winners', 'slow', 'one', 'settled', 'end']) used.add('say_' + k).add('tip_' + k);
   for (const k of ['all', 'todo', 'lost', 'absent', 'here', 'wait']) used.add('filter_' + k);
   for (const k of ['on', 'off', 'none', 'wait']) used.add('signal_' + k);
   for (const k of ['screen', 'phones']) used.add('mode_' + k).add(`mode_${k}How`);

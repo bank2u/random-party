@@ -3,8 +3,8 @@
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
-  const VERSION = 8; // raise it whenever the saved state changes shape: an older save cannot be played on
-  const TIME = { more: 10000 };
+  const VERSION = 9; // raise it whenever the saved state changes shape: an older save cannot be played on
+  const TIME = { more: 10000, first: 1500, open: 2800 }; // the last two: when prizes open by themselves, before the first and after each
   const { Games } = root;
   const game = (s) => Games.rules[s.rounds[s.r].game];
 
@@ -125,7 +125,8 @@
     );
     g.winners = who.map((w, i) => ({ id: w.id, prize: i, extra: w.extra, new: false }));
     g.next = n;
-    g.shown = round.slow ? 0 : n;
+    g.shown = round.slow || game(s).opens ? 0 : n;
+    g.opensAt = s.t + TIME.first;
     s.phase = 'winners';
     note(s, 'log_winners', n);
   }
@@ -144,6 +145,9 @@
     s.phase = 'settled';
   }
 
+  /* in a game that `opens`, the prizes of an ordinary round open one by one without the host, and then everyone is shown */
+  const byItself = (s) => s.phase === 'winners' && !!game(s).opens && !s.rounds[s.r].slow;
+
   const lastRound = (s) => s.r === s.rounds.length - 1;
 
   /* What the host's one main button does now. Null means wait. */
@@ -153,7 +157,7 @@
       case 'lobby':
         return 'round';
       case 'winners':
-        return g.shown < g.winners.length ? 'open' : 'settle';
+        return byItself(s) ? null : g.shown < g.winners.length ? 'open' : 'settle';
       case 'settled':
         return lastRound(s) ? 'end' : 'round';
       case 'end':
@@ -307,7 +311,14 @@
   function tick(s, ms, rng) {
     if (s.paused) return;
     s.t += ms;
-    if (s.g && s.phase !== 'end') game(s).tick(s, rng);
+    if (!s.g || s.phase === 'end') return;
+    game(s).tick(s, rng);
+    if (game(s).opens && step(s) === 'winners') openWinners(s, rng);
+    if (byItself(s) && s.t >= s.g.opensAt) {
+      s.g.opensAt = s.t + TIME.open;
+      if (s.g.shown < s.g.winners.length) s.g.shown++;
+      else settle(s);
+    }
   }
 
   /* Everything the big screen and the phones may know. Nothing here hints at a saved result. */
@@ -334,6 +345,7 @@
       n: need(s),
       last: lastRound(s),
       slow: round.slow,
+      one: !!game(s).opens, // one prize at a time, each in the middle of the picture
       pool: g.pool,
       alive: g.alive,
       left: g.endsAt ? Math.max(0, g.endsAt - s.t) : null,
@@ -347,6 +359,7 @@
         prize: i < g.shown ? round.prizes[w.prize] : null,
         extra: w.extra,
         new: w.new,
+        mark: i < g.shown && game(s).mark ? game(s).mark(s, w.id) : undefined,
       }));
       v.alive = g.winners.map((w) => w.id);
     }
@@ -354,7 +367,7 @@
   }
 
   /* The stage on every phone when there is no big screen: the public view, cut down to what a phone draws, because it goes to everyone many times a second. */
-  const SHOW = ['phase', 'paused', 'r', 'rounds', 'here', 'game', 'n', 'last', 'slow', 'demo', 'q', 'winners'];
+  const SHOW = ['phase', 'paused', 'r', 'rounds', 'here', 'game', 'n', 'last', 'slow', 'one', 'demo', 'q', 'winners'];
   function show(v) {
     const o = {},
       rules = Games.rules[v.game],

@@ -22,6 +22,7 @@ Shared code. It must not name a game, and a test checks that:
 | `js/checkin.js`, `css/checkin.css` | The page for the people at the door |
 | `js/text.js` | Shared words, `[English, Thai]` |
 | `js/cast.js` | The characters and who gets which. Read `CAST.md` before drawing |
+| `js/presenter.js` | The goat who speaks for the show. Who it is and when it may come: `CAST.md` |
 | `js/fx.js` | Paper bits and sound |
 | `js/main.js`, `js/coach.js`, `js/sample.js` | Only the trial: the page, the tips while practising, the made-up guests and evening |
 | `css/game.css` | Colours, the trial's page, and shared pieces of the big screen |
@@ -44,7 +45,7 @@ Pages: `index.html` is the trial. `play.html`, `host.html`, `screen.html` and `c
 | `desk` | the host |
 | `door`, in `server/worker.js` | the check-in page: guests and their codes, nothing about the draw |
 
-Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `settled`, and at last `end`.
+Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `settled`, and at last `end`. In a game with `opens` in its rules, `winners` runs by itself (`v.one`).
 
 A practice (`s.g.demo`, `v.demo`) is the game's own phases run once between two `intro`s of the same round. It never reaches `winners`, so no game has to do anything for it.
 

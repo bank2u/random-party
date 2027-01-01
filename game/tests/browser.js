@@ -343,16 +343,16 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     }, game);
     const seen = new Set(['lobby']),
       check = async (k) => {
-        await state(() =>
-          Promise.all(
+        // the prize card springs open a little past its size. Measured at once after that, before a next one opens by itself
+        const bad = await state(async () => {
+          const still = () =>
             document
               .getAnimations()
-              .filter((a) => a.effect.getTiming().iterations !== Infinity && a.effect.target.closest('.stage'))
-              .map((a) => a.finished.catch(() => 0)),
-          ).then(() => 0),
-        ); // the prize card springs open a little past its size
-        const bad = await state(() =>
-          [...document.querySelectorAll('#trio .solo')]
+              .filter((a) => a.effect.getTiming().iterations !== Infinity && a.effect.target.closest('.stage'));
+          // again, because a new scene may come while we wait for the old one
+          for (let i = 0, list; i < 20 && (list = still().filter((a) => a.playState !== 'finished')).length; i++)
+            await Promise.all(list.map((a) => a.finished.catch(() => 0)));
+          return [...document.querySelectorAll('#trio .solo')]
             .filter((e) => e.offsetParent)
             .flatMap((e) => {
               const st = e.querySelector('.stage'),
@@ -377,24 +377,27 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
                 (b.bottom > box.bottom + 1 || out) && 'dock',
                 !st.textContent.trim() && 'empty',
               ].filter(Boolean);
-            }),
-        );
+            });
+        });
         if (shots) await p.screenshot({ path: path.join(shots, `alone-${name}-${game}-${k}.png`) });
         assert.deepEqual(bad, [], `${name} ${game} ${k}: ${bad}`);
       };
     await check('lobby');
-    for (let i = 0; i < 400 && (await phase(p)) !== 'settled'; i++) {
-      const at = await phase(p),
+    for (let i = 0; i < 400; i++) {
+      const at = await phase(p), // asked once: a game may settle by itself between two questions
         first = !seen.has(at);
+      if (at === 'settled') break;
       seen.add(at);
       if (first) {
         const { press, did, late } = PLAY[game].hand[at] || {};
         if (press && !late) await press(p.locator('.one'));
-        await skip(p, PLAY[game].wait[at] || 0);
+        await skip(p, (PLAY[game].look || PLAY[game].wait)[at] || 0);
         if (press && late) await press(p.locator('.one'));
         if (did) assert.ok(did(await state(() => Trial.state.g)), `${game}: the phone was not heard`);
         await p.waitForTimeout((PLAY[game].still || {})[at] || 260);
         if ((await phase(p)) === at) await check(at);
+        if (press)
+          assert.equal(await p.locator('.one .presenter').count(), 0, `${game} ${at}: the presenter is in the way`);
       }
       await skip(p, 1500);
       await state((at) => {
@@ -408,6 +411,31 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     await press(p, '[data-mode=screen]');
     assert.ok(await p.isVisible('#screen'));
     assert.ok(await p.isHidden('#trio'));
+    await p.context().close();
+  };
+  /* the rules on the big screen: the list of prizes stays clear of the guests below it, whatever the prizes are called */
+  const prizes = async () => {
+    const p = await open(1440, 900);
+    for (const [n, name] of [
+      [7, 'หม้อทอดไร้น้ำมันขนาดใหญ่'],
+      [10, 'หม้อทอดไร้น้ำมันขนาดใหญ่ 5 ลิตร รุ่นพิเศษ'],
+      [10, 'Cordless vacuum cleaner with two brushes'],
+    ]) {
+      const [top, bottom] = await p.evaluate(
+        ([n, name]) => {
+          const s = Engine.create(Sample.make());
+          s.rounds[0].prizes = Array.from({ length: n }, (_, i) => `${name} ${i}`);
+          Trial.state = s;
+          Trial.act({ type: 'next' });
+          const box = document.querySelector('#screen .intro'),
+            ul = box.querySelector('ul'),
+            y = box.offsetTop + ul.offsetTop;
+          return [y, y + ul.offsetHeight];
+        },
+        [n, name],
+      );
+      assert.ok(top >= 0 && bottom <= 780, `${n} x ${name}: from ${top} to ${bottom}`);
+    }
     await p.context().close();
   };
   /* the whole game once as a practice: marked everywhere, and nobody has won anything after it */
@@ -457,6 +485,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     Promise.all([
       leftovers(),
       desk(),
+      prizes(),
       playing(),
       trying(1440, 900, 'laptop'),
       trying(390, 844, 'mobile'),

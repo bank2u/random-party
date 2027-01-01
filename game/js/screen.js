@@ -15,7 +15,7 @@
     wide = new Map(); // measuring is slow, and the same names come again and again
   if (document.fonts && document.fonts.addEventListener)
     document.fonts.addEventListener('loadingdone', () => wide.clear()); // measured with the wrong letters
-  const fit = (text, size, width, weight = 700) => {
+  const wideAt = (text, size, weight = 700) => {
     const k = weight + '|' + text;
     let w = wide.get(k);
     if (w == null) {
@@ -23,8 +23,9 @@
       pen.font = `${weight} 100px Mitr, Tahoma, sans-serif`;
       wide.set(k, (w = pen.measureText(text).width));
     }
-    return Math.floor(Math.min(size, (width / w) * 98));
+    return (w * size) / 100;
   };
+  const fit = (text, size, width, weight) => Math.floor(Math.min(size, (width / wideAt(text, 100, weight)) * 98));
   /* the paper every page stands on, so a phone and the big screen are the same colour in the same moment */
   const ground = (v) =>
     ['lobby', 'end'].includes(v.phase) ? 'red' : v.winners ? 'win' : (view(v) && view(v).screen.ground(v)) || 'ink';
@@ -95,17 +96,26 @@
     return all;
   };
 
+  const opened = (v) => (v.winners ? v.winners.filter((w) => w.prize).length : 0);
+  /* how this prize was won, in the words of the game */
+  const said = (v, w) => (w.extra ? t('luckyExtra') : w.mark != null && view(v).mark ? view(v).mark(w.mark) : '');
+
   function place(v) {
-    if (v.phase === 'lobby') return grid(v.pool, { x: 60, y: 330, w: 1800, h: 720 }, 1.15);
+    if (v.phase === 'lobby') return grid(v.pool, { x: 490, y: 340, w: 1390, h: 710 }, 1.15); // beside the presenter
     if (v.phase === 'intro') return crowd(v.alive);
     if (playing(v)) return playing(v).screen.place(v, kit);
     const all = {};
     if (v.winners) {
+      const now = inTurn(v) ? opened(v) - 1 : -1;
       cards(v).forEach((c) => {
         const w = v.winners[c.i];
+        if (c.i === now) {
+          all[w.id] = { x: SPOT.x + 290, y: SPOT.y + SPOT.h - 88, s: 2.5, mood: 'happy', cls: 'star' };
+          return;
+        }
         all[w.id] = {
           x: c.x + c.w / 2,
-          y: c.y + c.h * (c.big > 2 ? 0.68 : 0.6),
+          y: c.y + c.h * (c.big > 2 ? 0.68 : inTurn(v) ? 0.64 : 0.6),
           s: c.big,
           mood: 'happy',
           cls: 'star',
@@ -118,9 +128,23 @@
       });
     return all;
   }
+  /* one prize at a time: the newest stands large in the middle, and everyone has a small place below */
+  const inTurn = (v) => v.one && v.phase === 'winners';
+  const SPOT = { x: 410, y: 210, w: 1100, h: 470 };
   function cards(v) {
-    const n = v.winners.length,
-      top = n > 5 ? Math.ceil(n / 2) : n,
+    const n = v.winners.length;
+    if (inTurn(v)) {
+      const w = Math.min(300, 1800 / n - 16);
+      return v.winners.map((_, i) => ({
+        i,
+        w,
+        h: 310,
+        x: 960 + (i - n / 2) * (w + 16) + 8,
+        y: 730,
+        big: Math.min(1.35, w / 150),
+      }));
+    }
+    const top = n > 5 ? Math.ceil(n / 2) : n,
       rows = n > top ? 2 : 1,
       w = rows === 2 ? 420 : Math.min(420, 1780 / n - 20),
       h = rows === 2 ? 400 : 560;
@@ -214,27 +238,51 @@
   };
   const soon = (v) => !!playing(v) && !!view(v).countdown && view(v).countdown(v);
   const ROW = 76;
+  /* the presenter says something: a large one with words beside it, or a small one that only stands there */
+  const presenter = (pose, x, y, w) =>
+    `<div class="presents" style="left:${x}px;top:${y}px;width:${w}px">${root.Presenter.svg(pose)}</div>`;
+  const says = ([line, more], x, y, w, size) =>
+    `<div class="says" style="left:${x}px;top:${y}px;width:${w}px"><b style="font-size:${fit(line, size, w - 80)}px">${esc(line)}</b>${more ? `<span style="font-size:${Math.round(Math.max(30, size * 0.42))}px">${esc(more)}</span>` : ''}</div>`;
+  /* before a result: nobody knows yet, and the host decides when it starts */
+  const announce = (v) => !!playing(v) && !!view(v).announce && view(v).announce(v);
   const board = (title) => `<div class="board"><h3>${title}</h3><ol></ol></div>`;
 
   function build(v) {
     switch (v.phase) {
       case 'lobby':
-        return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('guestsHere')}</p></div>`;
+        return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('guestsHere')}</p></div>${says([t('hello'), t('helloMore')], 50, 370, 410, 56)}${presenter('talk', 50, 590, 420)}`;
       case 'intro': {
-        const name = t(v.game + '_name');
-        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
+        const name = t(v.game + '_name'),
+          lines = (f) =>
+            v.prizes.reduce((n, p) => {
+              const w = wideAt(two(p), f, 600);
+              return n + (w < 540 ? 1 : Math.ceil(w / 440)); // a line that wraps ends at a word, so it is not full
+            }, 0);
+        let size = 46;
+        while (size > 20 && lines(size) * size * 1.5 > 560) size--;
+        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--fs:${size}px"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
       case 'winners':
       case 'settled': {
         const list = cards(v);
+        const spot = inTurn(v) && v.winners[opened(v) - 1],
+          mark = spot && said(v, spot);
         return (
           head(v, t('winners')) +
+          (inTurn(v)
+            ? presenter(spot ? 'cheer' : 'talk', 30, 260, 350) +
+              `<div class="first ${spot ? 'open' : ''}" style="left:${SPOT.x}px;top:${SPOT.y}px;width:${SPOT.w}px;height:${SPOT.h}px">${
+                spot
+                  ? `<div><p style="--size:${fit(two(spot.prize), 92, 1100)}px">${esc(two(spot.prize))}</p>${mark ? `<small>${esc(mark)}</small>` : ''}</div>`
+                  : '<strong>?</strong>'
+              }</div>`
+            : '') +
           list
             .map((c) => {
               const w = v.winners[c.i],
                 prize = w.prize ? two(w.prize) : '?',
-                tag = w.extra ? t('luckyExtra') : '';
-              return `<div class="card ${w.prize ? 'open' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
+                tag = inTurn(v) ? '' : said(v, w);
+              return `<div class="card ${w.prize ? 'open' : ''} ${inTurn(v) ? 'low' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${inTurn(v) ? Math.max(18, fit(prize, 34, (c.w - 30) * 1.6)) : fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
             })
             .join('')
         );
@@ -242,6 +290,10 @@
       case 'end':
         return (
           `<div class="ending"><h1>${t('allWinners')}</h1></div>` +
+          (v.taken.length > 15 // three rows leave room below for a proper goodbye
+            ? presenter('cheer', 1640, 8, 205)
+            : says([t('say_end'), v.taken.length ? t('say_settled') : ''], 820, 760, 900, 80) +
+              presenter('cheer', 330, 630, 420)) +
           v.taken
             .map((w, i) => {
               const c = endSpot(i, v.taken.length),
@@ -253,6 +305,7 @@
         );
     }
     if (soon(v)) return head(v, '') + countdown(soon(v));
+    if (announce(v)) return head(v, '') + presenter('wait', 130, 190, 590) + says(announce(v), 780, 300, 1010, 120);
     return playing(v) ? playing(v).screen.build(v, kit) : '';
   }
 
@@ -329,7 +382,6 @@
     was = { ...v, sec: v.left == null ? null : secs(v.left), open: opened(v) };
   }
 
-  const opened = (v) => (v.winners ? v.winners.filter((w) => w.prize).length : 0);
   function sounds(v) {
     const S = root.Fx.sound,
       B = root.Fx.burst,
@@ -345,7 +397,7 @@
     }
     if (playing(v)) playing(v).screen.sound(v, was, { sound: S, burst: B, entered });
     if (entered) {
-      if (v.phase === 'winners' && !v.slow) {
+      if (v.phase === (v.one ? 'settled' : 'winners') && !(v.slow && !v.one)) {
         S.grand();
         B(260, 1080, 80, 1900, 0.9);
         B(1660, 1080, 80, 1900, 0.9);
@@ -357,8 +409,8 @@
       }
     }
     const open = opened(v);
-    if (v.phase === 'winners' && v.slow && was.phase === 'winners' && open > (was.open || 0)) {
-      const c = cards(v)[open - 1];
+    if (v.phase === 'winners' && (v.slow || v.one) && was.phase === 'winners' && open > (was.open || 0)) {
+      const c = v.one ? SPOT : cards(v)[open - 1];
       open === v.winners.length && v.last ? S.grand() : S.open();
       B(c.x + c.w / 2, c.y + c.h * 0.6, open === v.winners.length ? 200 : 80, 1500, 3);
     }

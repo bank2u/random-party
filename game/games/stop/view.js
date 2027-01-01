@@ -14,6 +14,14 @@
         ? t('stop_all_exactlyOnTime')
         : t(by < 0 ? 'stop_all_tooEarly' : 'stop_all_tooLate', secs(Math.abs(by)));
 
+  /* what is going on while the lights go out */
+  const now = (v) =>
+    v.cutDone
+      ? t(v.final.length > v.out.length ? 'stop_all_theseWereClosest' : 'stop_all_nobodyPressed')
+      : v.limit
+        ? t('stop_all_line', v.limit / 1000)
+        : t(v.few ? 'stop_all_oneByOne' : 'stop_all_howClose');
+
   /* ---- a clock that runs by itself between two messages. One for the big screen and one for each phone ---- */
   const clocks = new WeakMap();
   function clock(owner) {
@@ -56,30 +64,48 @@
   /* ---- the big screen ---- */
   const BIG = {};
   const screen = {
-    ground: () => 'red',
-    place(v, { crowd, beside }) {
-      if (v.phase === 'times') return beside(v, () => true);
+    ground: (v) => (v.phase === 'times' ? 'ink' : 'red'),
+    place(v, { crowd, grid }) {
+      if (v.phase === 'times') {
+        const all = grid(v.final, { x: 70, y: 350, w: 1780, h: 700 }, 1.9);
+        for (const id in all)
+          Object.assign(
+            all[id],
+            v.out.includes(+id) ? { mood: 'out', cls: 'dark' } : { mood: v.cutDone ? 'happy' : 'nervous' },
+          );
+        return all;
+      }
       return crowd(v.alive, { mood: v.phase === 'ready' ? 'idle' : 'nervous' });
     },
-    build(v, { head, board }) {
+    build(v, { head }) {
       if (v.phase === 'times')
         return (
-          head(v, t('stop_all_whoIsClosest')) +
-          `<div class="goal won noclock"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div>` +
-          board(t('stop_screen_closestList'))
+          head(v, `${t('stop_all_stopAt')} ${secs(v.target)}`) +
+          `<p class="closing ${v.limit ? 'line' : ''}"></p><p class="still"></p>`
         );
       return (
-        head(v, v.phase === 'locked' ? t('locked') : t('stop_all_stopAt')) +
+        head(v, t('stop_all_stopAt')) +
         `<div class="goal noclock"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
       );
     },
-    live(v, { $ }) {
+    live(v, { $, text }) {
+      if (v.phase === 'times') {
+        text('.closing', now(v));
+        text('.still', v.cutDone ? '' : t('leftFor', v.alive.length, v.n));
+      }
       if (v.phase === 'run') run(BIG, $('.watch'), v, v.paused);
       else rest(BIG);
     },
-    sound(v, was, { sound, entered }) {
+    sound(v, was, { sound, burst, entered }) {
       if (entered && v.phase === 'run') sound.open();
       if (entered && v.phase === 'locked') sound.lock();
+      if (v.phase !== 'times' || was.phase !== 'times') return; // entered, or the page was opened in the middle
+      if (v.q !== was.q) sound.tap(); // a new line
+      if (v.alive.length < was.alive.length) sound.off();
+      if (v.cutDone && !was.cutDone) {
+        sound.good();
+        burst(960, 900, 120, 1500, 2.4);
+      }
     },
   };
 
@@ -92,21 +118,30 @@
       if (['ready', 'run'].includes(v.phase) && m.pool && !m.auto && !m.stopped) return 'full';
       if (['run', 'locked'].includes(v.phase) && m.pool) return 'hero';
     },
-    scene(v, m, { shape }) {
+    ground: (v) => (v.phase === 'times' ? 'sky' : null),
+    scene(v, m, { shape, first, heads, swarm }) {
       if (shape === 'full')
         return `<button class="halt" data-halt><span>${t('stop_all_stopAt')}</span><b>${secs(v.target)}</b><i class="watch2">${HIDDEN}</i><strong></strong></button>`;
       if (v.lean) return '';
       if (v.phase === 'times')
-        return `<p class="lead">${t('stop_all_stopAt')}</p><p class="ans"><strong class="sum">${secs(v.target)}</strong> ${t('stop_all_seconds')}</p><p class="lead whose"></p><ol class="top"></ol>`;
+        return `<div><p class="lead goal2">${t('stop_all_stopAt')} <b>${secs(v.target)}</b></p><h2 class="closing2"></h2><p class="lead still2"></p></div>${v.final.length > 16 ? `<div style="--i:${Math.min(34, Math.sqrt(66000 / v.final.length) - 3).toFixed(1)}">${swarm(first(v.final))}</div>` : heads(first(v.final), 'nervous')}`;
       return `<p class="lead goal2">${t('stop_all_stopAt')} <b>${secs(v.target)}</b></p>`;
     },
-    live(v, m, { $, put, stage }) {
+    live(v, m, { $, put, stage, svg }) {
       const halt = $('.halt');
       if (v.phase === 'run') run(stage, halt && $('.watch2'), m.v, v.paused);
       else rest(stage);
       if (halt)
         put('.halt strong', read(clock(stage)) < rules.seen ? t('stop_phone_tapToStop') : t('stop_phone_keepCounting'));
-      if (v.board) put('.whose', t(v.named < v.board.length ? 'namesComing' : 'stop_phone_theseWereClosest'));
+      if (v.phase !== 'times' || v.lean) return;
+      put('.closing2', now(v));
+      put('.still2', v.cutDone ? '' : t('leftFor', v.in, v.n));
+      for (const x of stage.querySelectorAll('[data-id]')) {
+        const off = v.out.includes(+x.dataset.id);
+        if (off === x.classList.contains('off')) continue;
+        x.classList.toggle('off', off);
+        x.firstChild.outerHTML = svg(+x.dataset.id, off ? 'out' : 'nervous');
+      }
     },
     you(v, m, { lost, gaveUp }) {
       if (m.auto && v.phase !== 'times') return ['nervous', '', t('boardPlays')];
@@ -114,10 +149,11 @@
       if (v.phase !== 'times')
         return m.stopped ? ['nervous', '', t('stop_phone_youStopped'), t('stop_all_howClose')] : ['idle', '', ''];
       const at = t('stop_phone_youStoppedAt', secs(m.time));
-      if (m.told) return ['happy', 'gold', t('youWin'), `${at}<br>${missed(m.by)}`];
-      if (m.stand === 'out') return ['out', '', at, `${missed(m.by)}<br>${lost}`];
-      return ['nervous', '', at, `${missed(m.by)}<br>${t(m.stand === 'in' ? 'yourNameSoon' : 'stop_phone_isItClose')}`];
+      if (!m.alive) return ['out', 'dark', t('stop_phone_yourLightWentOut'), `${missed(m.by)}<br>${lost}`];
+      if (m.v.cutDone) return ['happy', 'gold', t('youWin'), `${at}<br>${missed(m.by)}`];
+      return ['nervous', '', t('stop_phone_youAreStillIn'), `${at}<br><b class="miss">${missed(m.by)}</b>`];
     },
+    cheer: (v) => v.cutDone,
     hope: () => ({ stopped: true }),
     /* the moment of the touch counts, so not a click, which comes when the finger lifts */
     wire(el, { act, stage }) {
@@ -136,7 +172,11 @@
   const host = {
     say(v) {
       if (v.phase === 'ready') return ['stop_say_ready', secs(v.target)];
-      if (v.phase === 'times' && v.named === v.board.length) return ['stop_say_over'];
+      if (v.nobody) return ['stop_all_nobodyPressed'];
+      if (v.phase !== 'times') return;
+      if (v.cutDone) return [v.alive.length ? 'stop_say_over' : 'stop_all_nobodyPressed'];
+      if (v.limit) return ['stop_say_line', v.limit / 1000];
+      if (v.few) return ['stop_say_few'];
     },
     then: { ready: 'run', run: 'locked' },
     acted: (v) => (v.phase === 'run' ? v.done.length : null),
@@ -159,8 +199,9 @@
           : [t('stop_coach_press', secs(v.target)), t('stop_coach_pressMore')];
       if (v.phase !== 'times') return;
       const by = me in g.stops ? missed(g.stops[me] - g.target) : t('status_skip');
-      if (v.named < v.board.length) return [t('namesComing'), by];
-      return [t(v.board.some((x) => x.id === me) ? 'stop_coach_won' : 'coach_lost'), by, go];
+      const inn = v.alive.includes(me);
+      if (!v.cutDone) return [inn ? t('stop_phone_youAreStillIn') : t('coach_lost'), by];
+      return [t(inn ? 'stop_coach_won' : 'coach_lost'), by, go];
     },
   };
   const bot = {
@@ -174,14 +215,17 @@
   };
 
   root.Games.view('stop', {
+    announce: (v) =>
+      v.phase === 'locked' &&
+      (v.nobody
+        ? [t('stop_all_nobodyPressed'), `${t('stop_all_stopAt')} ${secs(v.target)}`]
+        : [t(v.demo ? 'hereIsTheResult' : 'hereTheyCome'), t('stop_all_whoWasClosest', secs(v.target))]),
     countdown: (v) => v.phase === 'ready' && [t('stop_all_stopAt'), `${secs(v.target)} ${t('stop_all_seconds')}`],
     screen,
     phone,
     host,
     coach,
     bot,
-    value: (n, x) => (x.id == null ? secs(n).replace(/\d{3}$/, 'xxx') : secs(n)),
-    diff: (x) => `${x.by > 0 ? '+' : x.by < 0 ? '\u2212' : ''}${secs(Math.abs(x.by))}`,
-    empty: () => t('status_skip'),
+    mark: missed,
   });
 })(globalThis);

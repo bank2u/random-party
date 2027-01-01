@@ -57,34 +57,74 @@ test('stop: a phone is believed only when its time fits the clock', () => {
   );
 });
 
-test('stop: the times come without their last digits, and the names from the last place up', () => {
-  const s = party(40, ['stop'], [4], { phones: true });
-  let seen = 0;
-  play(s, seeded(3), () => {
-    const v = E.view(s),
-      d = E.desk(s);
-    for (const x of [v, E.show(v)]) assert.ok(!('stops' in x));
-    if (s.phase === 'run') assert.ok(v.ran <= 3000);
-    if (s.phase !== 'times') {
-      assert.ok(!v.board && !(d.g && 'stops' in d.g));
-      if (s.g && s.g.pool) assert.equal(E.mine(s, 2).by ?? null, null);
-      return;
-    }
-    seen = Math.max(seen, v.named);
-    v.board.forEach((x, i) => {
-      if (i >= 4 - v.named) return assert.equal(x.id, s.g.line[i]);
-      assert.equal(x.id, null);
-      assert.ok(x.n % 1000 === 0 && !('by' in x), 'nothing that tells the order of two close times');
+test('stop: everyone is in at first, the lines cut by the miss alone, and nothing tells who wins before the end', () => {
+  for (const [people, prizes] of [
+    [70, 5],
+    [40, 4],
+    [100, 7],
+    [12, 2],
+    [9, 7],
+  ]) {
+    const s = party(people, ['stop'], [prizes], { phones: true });
+    let was = null,
+      seconds = 0;
+    play(s, seeded(people), () => {
+      const v = E.view(s),
+        d = E.desk(s),
+        g = s.g;
+      for (const x of [v, E.show(v)]) assert.ok(!('stops' in x));
+      if (s.phase === 'run') assert.ok(v.ran <= 3000);
+      if (s.phase !== 'times') {
+        assert.ok(!v.final && !(d.g && 'stops' in d.g));
+        if (g && g.pool && s.phase !== 'end') assert.equal(E.mine(s, 2).by ?? null, null);
+        return;
+      }
+      seconds += 0.25;
+      const off = (id) => Math.abs(g.stops[id] - g.target),
+        rising = (ids) => ids.every((id, i) => !i || ids[i - 1] < id),
+        pressed = g.line.slice(0, g.last);
+      assert.ok(rising(v.final) && rising(v.out) && rising(v.alive), 'the order says nothing');
+      if (!was) assert.deepEqual([v.alive.length, v.final.length], [g.last, g.pool.length]);
+      else
+        assert.ok(
+          v.alive.every((id) => was.alive.includes(id)),
+          'nobody comes back',
+        );
+      if (v.limit && v.out.length) {
+        assert.ok(v.alive.every((id) => off(id) <= v.limit));
+        assert.ok(v.out.every((id) => off(id) > v.limit));
+      }
+      assert.deepEqual(
+        v.alive,
+        pressed.slice(0, v.alive.length).sort((a, b) => a - b),
+      );
+      if (v.cutDone) assert.equal(v.alive.length, Math.min(prizes, g.last));
+      else if (v.out.length && was && was.few && v.few) assert.ok(was.alive.length - v.alive.length <= 1);
+      was = v;
     });
-    // before the first name nobody knows, and from then on everyone does
-    const stands = s.g.line.slice(0, s.g.last).map((id) => E.mine(s, id).stand);
-    assert.deepEqual(
-      stands,
-      stands.map((_, i) => (!v.named ? 'close' : i < 4 ? 'in' : 'out')),
-    );
-  });
-  assert.ok(seen >= 3); // the host moves on in the same moment as the last name
-  assert.equal(s.phase, 'end');
+    assert.ok(was.cutDone && seconds >= 4 && seconds <= 19, `${people} guests: ${seconds} s`);
+    assert.equal(s.phase, 'end');
+  }
+});
+
+test('stop: equal misses go or stay together at a line', () => {
+  const rng = seeded(8),
+    s = party(70, ['stop'], [5]);
+  start(s, rng);
+  E.tick(s, 3000, rng);
+  s.guests.forEach((p) => (p.phone = 'on'));
+  E.tick(s, s.g.target + 2000, rng);
+  s.guests.forEach((p) => E.act(s, { type: 'stop', id: p.id, ms: s.g.target + (p.id <= 20 ? 100 : 900) }, rng));
+  E.tick(s, 100, rng);
+  next(s, rng);
+  E.tick(s, 5000, rng);
+  const v = E.view(s);
+  assert.deepEqual([v.limit, v.alive.length], [500, 20]);
+  // 20 are equally close to 5 prizes: that takes no longer than any other end
+  let ms = 5000;
+  for (; s.phase === 'times' && ms < 60000; ms += 100) E.tick(s, 100, rng);
+  assert.ok(ms < 24000, `${ms} ms`);
+  assert.equal(s.g.winners.length, 5);
 });
 
 test('stop: fewer who pressed than prizes, or nobody at all', () => {
@@ -95,10 +135,44 @@ test('stop: fewer who pressed than prizes, or nobody at all', () => {
     if (many) E.act(s, { type: 'stop', id: 3 }, rng);
     E.tick(s, 20000, rng);
     next(s, rng);
-    E.tick(s, 9000, rng);
-    assert.equal(E.view(s).board.length, many);
-    assert.equal(E.step(s), 'winners');
+    E.tick(s, 3000, rng);
+    assert.deepEqual([E.view(s).alive.length, E.view(s).cutDone], [many, true]);
+    E.tick(s, 2000, rng);
+    assert.equal(s.phase, 'winners');
+    assert.equal(s.g.winners.filter((w) => w.extra).length, 2 - many);
   }
+});
+
+test('stop: after the last light the prizes open by themselves, each with how close it was', () => {
+  const toWinners = (slow) => {
+    const rng = seeded(8),
+      s = running(rng);
+    s.rounds[0].slow = slow;
+    E.tick(s, 20000, rng);
+    next(s, rng);
+    for (let i = 0; i < 300 && s.phase === 'times'; i++) E.tick(s, 100, rng);
+    assert.equal(s.phase, 'winners');
+    return [s, rng];
+  };
+  const [s, rng] = toWinners(false),
+    seen = [];
+  for (let i = 0; i < 300 && s.phase === 'winners'; i++) {
+    assert.equal(E.step(s), null, 'nothing to press');
+    assert.ok(E.moving(s));
+    const { winners } = E.view(s);
+    for (const w of winners) assert.equal(w.mark, w.prize && !w.extra ? s.g.stops[w.id] - s.g.target : w.mark);
+    for (const w of winners) assert.ok(w.prize || w.mark === undefined);
+    const open = winners.filter((w) => w.prize).length;
+    if (seen[seen.length - 1] !== open) seen.push(open);
+    E.tick(s, 100, rng);
+  }
+  assert.deepEqual(seen, [0, 1, 2]);
+  assert.equal(s.phase, 'settled');
+  assert.equal(s.guests.filter((p) => p.won).length, 2);
+  // the big prizes wait for the host
+  const [big, r2] = toWinners(true);
+  E.tick(big, 20000, r2);
+  assert.deepEqual([big.phase, big.g.shown, E.step(big)], ['winners', 0, 'open']);
 });
 
 test('stop: a phone that lost its signal is waited for, and its own time counts when it is back', () => {
@@ -124,4 +198,16 @@ test('stop: a press that arrives long after it was made counts with its own time
   E.tick(s, target - 10, rng);
   assert.ok(E.act(s, { type: 'stop', id: 3, ms: target - 5000 }, rng));
   assert.equal(s.g.stops[3], target - 5000, 'not the moment it came, which would win');
+});
+
+test('stop: when nobody pressed, the scene before the result does not promise winners', () => {
+  for (const some of [false, true]) {
+    const rng = seeded(4),
+      s = running(rng);
+    s.guests.forEach((p) => (p.phone = 'on'));
+    if (some) assert.ok(E.act(s, { type: 'stop', id: 3 }, rng));
+    for (let i = 0; i < 400 && s.phase === 'run'; i++) E.tick(s, 100, rng);
+    assert.equal(s.phase, 'locked');
+    assert.equal(E.view(s).nobody, !some);
+  }
 });

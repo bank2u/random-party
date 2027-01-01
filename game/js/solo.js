@@ -81,7 +81,9 @@
     const few = (list) => list.map((id) => root.Cast.svg(id, 'idle')).join('');
     /* ---- the stage: one idea at a time ---- */
     const swarm = (ids) =>
-      `<div class="swarm">${ids.map((id) => `<i class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, 'idle')}</i>`).join('')}</div>`;
+      `<div class="swarm">${ids.map((id) => `<i data-id="${id}" class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, 'idle')}</i>`).join('')}</div>`;
+    /* how a prize was won, in the words of the game */
+    const how = (w) => (w.extra ? t('luckyExtra') : w.mark != null && view().mark ? view().mark(w.mark) : '');
     const row = (id, right, small) =>
       `<li class="${id === m.id ? 'mine' : ''} ${small ? 'two' : ''}">${root.Cast.svg(id, 'happy')}<b>${name(id)}</b><span>${right}</span>${small ? `<small>${esc(small)}</small>` : ''}</li>`;
     const kit = {
@@ -91,6 +93,7 @@
       few, // small characters for the picture of how to play
       first, // this guest before the others
       heads, // everyone still in, as heads with names
+      swarm, // the same for a crowd: small heads without names
       $,
       put, // (selector, words): writes only when the words changed
       stage,
@@ -113,10 +116,14 @@
       act: (a) => act({ ...a, id: m.id }),
       again: () => live(1e9),
     };
+    /* the presenter speaks to everyone, and this guest's own part below stays theirs */
+    const presents = (pose, line, more) =>
+      `<div class="presents2">${root.Presenter.svg(pose)}<div><h2>${esc(line)}</h2>${more ? `<p>${esc(more)}</p>` : ''}</div></div>`;
     function scene() {
       const p = v.phase,
         hero = shape === 'hero';
       if (soon()) return root.Screen.countdown(soon());
+      if (announce()) return presents('wait', ...announce());
       if (playing()) return playing().scene(v, m, { ...kit, shape });
       if (v.lean) return '';
       if (p === 'lobby') return `<p class="lead"><strong class="n">${v.here}</strong> ${t('guestsHere')}</p>`;
@@ -124,19 +131,19 @@
         return `<div class="poster"><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${v.prizes.map((x) => `<li>${gift(x)}</li>`).join('')}</ul>`;
       if (OVER.includes(p)) {
         const open = v.winners.filter((w) => w.prize),
-          turn = v.slow && p === 'winners',
+          turn = (v.slow || v.one) && p === 'winners',
           now = turn ? open[open.length - 1] : null,
           rest = v.winners.filter((w) => !w.prize);
         const list = v.winners
           .filter((w) => w.prize && w !== now && !(hero && w.id === m.id))
           .map((w) => {
-            return row(w.id, gift(w.prize), w.extra ? t('luckyExtra') : '');
+            return row(w.id, gift(w.prize), how(w));
           })
           .join('');
         return (
           (hero ? '' : `<h2>${t('winners')}</h2>`) +
           (turn && !(hero && now && now.id === m.id)
-            ? `<div class="spot" data-at="${open.length}">${now ? `${root.Cast.svg(now.id, 'happy', true)}<b>${name(now.id)}</b><strong>${gift(now.prize)}</strong>` : '<strong class="ask1">?</strong>'}</div>`
+            ? `<div class="spot" data-at="${open.length}">${now ? `${root.Cast.svg(now.id, 'happy', true)}<b>${name(now.id)}</b><strong>${gift(now.prize)}</strong>${how(now) ? `<small>${esc(how(now))}</small>` : ''}` : v.one && !hero ? root.Presenter.svg('talk') + `<strong>${t('whoGetsIt')}</strong>` : '<strong class="ask1">?</strong>'}</div>`
             : '') +
           (turn && rest.length
             ? `<p class="lead">${t('stillShut', rest.length)}</p>${swarm(rest.map((w) => w.id))}`
@@ -144,17 +151,19 @@
           (list ? `<ul class="luck">${list}</ul>` : '')
         );
       }
-      return `<h2>${t('allWinners')}</h2><ul class="luck">${v.taken
+      return `${hero ? '' : presents('cheer', t('say_end'))}<h2>${t('allWinners')}</h2><ul class="luck">${v.taken
         .filter((w) => !(hero && w.id === m.id))
         .map((w) => row(w.id, gift(w.prize)))
         .join('')}</ul>`;
     }
     /* a game about to start counts down in big numbers, on every phone */
     const soon = () => !!playing() && !!view().countdown && view().countdown(v);
+    /* a moment before the result, told by the presenter. Beside a big screen that is where everyone looks */
+    const announce = () => !v.lean && !!playing() && !!view().announce && view().announce(v);
     /* which of the four shapes this moment has for this guest */
     function form() {
       const p = v.phase,
-        own = soon() ? 'full' : playing() && playing().shape(v, m);
+        own = soon() ? 'full' : announce() ? 'watch' : playing() && playing().shape(v, m);
       if (own) return own;
       return v.lean || p === 'lobby' || (OVER.includes(p) && m.w) || (p === 'end' && m.won) ? 'hero' : 'watch';
     }

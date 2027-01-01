@@ -46,6 +46,11 @@
       'Keep the sound on. The whole game happens on this phone.',
       'เปิดเสียงไว้นะ เกมทั้งหมดอยู่บนมือถือเครื่องนี้',
     ],
+    hello: ['Hello, everyone!', 'สวัสดีทุกคน!'],
+    helloMore: ['We play very soon', 'อีกสักครู่มาเล่นกัน'],
+    hereTheyCome: ['Here come the winners!', 'เตรียมประกาศผู้ชนะ!'],
+    hereIsTheResult: ['Here comes the result!', 'มาดูผลกัน!'], // a practice has no winners
+    whoGetsIt: ['Who gets a prize?', 'ใครได้บ้างนะ?'],
     getReady: ['Get ready', 'เตรียมตัว'],
     hostStarts: ['The host starts in a moment', 'รอพิธีกรเริ่มสักครู่'],
     joinNext: ['You join in the next round', 'รอเล่นรอบหน้านะ'],
@@ -75,6 +80,11 @@
     say_winners: ['Gold phones up! Who won?', 'จอสีทองชูขึ้น! ใครได้บ้าง?'],
     say_slow: ['One prize at a time', 'เปิดของทีละชิ้น'],
     tip_slow: ['Pause before each one. The winner’s phone rings', 'เว้นจังหวะก่อนเปิด มือถือคนที่ได้จะดังขึ้นเอง'],
+    say_one: ['Who gets what?', 'มาลุ้นกันว่าใครได้อะไร'],
+    tip_one: [
+      'The prizes open by themselves, one at a time. Read out the name and the prize',
+      'ของเปิดเองทีละชิ้น อ่านชื่อกับของรางวัลให้ฟัง',
+    ],
     say_settled: ['Winners, collect your prizes', 'ผู้โชคดีรับของได้เลย'],
     say_end: ['Thank you, everyone!', 'ขอบคุณทุกคนที่มาเล่นด้วยกัน!'],
     prizeCount: ['{0} prizes', '{0} ชิ้น'],

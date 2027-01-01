@@ -54,7 +54,7 @@
     }
     const w = v.winners && v.winners.find((x) => x.id === me);
     return [
-      w ? t('coach_won', w.prize ? T.two(w.prize) : '') : t('coach_lost'),
+      w ? (w.prize ? t('coach_won', T.two(w.prize)) : t('youWin')) : t('coach_lost'),
       t(w && w.extra ? 'coach_extra' : 'coach_tryAgain'),
     ];
   }

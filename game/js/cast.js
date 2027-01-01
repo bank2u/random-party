@@ -337,5 +337,5 @@
   };
   const beast = (id, m, s, mood) =>
     `<svg viewBox="0 0 240 214" style="--m:${m};--s:${s}" aria-hidden="true">${use(id, mood)}</svg>`;
-  root.Cast = { beast, attach, svg, of, list, pack, PAINT, MOODS };
+  root.Cast = { pen: { line, fill, oval, flip }, beast, attach, svg, of, list, pack, PAINT, MOODS };
 })(globalThis);

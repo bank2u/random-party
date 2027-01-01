@@ -26,3 +26,15 @@ Both come from the same ears, marks and face, in `js/cast.js`.
 - Outline 7.5, details 5 or 6, round caps. Curves, not straight lines. No gradients, shadows or text.
 - Four moods: idle, happy, nervous, out. Eyes are shared. The pig has no mouth; its ears and snout show the mood.
 - The lion's mane goes all the way round the head, full length too.
+
+## The presenter
+
+A goat, in `js/presenter.js`. It is not a guest: nobody is ever dealt a goat. The owner chose it. A shark was tried first, and the owner found it frightening: do not bring it back.
+
+- **Kind.** Round eyes of one size that look at you, an even smile, a soft muzzle. No eyebrows, no half-closed eyes, no teeth.
+- **What names it**: horns that curve outwards with two rings each, a pointed beard, ears to the side. The horns are short, at the owner's request.
+- Two short, slim arms with black hooves, in proportion to the body, as the owner asked. One holds the microphone, and both stay clear of the ears. No tail: it got in the way of that arm.
+- **Always the same colours**, with a red bow tie, a yellow microphone and an edge of white paper, so that it stands out from the guests on every ground.
+- Three poses: `talk`, `wait` (before a result) and `cheer`.
+- **When it comes**: waiting for guests, before the winners, each prize, the end. Not in the rules and not while lights go out: the owner took it out there. The scene before the winners and prizes that open one by one (`opens`) are only in Stop the clock so far. Never while a guest has something to press; a test checks it.
+- With a big screen it is only there, so that guests look up. Without one it is on the phones. While they wait for the first round a phone shows the guest's own character alone.

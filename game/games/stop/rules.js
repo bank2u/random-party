@@ -1,14 +1,17 @@
 /* Stop the clock: everyone presses once, as close as they can to the same time. The clock hides after 3 seconds.
    Each phone measures its own time, so a slow signal does not matter. Whoever never presses gives up the round.
-   Phases: ready, run, locked, times. The best times show without their last digits: 9.xxx.
-   The rest, how far off they were and the names come up one by one, the last place first. */
+   Phases: ready, run, locked, times. In times everyone is still in at first. Then a line closes in, and whoever missed by
+   more goes out, all together; the last few go one by one, until only as many stand as there are prizes. */
 (function (root) {
   'use strict';
-  const { byBoard, giveUp, named: names, need, note, shuffle, spread } = root.Engine;
+  const { byBoard, giveUp, need, note, shuffle, spread } = root.Engine;
   const TIME = { ready: 3000, over: 4000 }; // over: how long the clock runs past the target
   const LEAST = 8000,
     MOST = 13000,
-    SEEN = 3000; // the target is between these, and the clock can be seen for this long
+    SEEN = 3000, // the target is between these, and the clock can be seen for this long
+    MOST_TURNS = 8,
+    FEW = 3, // this many more than the prizes are left for the end
+    SHOW = { hold: 3000, line: 3000, read: 1400, one: 1400, rest: 1800 }; // read: how long a line is up before the lights go out
 
   const ran = (s) => s.t - s.g.runAt;
   const miss = (g, id) => g.stops[id] - g.target; // below 0 is too early
@@ -34,16 +37,56 @@
     note(s, 'stop_log_stopped', gaveUp.length);
   }
 
-  /* the places that have a time: fewer than the prizes when too few pressed */
-  const places = (s) => Math.min(need(s), s.g.last);
-  const named = (s) => names(places(s), s.t - s.g.timesAt);
+  /* ---- who is still in: first a line that closes in on everyone at once, then the last few one by one ---- */
+  const places = (s) => Math.min(need(s), s.g.last); // fewer than the prizes when too few pressed
+  /* The roundest line that lets about `want` people through, or null when they cannot be told apart. A round number is easy
+     to compare with one's own, and that matters more than how many go out */
+  const lineFor = (off, want, least, left) => {
+    for (const x of [500, 100, 50, 10, 1]) {
+      const line = Math.max(1, Math.round(off[want - 1] / x)) * x,
+        keep = off.filter((ms) => ms <= line).length;
+      if (keep >= least && keep < left && keep >= want * 0.75 && keep <= Math.max(want * 1.25, want + 2))
+        return { line, keep };
+    }
+    return null;
+  };
+  /* Every step: when it starts, when the lights go out, who stands there and how many of them stay. From the result alone,
+     so nothing more is saved. Each line lets about the same share through, and equal misses stay or go together */
+  function steps(s) {
+    const g = s.g,
+      off = g.line.slice(0, g.last).map((id) => Math.abs(miss(g, id))),
+      n = places(s),
+      few = Math.min(off.length, n + FEW),
+      lines = off.length > few ? Math.min(3, Math.ceil(Math.log(off.length / few) / Math.log(1.8))) : 0,
+      list = [];
+    let at = SHOW.hold,
+      left = off.length;
+    for (let i = 1; i <= lines; i++) {
+      const cut = lineFor(off, Math.round(off.length * Math.pow(few / off.length, i / lines)), n, left);
+      if (!cut) continue;
+      list.push({ at, dark: at + SHOW.read, stand: left, ...cut });
+      at += SHOW.line;
+      left = cut.keep;
+    }
+    // one by one, or a few at a time when many are equally close and no line could part them
+    const stand = left,
+      turns = Math.min(left - n, MOST_TURNS);
+    for (let i = 1; i <= turns; i++, at += SHOW.one)
+      list.push({ at, dark: at + SHOW.one / 2, stand, keep: n + Math.floor(((stand - n) * (turns - i)) / turns) });
+    return { list, done: at, over: at + SHOW.rest };
+  }
 
   root.Games.add('stop', {
     time: TIME,
     seen: SEEN,
 
+    opens: true,
+    mark: (s, id) => (id in (s.g.stops || {}) ? miss(s.g, id) : null),
+
     step: (s) =>
-      s.phase === 'times' ? named(s) === places(s) && 'winners' : { intro: 'ready', locked: 'times' }[s.phase],
+      s.phase === 'times'
+        ? s.t - s.g.timesAt >= steps(s).over && 'winners'
+        : { intro: 'ready', locked: 'times' }[s.phase],
     go: {
       ready(s, rng) {
         Object.assign(s.g, {
@@ -87,22 +130,26 @@
       v.target = g.target;
       if (s.phase === 'run') v.ran = Math.min(SEEN, ran(s)); // the big screen may not know more than the room
       if (s.phase === 'run') v.done = Object.keys(g.pressed).map(Number);
+      if (s.phase === 'locked') v.nobody = !g.last;
       if (s.phase !== 'times') return;
-      const k = places(s),
-        known = named(s);
+      const ms = s.t - g.timesAt,
+        { list, done } = steps(s),
+        now = list.filter((x) => ms >= x.at),
+        x = now[now.length - 1],
+        stay = now.reduce((n, y) => (ms >= y.dark ? y.keep : n), g.last),
+        sorted = (ids) => ids.slice().sort((a, b) => a - b); // the order of the line would tell who wins
       Object.assign(v, {
-        named: known,
-        board: g.line
-          .slice(0, k)
-          .map((id, i) =>
-            i >= k - known
-              ? { id, n: g.stops[id], by: miss(g, id) }
-              : { id: null, n: Math.floor(g.stops[id] / 1000) * 1000 },
-          ),
+        q: now.filter((y) => y.line).length + (x && !x.line ? 1 : 0), // the page is drawn again when they stand closer together
+        limit: x ? x.line || null : null, // whoever missed by more goes out
+        few: !!x && !x.line,
+        final: sorted(x ? g.line.slice(0, x.stand) : g.line),
+        out: sorted(x ? g.line.slice(stay, x.stand) : g.line.slice(stay)),
+        alive: sorted(g.line.slice(0, stay)),
+        cutDone: ms >= done,
       });
     },
-    show: () => ['target', 'board', 'named'],
-    own: ['target'],
+    show: () => ['target', 'nobody', 'limit', 'few', 'final', 'out', 'cutDone'],
+    own: ['target', 'cutDone'],
     mine(s, id, v, own) {
       const g = s.g,
         on = s.phase === 'times' && id in g.stops;
@@ -111,15 +158,6 @@
         stopped: !!(g.pressed || {})[id],
         time: on ? g.stops[id] : null,
         by: on ? miss(g, id) : null,
-        // the first name settles who is in: its time is the one to beat
-        stand: !on
-          ? null
-          : !v.named
-            ? 'close'
-            : closest(g, Object.keys(g.stops).map(Number)).indexOf(id) < v.n
-              ? 'in'
-              : 'out',
-        told: on && v.board.some((x) => x.id === id),
       };
     },
     // once the times are told, each phone knows its own, so the desk may see them too
