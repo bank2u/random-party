@@ -501,6 +501,8 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
           Engine.tick(s, 100, Math.random);
           Sample.play(s, (a) => Engine.act(s, a, Math.random), 0);
         }
+        // one of them went home, and the host only says so
+        Engine.act(s, { type: 'here', id: s.g.winners[1 % n].id, on: false }, Math.random);
         Trial.state = s;
       },
       [g, phones, n],
@@ -554,8 +556,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
               if (!cut && e !== f && !e.contains(f) && !f.contains(e)) {
                 const x = Math.min(q.right, w.right) - Math.max(q.left, w.left),
                   y = Math.min(q.bottom, w.bottom) - Math.max(q.top, w.top);
-                if (x > 2 && y > 2)
-                  out.push(e.textContent + ' lies on ' + f.textContent);
+                if (x > 2 && y > 2) out.push(e.textContent + ' lies on ' + f.textContent);
               }
           }
           if (all.querySelector('.presenter') && all.querySelector('.star1,.poster2,.title2,.tag1,.star svg'))

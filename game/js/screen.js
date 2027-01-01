@@ -331,12 +331,13 @@
   /* A light that goes round the last ones while a prize waits for its winner. It never slows down and never lands: this page
      does not know who it will be either. `node` is the scene, and the light goes out with it. show(i) moves it */
   function hop(node, n, show, held) {
+    if (n > 1 && root.Fx.calm.matches) return; // everyone stays bright: one light that stands still would seem to choose
     let i = Math.floor(Math.random() * n);
     show(i);
-    if (n < 2 || root.Fx.calm.matches) return;
+    if (n < 2) return;
     const on = () => {
       if (!node.isConnected) return;
-      if (!held()) show((i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n));
+      if (!held() && node.offsetParent) show((i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n));
       setTimeout(on, 170);
     };
     setTimeout(on, 500); // long enough to read the prize first

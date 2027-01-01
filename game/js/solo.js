@@ -240,7 +240,13 @@
       }
       if (m.won && shape === 'hero' && (p === 'end' || p === 'settled'))
         return ['happy', 'gold', t('gotIt'), '', got(m.won, t('collect'))];
-      if (m.won) return ['happy', '', `${t('youWon')} ${gift(m.won)}`, p === 'lobby' ? t('collect') : t('cheer')];
+      if (m.won)
+        return [
+          'happy',
+          '',
+          `${t('youWon')} ${gift(m.won)}`,
+          p === 'lobby' || p === 'settled' ? t('collect') : t('cheer'),
+        ];
       if (p === 'lobby') return ['happy', '', t('youAreIn'), v.lean ? look : t('keepSoundOn')];
       if (p === 'end') return ['idle', '', t('noPrizeTonight')];
       if (OVER.includes(p)) return ['out', '', t('outThisRound'), more];

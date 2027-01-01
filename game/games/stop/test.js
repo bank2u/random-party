@@ -235,6 +235,22 @@ test('stop: after the last light the prizes open by themselves, each with how cl
   assert.ok(firsts.size > 2);
 });
 
+test('stop: a winner who is marked absent and not replaced keeps the name, and nobody left means no show', () => {
+  const rng = seeded(5),
+    s = party(20, ['stop'], [3]);
+  start(s, rng);
+  for (let i = 0; i < 900 && s.phase !== 'winners'; i++) E.step(s) ? next(s, rng) : E.tick(s, 100, rng);
+  const { id } = E.view(s).winners[1];
+  assert.ok(E.act(s, { type: 'here', id, on: false }, rng));
+  assert.ok(E.view(s).names[id]);
+  const none = party(3, ['stop', 'stop'], [3, 2]);
+  for (let i = 0; i < 900 && !(none.r === 1 && none.phase === 'settled'); i++) {
+    assert.ok(!(none.r === 1 && none.phase === 'winners'), 'there is nobody to show');
+    E.step(none) ? next(none, rng) : E.tick(none, 100, rng);
+  }
+  assert.deepEqual([none.phase, none.g.winners.length], ['settled', 0]);
+});
+
 test('stop: an absent winner can be replaced at any moment of the show', () => {
   for (const at of ['who', 'host', 'ask', 'open']) {
     const rng = seeded(5),

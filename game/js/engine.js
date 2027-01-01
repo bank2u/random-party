@@ -127,9 +127,10 @@
     g.winners = who.map((w, i) => ({ id: w.id, prize: i, extra: w.extra, new: false }));
     g.next = n;
     g.shown = round.slow || game(s).opens ? 0 : n;
-    if (game(s).opens) turnTo(s, n ? 'who' : 'open');
+    if (game(s).opens) turnTo(s, 'who');
     s.phase = 'winners';
     note(s, 'log_winners', n);
+    if (game(s).opens && !n) settle(s); // nobody is left, so there is nothing to show
   }
   function substitute(s) {
     const g = s.g;
@@ -398,6 +399,7 @@
         }
       }
       v.alive = v.winners.map((w) => w.id);
+      for (const id of v.alive) v.names[id] = guest(s, id).name; // also of one who was marked absent and not replaced
     }
     return v;
   }

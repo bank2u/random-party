@@ -52,6 +52,7 @@
 .tag1 b{display:block;font-weight:600}
 .tag1 span{display:block}
 [data-at=row] .tag1{color:#fff}
+[data-at=rows] .tag1 :is(b,span){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}   /* never on the row below */
 [data-at=ask] .tag1{opacity:.5}
 [data-at=ask] .who.star{opacity:.42}
 [data-at=ask] .tag1.lit,[data-at=ask] .who.star.lit{opacity:1}

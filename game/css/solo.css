@@ -153,6 +153,7 @@
 .bits i{position:absolute;top:-20px;width:12px;height:16px;background:var(--c);animation:fall var(--t) var(--d) linear both}
 @keyframes fall{to{transform:translate(var(--x),calc(var(--ch)*110)) rotate(720deg)}}
 @media (prefers-reduced-motion:reduce) {
+  .solo .plate2~.heads li{opacity:1!important}
   .solo *{animation:none!important;transition:none!important}
 }
 
