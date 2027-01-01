@@ -173,6 +173,7 @@
   const host = {
     say(v) {
       if (v.phase === 'ready') return ['stop_say_ready', secs(v.target)];
+      if (v.nobody) return ['stop_all_nobodyPressed'];
       if (v.phase !== 'times') return;
       if (v.cutDone) return [v.alive.length ? 'stop_say_over' : 'stop_all_nobodyPressed'];
       if (v.limit) return ['stop_say_line', v.limit / 1000];
@@ -215,7 +216,11 @@
   };
 
   root.Games.view('stop', {
-    announce: (v) => v.phase === 'locked' && [t('hereTheyCome'), t('stop_all_whoWasClosest', secs(v.target))],
+    announce: (v) =>
+      v.phase === 'locked' &&
+      (v.nobody
+        ? [t('stop_all_nobodyPressed'), `${t('stop_all_stopAt')} ${secs(v.target)}`]
+        : [t(v.demo ? 'hereIsTheResult' : 'hereTheyCome'), t('stop_all_whoWasClosest', secs(v.target))]),
     countdown: (v) => v.phase === 'ready' && [t('stop_all_stopAt'), `${secs(v.target)} ${t('stop_all_seconds')}`],
     screen,
     phone,

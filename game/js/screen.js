@@ -15,7 +15,7 @@
     wide = new Map(); // measuring is slow, and the same names come again and again
   if (document.fonts && document.fonts.addEventListener)
     document.fonts.addEventListener('loadingdone', () => wide.clear()); // measured with the wrong letters
-  const fit = (text, size, width, weight = 700) => {
+  const wideAt = (text, size, weight = 700) => {
     const k = weight + '|' + text;
     let w = wide.get(k);
     if (w == null) {
@@ -23,8 +23,9 @@
       pen.font = `${weight} 100px Mitr, Tahoma, sans-serif`;
       wide.set(k, (w = pen.measureText(text).width));
     }
-    return Math.floor(Math.min(size, (width / w) * 98));
+    return (w * size) / 100;
   };
+  const fit = (text, size, width, weight) => Math.floor(Math.min(size, (width / wideAt(text, 100, weight)) * 98));
   /* the paper every page stands on, so a phone and the big screen are the same colour in the same moment */
   const ground = (v) =>
     ['lobby', 'end'].includes(v.phase) ? 'red' : v.winners ? 'win' : (view(v) && view(v).screen.ground(v)) || 'ink';
@@ -241,7 +242,7 @@
   const presenter = (pose, x, y, w) =>
     `<div class="presents" style="left:${x}px;top:${y}px;width:${w}px">${root.Presenter.svg(pose)}</div>`;
   const says = ([line, more], x, y, w, size) =>
-    `<div class="says" style="left:${x}px;top:${y}px;width:${w}px"><b style="font-size:${fit(line, size, w - 80)}px">${esc(line)}</b><span style="font-size:${Math.round(Math.max(30, size * 0.42))}px">${esc(more)}</span></div>`;
+    `<div class="says" style="left:${x}px;top:${y}px;width:${w}px"><b style="font-size:${fit(line, size, w - 80)}px">${esc(line)}</b>${more ? `<span style="font-size:${Math.round(Math.max(30, size * 0.42))}px">${esc(more)}</span>` : ''}</div>`;
   /* before a result: nobody knows yet, and the host decides when it starts */
   const announce = (v) => !!playing(v) && !!view(v).announce && view(v).announce(v);
   const board = (title) => `<div class="board"><h3>${title}</h3><ol></ol></div>`;
@@ -251,8 +252,15 @@
       case 'lobby':
         return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('guestsHere')}</p></div>${says([t('hello'), t('helloMore')], 50, 370, 410, 56)}${presenter('talk', 50, 590, 420)}`;
       case 'intro': {
-        const name = t(v.game + '_name');
-        return `${presenter('talk', 50, 220, 430)}<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 150, 740)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
+        const name = t(v.game + '_name'),
+          lines = (f) =>
+            v.prizes.reduce((n, p) => {
+              const w = wideAt(two(p), f, 600);
+              return n + (w < 540 ? 1 : Math.ceil(w / 440)); // a line that wraps ends at a word, so it is not full
+            }, 0);
+        let size = 46;
+        while (size > 20 && lines(size) * size * 1.5 > 560) size--;
+        return `${presenter('talk', 40, 240, 370)}<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 150, 700)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--fs:${size}px"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
       case 'winners':
       case 'settled': {
@@ -284,7 +292,8 @@
           `<div class="ending"><h1>${t('allWinners')}</h1></div>` +
           (v.taken.length > 15 // three rows leave room below for a proper goodbye
             ? presenter('cheer', 1640, 8, 205)
-            : says([t('say_end'), t('say_settled')], 820, 760, 900, 80) + presenter('cheer', 330, 630, 420)) +
+            : says([t('say_end'), v.taken.length ? t('say_settled') : ''], 820, 760, 900, 80) +
+              presenter('cheer', 330, 630, 420)) +
           v.taken
             .map((w, i) => {
               const c = endSpot(i, v.taken.length),

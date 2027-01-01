@@ -30,3 +30,5 @@
 .solo .stage[data-g=stop] .closing2{margin:calc(var(--u)*4) 0}
 .solo .miss{font-size:var(--t3);line-height:1.35}
 .solo.lean .miss{font-size:var(--t4)}
+/* room for the small presenter above the first line, see solo.css */
+.solo .stage[data-p=times]{margin-top:calc(var(--u)*-50);padding-top:calc(var(--u)*56)}

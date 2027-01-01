@@ -83,7 +83,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .intro{position:absolute;inset:100px 80px 300px;display:grid;grid-template-columns:1040px 1fr;gap:60px;align-items:center}
 .intro p{font-size:44px;color:var(--soft)}
 .intro h2{font-size:56px;margin-top:22px;color:var(--gold)}
-.intro ul{background:var(--cream);color:var(--ink);border-radius:28px;padding:30px 44px;font-size:calc(46px - max(0px,(var(--n) - 5)*3px));font-weight:700;line-height:1.5}
+.intro ul{background:var(--cream);color:var(--ink);border-radius:28px;padding:30px 44px;font-weight:700;line-height:1.5}
 .intro li:first-child{font-size:32px;font-weight:500}
 
 .tally{position:absolute;inset:auto 0 292px;margin:auto;width:max-content;background:#fff;color:var(--ink);font-size:38px;font-weight:700;padding:8px 32px;border-radius:40px;z-index:2}

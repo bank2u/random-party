@@ -32,7 +32,7 @@
     stop_say_run: ['Count in your head... no peeking!', 'นับในใจนะ ห้ามแอบดูนาฬิกา!'],
     stop_tip_run: ['Try to throw them off their count', 'ชวนคุยให้เสียจังหวะได้เต็มที่'],
     stop_say_locked: ['Time is up! Here come the winners', 'หมดเวลา! เตรียมประกาศผู้ชนะ'],
-    stop_tip_locked: ['Let them wait a little. It starts when you press', 'ชวนลุ้นก่อน พร้อมแล้วค่อยกด จากนั้นเดินเอง'],
+    stop_tip_locked: ['Let them wait a little. Press when you are ready', 'ชวนลุ้นก่อน พร้อมแล้วค่อยกด'],
     stop_say_times: ['Everyone is still in. Who stays?', 'ตอนนี้ทุกคนยังอยู่ มาดูกันว่าใครรอด'],
     stop_tip_times: [
       'It runs by itself from here to the prizes. Nothing to press',

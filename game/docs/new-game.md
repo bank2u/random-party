@@ -77,7 +77,7 @@ If the game has a `v.board`, `value(n)` writes its number (on the big screen als
 
 If play starts by itself after a few seconds, `countdown(v)` returns `[what is coming, what to know]` during that phase, else false. The shared code then fills the big screen and the phone with the seconds, ticks each one and rings when it ends; `build` and `scene` are not asked.
 
-If there is a phase between the last press and the result, `announce(v)` returns `[what is coming, one more line]` during that phase, else false. The shared code then shows the presenter, who says it, on the big screen, or on the phones without one. `build` and `scene` are not asked. Let that phase wait for the host (`endsAt` empty), and say nothing that gives the result away. `hereTheyCome` is the shared first line.
+If there is a phase between the last press and the result, `announce(v)` returns `[what is coming, one more line]` during that phase, else false. The shared code then shows the presenter, who says it, on the big screen, or on the phones without one. `build` is not asked, and `scene` only for `v.lean`. Let that phase wait for the host (`endsAt` empty), and say nothing that gives the result away. `hereTheyCome` is the shared first line, `hereIsTheResult` in a practice (`v.demo`).
 
 The big screen shows the seconds in its corner. Put the class `noclock` on something in your scene to hide them.
 

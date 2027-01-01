@@ -130,6 +130,7 @@
       v.target = g.target;
       if (s.phase === 'run') v.ran = Math.min(SEEN, ran(s)); // the big screen may not know more than the room
       if (s.phase === 'run') v.done = Object.keys(g.pressed).map(Number);
+      if (s.phase === 'locked') v.nobody = !g.last;
       if (s.phase !== 'times') return;
       const ms = s.t - g.timesAt,
         { list, done } = steps(s),
@@ -147,7 +148,7 @@
         cutDone: ms >= done,
       });
     },
-    show: () => ['target', 'limit', 'few', 'final', 'out', 'cutDone'],
+    show: () => ['target', 'nobody', 'limit', 'few', 'final', 'out', 'cutDone'],
     own: ['target', 'cutDone'],
     mine(s, id, v, own) {
       const g = s.g,

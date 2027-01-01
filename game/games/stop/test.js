@@ -199,3 +199,15 @@ test('stop: a press that arrives long after it was made counts with its own time
   assert.ok(E.act(s, { type: 'stop', id: 3, ms: target - 5000 }, rng));
   assert.equal(s.g.stops[3], target - 5000, 'not the moment it came, which would win');
 });
+
+test('stop: when nobody pressed, the scene before the result does not promise winners', () => {
+  for (const some of [false, true]) {
+    const rng = seeded(4),
+      s = running(rng);
+    s.guests.forEach((p) => (p.phone = 'on'));
+    if (some) assert.ok(E.act(s, { type: 'stop', id: 3 }, rng));
+    for (let i = 0; i < 400 && s.phase === 'run'; i++) E.tick(s, 100, rng);
+    assert.equal(s.phase, 'locked');
+    assert.equal(E.view(s).nobody, !some);
+  }
+});

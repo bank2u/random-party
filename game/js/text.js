@@ -49,6 +49,7 @@
     hello: ['Hello, everyone!', 'สวัสดีทุกคน!'],
     helloMore: ['We play very soon', 'อีกสักครู่มาเล่นกัน'],
     hereTheyCome: ['Here come the winners!', 'เตรียมประกาศผู้ชนะ!'],
+    hereIsTheResult: ['Here comes the result!', 'มาดูผลกัน!'], // a practice has no winners
     whoGetsIt: ['Who gets a prize?', 'ใครได้บ้างนะ?'],
     getReady: ['Get ready', 'เตรียมตัว'],
     hostStarts: ['The host starts in a moment', 'รอพิธีกรเริ่มสักครู่'],

@@ -36,5 +36,5 @@ A shark, in `js/presenter.js`. It is not a guest: nobody is ever dealt a shark. 
 - **The parts of a real shark**: one fin on the back that leans, gills before the fins, a tail with a larger upper half, blue above and white below.
 - **Always the same colours**, with a red bow tie, a yellow microphone and an edge of white paper, so that it stands out from the guests on every ground.
 - Three poses: `talk`, `wait` (before a result) and `cheer`.
-- **When it comes**: waiting for guests, the rules, before the winners, small in a corner while lights go out, each prize, the end. Never while a guest has something to press; a test checks it.
+- **When it comes**: waiting for guests, the rules, before the winners, small in a corner while lights go out, each prize, the end. Lights out and the scene before the winners are only in Stop the clock so far, and so are prizes that open one by one (`opens`). Never while a guest has something to press; a test checks it.
 - With a big screen it is only there, so that guests look up. Without one it is on the phones. While they wait for the first round a phone shows the guest's own character alone.

@@ -413,6 +413,31 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     assert.ok(await p.isHidden('#trio'));
     await p.context().close();
   };
+  /* the rules on the big screen: the list of prizes stays clear of the guests below it, whatever the prizes are called */
+  const prizes = async () => {
+    const p = await open(1440, 900);
+    for (const [n, name] of [
+      [7, 'หม้อทอดไร้น้ำมันขนาดใหญ่'],
+      [10, 'หม้อทอดไร้น้ำมันขนาดใหญ่ 5 ลิตร รุ่นพิเศษ'],
+      [10, 'Cordless vacuum cleaner with two brushes'],
+    ]) {
+      const [top, bottom] = await p.evaluate(
+        ([n, name]) => {
+          const s = Engine.create(Sample.make());
+          s.rounds[0].prizes = Array.from({ length: n }, (_, i) => `${name} ${i}`);
+          Trial.state = s;
+          Trial.act({ type: 'next' });
+          const box = document.querySelector('#screen .intro'),
+            ul = box.querySelector('ul'),
+            y = box.offsetTop + ul.offsetTop;
+          return [y, y + ul.offsetHeight];
+        },
+        [n, name],
+      );
+      assert.ok(top >= 0 && bottom <= 780, `${n} x ${name}: from ${top} to ${bottom}`);
+    }
+    await p.context().close();
+  };
   /* the whole game once as a practice: marked everywhere, and nobody has won anything after it */
   const rehearse = async (g, width, height, phones) => {
     const p = await open(width, height),
@@ -460,6 +485,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     Promise.all([
       leftovers(),
       desk(),
+      prizes(),
       playing(),
       trying(1440, 900, 'laptop'),
       trying(390, 844, 'mobile'),
