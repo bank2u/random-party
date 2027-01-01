@@ -3,8 +3,9 @@
    The state is plain JSON. `act` changes it, `tick` moves time, `view` is all that guests may see. */
 (function (root) {
   'use strict';
-  const VERSION = 9; // raise it whenever the saved state changes shape: an older save cannot be played on
-  const TIME = { more: 10000, first: 1500, open: 2800 }; // the last two: when prizes open by themselves, before the first and after each
+  const VERSION = 10; // raise it whenever the saved state changes shape: an older save cannot be played on
+  const TIME = { more: 10000, who: 3000, ask: 2600, askMany: 2100, askOne: 1500, open: 3200, openMany: 2700 };
+  const MANY = 5; // with more prizes than this in a round, each one is a little quicker
   const { Games } = root;
   const game = (s) => Games.rules[s.rounds[s.r].game];
 
@@ -126,9 +127,10 @@
     g.winners = who.map((w, i) => ({ id: w.id, prize: i, extra: w.extra, new: false }));
     g.next = n;
     g.shown = round.slow || game(s).opens ? 0 : n;
-    g.opensAt = s.t + TIME.first;
+    if (game(s).opens) turnTo(s, 'who');
     s.phase = 'winners';
     note(s, 'log_winners', n);
+    if (game(s).opens && !n) settle(s); // nobody is left, so there is nothing to show
   }
   function substitute(s) {
     const g = s.g;
@@ -145,8 +147,37 @@
     s.phase = 'settled';
   }
 
-  /* in a game that `opens`, the prizes of an ordinary round open one by one without the host, and then everyone is shown */
-  const byItself = (s) => s.phase === 'winners' && !!game(s).opens && !s.rounds[s.r].slow;
+  /* In a game that `opens`, the winners phase is a small show, and g.at says where it is:
+     who (they all get something), host (the presenter, until the host presses), then for each prize ask (who gets this one?)
+     and open (the winner). The presenter and a winner are never in the same picture: the owner asked for that.
+     In a round of big prizes the host also starts each one after the first. */
+  function turnTo(s, at) {
+    const g = s.g,
+      many = g.winners.length > MANY,
+      left = g.winners.length - g.shown,
+      last = {
+        who: TIME.who,
+        ask: left === 1 ? TIME.askOne : many ? TIME.askMany : TIME.ask, // one is left, so nobody wonders who
+        open: many ? TIME.openMany : TIME.open,
+      }[at];
+    g.at = at;
+    g.opensAt = s.t + (last || 0);
+  }
+  const isOver = (g) => g.shown >= g.winners.length;
+  const nextPrize = (s) => (isOver(s.g) ? settle(s) : turnTo(s, 'ask'));
+  /* what the host's button does in that show, or null while it runs by itself */
+  const showStep = (s) =>
+    s.g.at === 'host' ? 'present' : s.g.at === 'open' && s.rounds[s.r].slow ? (isOver(s.g) ? 'settle' : 'open') : null;
+  function runShow(s) {
+    const g = s.g;
+    if (showStep(s) || s.t < g.opensAt) return;
+    if (g.at === 'who') turnTo(s, 'host');
+    else if (g.at === 'open') nextPrize(s);
+    else {
+      g.shown++;
+      turnTo(s, 'open');
+    }
+  }
 
   const lastRound = (s) => s.r === s.rounds.length - 1;
 
@@ -157,7 +188,7 @@
       case 'lobby':
         return 'round';
       case 'winners':
-        return byItself(s) ? null : g.shown < g.winners.length ? 'open' : 'settle';
+        return game(s).opens ? showStep(s) : isOver(g) ? 'settle' : 'open';
       case 'settled':
         return lastRound(s) ? 'end' : 'round';
       case 'end':
@@ -172,7 +203,8 @@
     round: (s) => openRound(s),
     real: (s) => openRound(s, true),
     winners: openWinners,
-    open: (s) => s.g.shown++,
+    present: nextPrize,
+    open: (s) => (game(s).opens ? nextPrize(s) : s.g.shown++),
     settle,
     end(s) {
       s.phase = 'end';
@@ -314,11 +346,7 @@
     if (!s.g || s.phase === 'end') return;
     game(s).tick(s, rng);
     if (game(s).opens && step(s) === 'winners') openWinners(s, rng);
-    if (byItself(s) && s.t >= s.g.opensAt) {
-      s.g.opensAt = s.t + TIME.open;
-      if (s.g.shown < s.g.winners.length) s.g.shown++;
-      else settle(s);
-    }
+    if (s.phase === 'winners' && game(s).opens) runShow(s);
   }
 
   /* Everything the big screen and the phones may know. Nothing here hints at a saved result. */
@@ -345,7 +373,7 @@
       n: need(s),
       last: lastRound(s),
       slow: round.slow,
-      one: !!game(s).opens, // one prize at a time, each in the middle of the picture
+      one: !!game(s).opens, // one prize at a time, each with a picture of its own
       pool: g.pool,
       alive: g.alive,
       left: g.endsAt ? Math.max(0, g.endsAt - s.t) : null,
@@ -361,13 +389,39 @@
         new: w.new,
         mark: i < g.shown && game(s).mark ? game(s).mark(s, w.id) : undefined,
       }));
-      v.alive = g.winners.map((w) => w.id);
+      if (v.one) {
+        v.winners.sort((a, b) => a.id - b.id); // as they are saved, the order would tell who is next
+        if (s.phase === 'winners') {
+          v.at = g.at;
+          const k = g.at === 'ask' ? g.shown : g.shown - 1,
+            w = ['ask', 'open'].includes(g.at) && g.winners[k];
+          if (w) v.turn = { k: k + 1, prize: round.prizes[w.prize], ...(g.at === 'open' ? { id: w.id } : {}) };
+        }
+      }
+      v.alive = v.winners.map((w) => w.id);
+      for (const id of v.alive) v.names[id] = guest(s, id).name; // also of one who was marked absent and not replaced
     }
     return v;
   }
 
   /* The stage on every phone when there is no big screen: the public view, cut down to what a phone draws, because it goes to everyone many times a second. */
-  const SHOW = ['phase', 'paused', 'r', 'rounds', 'here', 'game', 'n', 'last', 'slow', 'one', 'demo', 'q', 'winners'];
+  const SHOW = [
+    'phase',
+    'paused',
+    'r',
+    'rounds',
+    'here',
+    'game',
+    'n',
+    'last',
+    'slow',
+    'one',
+    'at',
+    'turn',
+    'demo',
+    'q',
+    'winners',
+  ];
   function show(v) {
     const o = {},
       rules = Games.rules[v.game],

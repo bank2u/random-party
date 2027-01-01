@@ -55,27 +55,20 @@ const reload = async ({ open, choose, assert }) => {
   assert.deepEqual(errors, ['times']);
 };
 
-/* time is up: the presenter says that the winners come, and nothing happens until the host presses */
-const announced = async ({ open, choose, phase, assert }) => {
+/* time is up: who was closest stays open until the host presses, and the presenter comes only later */
+const waits = async ({ open, choose, phase, assert }) => {
   const p = await open(1440, 900);
   await choose(p, 'stop');
-  const to = (phase) =>
-    p.evaluate((phase) => {
-      for (let i = 0; i < 1500 && Trial.state.phase !== phase; i++) {
-        const s = Trial.state;
-        if (s.phase === 'intro') Engine.act(s, { type: 'next' }, Math.random);
-        Engine.tick(s, 100, Math.random);
-        Sample.play(s, (a) => Engine.act(s, a, Math.random), 1);
-        if (s.phase === phase) Trial.state = s; // draw it
-      }
-    }, phase);
-  const there = (q) => p.locator(q).count();
-  await to('run');
-  assert.equal(await there('#screen .presents'), 0, 'not while they play');
-  await to('locked');
-  await p.waitForFunction(() => document.querySelector('#screen .presents'));
-  assert.match(await p.locator('#screen .says').textContent(), /เตรียมประกาศผู้ชนะ/);
-  assert.equal(await there('#pad .presenter'), 0, 'with a big screen, that is where everyone looks');
+  await p.evaluate(() => {
+    for (let i = 0; i < 1500 && Trial.state.phase !== 'locked'; i++) {
+      const s = Trial.state;
+      if (s.phase === 'intro') Engine.act(s, { type: 'next' }, Math.random);
+      Engine.tick(s, 100, Math.random);
+      Sample.play(s, (a) => Engine.act(s, a, Math.random), 1);
+    }
+  });
+  await p.waitForFunction(() => /หมดเวลา/.test(document.querySelector('#screen .scene').textContent));
+  assert.equal(await p.locator('#screen .presents').count(), 0);
   await p.evaluate(() => Engine.tick(Trial.state, 60000, Math.random));
   assert.equal(await phase(p), 'locked', 'it waits for the host');
   await p.evaluate(() => Trial.act({ type: 'next' }));
@@ -87,5 +80,5 @@ module.exports = {
   look: { times: 4600 }, // in the middle: the first lights are out
   hand: { ready: {}, run, locked: {}, times: {} },
   online: (v, m) => v.phase === 'run' && m.pool && { after: [5000, 14000], a: () => ({ type: 'stop' }) },
-  extra: [watch, reload, announced],
+  extra: [watch, reload, waits],
 };

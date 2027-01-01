@@ -4,6 +4,7 @@
 const { chromium } = require('playwright'),
   assert = require('node:assert'),
   path = require('node:path');
+require('./load.js');
 const shots = process.argv[2] === '-' ? '' : process.argv[2],
   part = process.argv[3],
   GAMES = require('../games/order.json'),
@@ -481,6 +482,117 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     assert.equal(await p.locator('#practice').isEnabled(), true);
     await p.context().close();
   };
+  /* Prizes that open one by one, with the longest names there may be: nothing leaves the picture or lies on something else, the
+     presenter is never in a picture with a winner, and who is next is nowhere on the page */
+  const show = async (g, width, height, phones, n) => {
+    const p = await open(width, height),
+      name = `show-${phones ? 'alone' : 'hall'}-${n}-${g}`;
+    await p.evaluate(
+      ([g, phones, n]) => {
+        const s = Engine.create({ ...Sample.make(), phones });
+        s.guests.forEach((x, i) => {
+          if (i % 2)
+            x.name = ['Christopher Montgomery-Wellington', 'กิตติพงษ์ วงศ์สุวรรณรัตนากร ณ อยุธยา'][(i >> 1) % 2];
+        });
+        const long = 'หม้อทอดไร้น้ำมันขนาดใหญ่ 5 ลิตร รุ่นพิเศษ';
+        s.rounds[0] = { game: g, slow: false, prizes: Array.from({ length: n }, (_, i) => (i % 2 ? 'ร่ม' : long)) };
+        for (let i = 0; i < 5000 && s.phase !== 'winners'; i++) {
+          if (Engine.step(s) && !(s.g && s.g.endsAt)) Engine.act(s, { type: 'next' }, Math.random);
+          Engine.tick(s, 100, Math.random);
+          Sample.play(s, (a) => Engine.act(s, a, Math.random), 0);
+        }
+        // one of them went home, and the host only says so
+        Engine.act(s, { type: 'here', id: s.g.winners[1 % n].id, on: false }, Math.random);
+        Trial.state = s;
+      },
+      [g, phones, n],
+    );
+    const box = phones ? '#trio .one' : '#screen',
+      seen = [];
+    for (let i = 0; i < 2 * n + 3; i++) {
+      const [at, k] = await p.evaluate(() => {
+        const s = Trial.state,
+          v = Engine.view(s);
+        if (s.phase === 'winners') s.g.opensAt = 1e12; // it stands still while we look
+        Trial.state = s; // draws it
+        return [v.at || s.phase, v.turn ? v.turn.k : 0];
+      });
+      seen.push(at + (k || ''));
+      if (['who', 'host', 'settled'].includes(at) || k < 3 || k === n) {
+        const bad = await p.evaluate(async (box) => {
+          const all = document.querySelector(box),
+            ends = () =>
+              document
+                .getAnimations()
+                .filter((a) => a.effect.getTiming().iterations !== Infinity && a.playState !== 'finished')
+                .filter((a) => a.effect.target.closest('.scene,.stage,.dock'));
+          for (let i = 0, list; i < 20 && (list = ends()).length; i++)
+            await Promise.all(list.map((a) => a.finished.catch(() => 0)));
+          const out = [],
+            r = (e) => {
+              const g = document.createRange();
+              g.selectNodeContents(e);
+              const { left, right } = g.getBoundingClientRect(),
+                { top, bottom } = e.getBoundingClientRect(); // the line, because the box of the letters is taller than that
+              return { left, right, top, bottom, height: bottom - top };
+            },
+            view = all.getBoundingClientRect(),
+            words = [
+              ...all.querySelectorAll('.scene :is(h1,h2,p,b,span),.stage :is(h1,h2,p,b,small),.dock :is(h2,p,b)'),
+            ]
+              .filter((e) => e.getClientRects().length && e.textContent.trim() && !e.querySelector('b,span'))
+              .filter((e) => !e.closest('.luck')) // that list scrolls
+              .map((e) => [e, r(e)]);
+          for (const [e, q] of words) {
+            const cut = getComputedStyle(e).textOverflow === 'ellipsis'; // a long name in a small place
+            if (
+              q.left < view.left - 2 ||
+              (!cut && q.right > view.right + 2) ||
+              q.bottom > view.bottom + 2 ||
+              q.top < view.top
+            )
+              out.push('off: ' + e.textContent);
+            for (const [f, w] of words)
+              if (!cut && e !== f && !e.contains(f) && !f.contains(e)) {
+                const x = Math.min(q.right, w.right) - Math.max(q.left, w.left),
+                  y = Math.min(q.bottom, w.bottom) - Math.max(q.top, w.top);
+                if (x > 2 && y > 2) out.push(e.textContent + ' lies on ' + f.textContent);
+              }
+          }
+          if (all.querySelector('.presenter') && all.querySelector('.star1,.poster2,.title2,.tag1,.star svg'))
+            out.push('the presenter stands with a winner');
+          return [...new Set(out)];
+        }, box);
+        await shot(p, `${name}-${at}${k || ''}`);
+        assert.deepEqual(bad, [], `${name} ${at}${k || ''}: ${bad}`);
+      }
+      if (at === 'host') assert.equal(await p.locator(box + ' .presenter').count(), 1);
+      else assert.equal(await p.locator(box + ' .presenter').count(), 0, at);
+      if (at === 'ask') {
+        const left = n - k + 1,
+          lit = phones ? '#trio .one .lit' : '#screen .tag1.lit';
+        assert.equal(await p.locator(phones ? box + ' .heads li' : '#screen .tag1').count(), left);
+        // the light never rests on one, so it points at nobody
+        if (left > 1 && k < 3) {
+          const was = await p.locator(lit).getAttribute('data-id');
+          await p.waitForFunction(
+            ([q, was]) => document.querySelector(q) && document.querySelector(q).dataset.id !== was,
+            [lit, was],
+          );
+        }
+      }
+      await p.evaluate(() => {
+        const s = Trial.state;
+        if (Engine.step(s)) return Trial.act({ type: 'next' });
+        s.g.opensAt = 0;
+        Engine.tick(s, 1, Math.random);
+        return 0;
+      });
+    }
+    const turns = Array.from({ length: n }, (_, i) => ['ask' + (i + 1), 'open' + (i + 1)]).flat();
+    assert.deepEqual(seen, ['who', 'host', ...turns, 'settled']);
+    await p.context().close();
+  };
   const trial = () =>
     Promise.all([
       leftovers(),
@@ -509,7 +621,18 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       alone(360, 640, 'small-English', g),
     ]);
     await Promise.all([rehearse(g, 1440, 900, false), rehearse(g, 390, 844, true)]);
-    await Promise.all(PLAY[g].extra.map((f) => f(kit)));
+    const { opens } = globalThis.Games.rules[g];
+    await Promise.all([
+      ...PLAY[g].extra.map((f) => f(kit)),
+      ...(opens
+        ? [
+            show(g, 1440, 900, false, 7),
+            show(g, 1440, 900, false, 10),
+            show(g, 360, 640, true, 7),
+            show(g, 390, 844, true, 1),
+          ]
+        : []),
+    ]);
   };
   if (!part || part === 'trial') await trial();
   for (const g of GAMES) if (!part || part === g) await one(g);

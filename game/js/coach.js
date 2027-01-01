@@ -53,6 +53,7 @@
         : [t('coach_picked'), t('coach_pickedMore'), t('coach_lock')];
     }
     const w = v.winners && v.winners.find((x) => x.id === me);
+    if (v.at === 'host') return [t(w ? 'youWin' : 'coach_lost'), t('prizesNext'), t('do_present')];
     return [
       w ? (w.prize ? t('coach_won', T.two(w.prize)) : t('youWin')) : t('coach_lost'),
       t(w && w.extra ? 'coach_extra' : 'coach_tryAgain'),
@@ -62,7 +63,7 @@
   function render(s, me) {
     const v = E.view(s),
       [head, more, go] = say(s, me),
-      end = !!v.winners,
+      end = !!v.winners && !['who', 'host'].includes(v.at),
       now = JSON.stringify([T.lang, head, more, go, end]);
     if (now === key) return;
     key = now;

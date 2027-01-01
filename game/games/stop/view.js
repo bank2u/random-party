@@ -83,9 +83,10 @@
           head(v, `${t('stop_all_stopAt')} ${secs(v.target)}`) +
           `<p class="closing ${v.limit ? 'line' : ''}"></p><p class="still"></p>`
         );
+      const over = v.phase === 'locked'; // it waits for the host
       return (
-        head(v, t('stop_all_stopAt')) +
-        `<div class="goal noclock"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
+        head(v, t(over ? 'stop_all_timeIsUp' : 'stop_all_stopAt')) +
+        `<div class="goal noclock"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch ${over ? 'ask' : ''}">${over ? t(v.nobody ? 'stop_all_nobodyPressed' : 'stop_all_whoWasClosest') : HIDDEN}</p>`
       );
     },
     live(v, { $, text }) {
@@ -147,7 +148,14 @@
       if (m.auto && v.phase !== 'times') return ['nervous', '', t('boardPlays')];
       if (['locked', 'times'].includes(v.phase) && !m.stopped) return ['out', '', ...gaveUp];
       if (v.phase !== 'times')
-        return m.stopped ? ['nervous', '', t('stop_phone_youStopped'), t('stop_all_howClose')] : ['idle', '', ''];
+        return m.stopped
+          ? [
+              'nervous',
+              '',
+              t(v.phase === 'locked' ? 'stop_all_timeIsUp' : 'stop_phone_youStopped'),
+              t('stop_all_howClose'),
+            ]
+          : ['idle', '', ''];
       const at = t('stop_phone_youStoppedAt', secs(m.time));
       if (!m.alive) return ['out', 'dark', t('stop_phone_yourLightWentOut'), `${missed(m.by)}<br>${lost}`];
       if (m.v.cutDone) return ['happy', 'gold', t('youWin'), `${at}<br>${missed(m.by)}`];
@@ -215,11 +223,6 @@
   };
 
   root.Games.view('stop', {
-    announce: (v) =>
-      v.phase === 'locked' &&
-      (v.nobody
-        ? [t('stop_all_nobodyPressed'), `${t('stop_all_stopAt')} ${secs(v.target)}`]
-        : [t(v.demo ? 'hereIsTheResult' : 'hereTheyCome'), t('stop_all_whoWasClosest', secs(v.target))]),
     countdown: (v) => v.phase === 'ready' && [t('stop_all_stopAt'), `${secs(v.target)} ${t('stop_all_seconds')}`],
     screen,
     phone,
