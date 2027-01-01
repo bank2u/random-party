@@ -1,103 +1,104 @@
-/* The presenter: one shark who speaks for the show on the big screen, and on the phones when there is no big screen.
+/* The presenter: one goat who speaks for the show on the big screen, and on the phones when there is no big screen.
    It comes between the moments of play and never while a guest has something to press. Read CAST.md before drawing. */
 (function (root) {
   'use strict';
   const INK = '#1b1a1e',
-    WHITE = '#ffffff',
-    BLUE = '#5f9cf0',
+    WHITE = '#fffaf0',
+    CREAM = '#fff1cc',
+    HORN = '#e0a063',
+    PINK = '#ffb3c7',
     RED = '#d93a1e',
     YELLOW = '#ffd23f',
     CORAL = '#ff6b4a';
-  const { line, fill, oval } = root.Cast.pen;
+  const { line, fill, oval, flip } = root.Cast.pen;
+  const both = (d) => [d, flip(d)];
+  const all = (list, draw) => list.map(draw).join('');
 
   const BODY =
-    'M-63 -6 C-63 -46 -35 -75 0 -75 C35 -75 63 -46 63 -6 C63 28 61 54 51 80 C43 101 24 108 0 108 C-24 108 -43 101 -51 80 C-61 54 -63 28 -63 -6Z';
-  const FRONT =
-    'M-62 12 C-46 -2 -26 4 0 4 C26 4 46 -2 62 12 C59 46 54 70 47 84 C38 101 20 106 0 106 C-20 106 -38 101 -47 84 C-54 70 -59 46 -62 12Z'; // jaw and belly
-  const BACK = 'M-30 -56 C-18 -84 0 -104 24 -111 Q35 -113 33 -102 C29 -86 33 -70 44 -50Z';
-  const TAIL =
-    'M28 92 C50 98 64 92 74 80 C80 62 90 42 107 32 Q119 27 117 41 C113 58 109 69 110 80 C116 89 123 96 126 106 Q127 117 115 114 C102 110 92 106 84 101 C70 112 50 114 28 108Z';
-  const FEET = [
-    'M-38 128 q-1 -15 14 -14 q15 0 14 14 q-14 5 -28 0Z',
-    'M11 128 q-1 -15 14 -14 q15 0 14 14 q-14 5 -28 0Z',
-  ];
-  /* The fins are its hands. They start at the side, below the gills, broad there and round at the tip. Open paths: no line
-     where they grow out of the body. fins: [free, the one around the microphone]; mic: [x, y, turn] */
-  const UP = 'M-55 28 C-76 20 -93 0 -104 -24 Q-112 -38 -119 -24 C-126 10 -100 54 -49 66';
-  const HOLD = 'M50 40 C62 47 72 44 79 33 Q88 21 97 32 C106 56 84 82 45 74';
+    'M-58 -12 C-60 -46 -34 -63 0 -63 C34 -63 60 -46 58 -12 C57 20 66 48 60 78 C54 103 28 108 0 108 C-28 108 -54 103 -60 78 C-66 48 -57 20 -58 -12Z';
+  const FEET = both('M-41 128 q-1 -15 14 -14 q15 0 14 14 q-14 5 -28 0Z');
+  const HORNS = both('M-13 -54 C-16 -74 -29 -87 -49 -88 Q-61 -87 -56 -77 C-46 -73 -41 -62 -40 -46Z'); // short: the owner asked
+  const RINGS = both('M-23 -70 Q-31 -68 -35 -61 M-35 -81 Q-42 -77 -45 -71');
+  const EARS = both('M-48 -42 C-68 -56 -92 -52 -102 -36 Q-106 -24 -92 -21 C-76 -17 -64 -18 -52 -23Z');
+  const INSIDE = both('M-60 -37 C-73 -45 -85 -43 -91 -34 C-81 -28 -70 -26 -60 -29Z');
+  const TUFT = 'M-20 -59 Q-16 -40 -6 -46 Q0 -32 7 -46 Q17 -40 20 -59 Q0 -66 -20 -59Z';
+  const BEARD = 'M-17 40 Q-16 58 -5 68 Q0 73 4 66 Q17 56 17 40Z';
+  const MIC = [oval(0, -4, 14, 15), 'M-5 8 L5 8 L4 46 Q0 50 -4 46Z'];
+  /* An arm is its middle line and, at the end of it, the hoof. mic: [x, y, turn]. web: paper that closes a small gap */
+  const HOLD = {
+    hold: ['M44 62 Q88 76 95 52', 'M95 53 L95 45'],
+    mic: [96, 14, 8],
+    web: 'M44 -16 L92 8 L94 56 L44 66Z',
+  };
   const POSES = {
-    talk: { fins: [UP, HOLD], mic: [80, 12, 10], turn: 'rotate(-3)', look: [2, -2] },
+    talk: {
+      ...HOLD,
+      free: ['M-44 48 Q-92 54 -106 24', 'M-103 31 Q-105 26 -107 20'],
+      turn: 'rotate(-2)',
+      look: [2, -1],
+    },
     wait: {
-      fins: ['M-54 34 C-72 44 -88 64 -95 86 Q-97 101 -83 97 C-66 92 -54 84 -47 72', HOLD],
-      mic: [80, 12, 10],
+      ...HOLD,
+      free: ['M-44 50 Q-76 58 -84 86', 'M-82 80 L-85 90'],
       turn: 'rotate(2) scale(1.02 .98)',
-      look: [0, -3],
+      look: [0, -2],
     },
     cheer: {
-      fins: [UP, 'M55 28 C76 20 93 0 104 -24 Q112 -38 119 -24 C126 10 100 54 49 66'],
-      mic: [104, -46, 8],
-      turn: 'translate(0 -6) rotate(3) scale(.98 1.03)',
-      look: [0, -4],
+      free: ['M-44 46 Q-98 46 -114 6', 'M-111 13 Q-113 8 -115 1'],
+      hold: ['M44 46 Q98 46 114 6', 'M111 13 Q113 8 115 1'],
+      mic: [119, -32, 9],
+      web: '',
+      turn: 'translate(0 -5) rotate(2) scale(.98 1.03)',
+      look: [0, -3],
     },
   };
-  /* two round teeth, far apart: a shark, and a kind one */
-  const teeth = (y) =>
-    [-10, 10]
-      .map((x) =>
-        fill(`M${x - 5} ${y} L${x + 5} ${y} Q${x + 4} ${y + 8} ${x} ${y + 8} Q${x - 4} ${y + 8} ${x - 5} ${y}Z`, WHITE),
-      )
-      .join('');
+  /* open, w to each side and h deep */
+  const open = (w, h) =>
+    fill(`M${-w} 22 Q0 27 ${w} 22 Q${w - 1} ${24 + h} 0 ${24 + h} Q${1 - w} ${24 + h} ${-w} 22Z`, INK, 4) +
+    fill(`M${-w * 0.6} ${21 + h} Q0 ${13 + h} ${w * 0.6} ${21 + h} Q0 ${25 + h} ${-w * 0.6} ${21 + h}Z`, CORAL);
   const MOUTH = {
-    talk: () =>
-      fill('M-21 21 Q0 27 21 21 Q19 46 0 46 Q-19 46 -21 21Z', INK, 5) +
-      teeth(25) +
-      fill('M-11 41 Q0 32 11 41 Q7 45 0 45 Q-7 45 -11 41Z', CORAL),
-    wait: () => line('M-17 27 Q0 41 17 27', 5.5),
-    cheer: () =>
-      fill('M-26 18 Q0 25 26 18 Q23 49 0 49 Q-23 49 -26 18Z', INK, 5) +
-      teeth(22.5) +
-      fill('M-14 43 Q0 31 14 43 Q8 48 0 48 Q-8 48 -14 43Z', CORAL),
+    talk: () => open(14, 15),
+    wait: () => line('M-12 24 Q0 35 12 24', 5),
+    cheer: () => open(18, 19),
   };
-  const TIE =
-    fill('M0 65 Q-17 50 -24 56 Q-28 65 -23 76 Q-16 80 0 65Z', RED, 5.5) +
-    fill('M0 65 Q17 50 24 56 Q28 65 23 76 Q16 80 0 65Z', RED, 5.5) +
-    fill(oval(0, 65, 6, 7), RED, 5.5);
-  const MIC = [oval(0, -4, 14, 15), 'M-5 8 L5 8 L4 46 Q0 50 -4 46Z'];
+  const TIE = [...both('M0 84 Q-17 70 -24 75 Q-28 84 -23 94 Q-16 98 0 84Z'), oval(0, 84, 6, 7)];
 
-  /* eyes of one size that look straight at the guests */
+  /* eyes of one size that look at the guests */
   const eye = (x, [dx, dy]) =>
-    `<circle cx="${x}" cy="-20" r="18" fill="#fff" stroke="${INK}" stroke-width="6"/><circle cx="${x + dx}" cy="${-20 + dy}" r="11" fill="${INK}"/><circle cx="${x + dx - 4}" cy="${-25 + dy}" r="4" fill="#fff"/><circle cx="${x + dx + 4}" cy="${-15 + dy}" r="1.8" fill="#fff"/>`;
+    `<circle cx="${x}" cy="-18" r="17" fill="#fff" stroke="${INK}" stroke-width="6"/><circle cx="${x + dx}" cy="${-18 + dy}" r="10.5" fill="${INK}"/><circle cx="${x + dx - 4}" cy="${-23 + dy}" r="4" fill="#fff"/><circle cx="${x + dx + 4}" cy="${-13 + dy}" r="1.8" fill="#fff"/>`;
 
   function draw(pose) {
-    const { fins, mic, turn, look } = POSES[pose],
+    const { free, hold, mic, web, turn, look } = POSES[pose],
       at = (x) => `<g transform="translate(0 108) ${turn} translate(0 -108)">${x}</g>`,
       held = (x) => `<g transform="translate(${mic[0]} ${mic[1]}) rotate(${mic[2]})">${x}</g>`,
-      plain = (list) => list.map((d) => `<path d="${d}"/>`).join('');
+      plain = (list) => all(list, (d) => `<path d="${d}"/>`),
+      arm = ([d, hoof]) => line(d, 33) + line(d, 18.5, WHITE) + line(hoof, 20);
     return (
       // cut out of white paper, so that it stands out from the guests and can be seen on every ground
-      `<g fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round">${plain(FEET)}${at(plain([BACK, TAIL, BODY, ...fins]) + held(plain(MIC)))}</g>` +
-      FEET.map((d) => fill(d, INK, 4)).join('') +
+      `<g fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round" stroke-linecap="round">${plain(FEET)}${at(
+        plain([...HORNS, ...EARS, BODY, web]) +
+          held(plain(MIC)) +
+          `<g fill="none" stroke-width="55">${plain([free[0], hold[0]])}</g>`,
+      )}</g>` +
+      all(FEET, (d) => fill(d, INK, 4)) +
       at(
-        fill(TAIL, BLUE, 7.5) +
-          fill(BACK, BLUE, 7.5) +
-          fill(BODY, BLUE) +
-          fill(FRONT, WHITE) +
-          line(BODY, 7.5) +
-          [-1, 1]
-            .map((k) => line(`M${k * 52} 20 q${-k * 5} 6 ${-k * 1} 13 M${k * 43} 20 q${-k * 5} 6 ${-k * 1} 13`, 4))
-            .join('') +
-          `<g fill="${CORAL}" opacity=".55"><ellipse cx="-36" cy="10" rx="9" ry="6"/><ellipse cx="36" cy="10" rx="9" ry="6"/></g>` +
-          eye(-26, look) +
-          eye(26, look) +
-          fill(oval(-6, 6, 2.6, 2), INK) +
-          fill(oval(6, 6, 2.6, 2), INK) +
+        all(HORNS, (d) => fill(d, HORN, 7.5)) +
+          all(RINGS, (d) => line(d, 4)) +
+          all(EARS, (d) => fill(d, WHITE, 7.5)) +
+          all(INSIDE, (d) => fill(d, PINK)) +
+          held(fill(MIC[1], '#a9a5b3', 5) + fill(MIC[0], YELLOW, 6) + line('M-12 1 Q0 7 12 1', 4)) +
+          arm(free) +
+          arm(hold) +
+          fill(BODY, WHITE, 7.5) +
+          fill(TUFT, HORN) +
+          fill(BEARD, HORN, 5) +
+          fill(oval(0, 21, 34, 23), CREAM) +
+          `<g fill="${CORAL}" opacity=".5"><ellipse cx="-45" cy="6" rx="8" ry="6"/><ellipse cx="45" cy="6" rx="8" ry="6"/></g>` +
+          eye(-24, look) +
+          eye(24, look) +
+          fill('M-9 7 Q0 2 9 7 Q8 15 0 17 Q-8 15 -9 7Z', INK) +
           MOUTH[pose]() +
-          TIE +
-          fill(fins[0], BLUE) +
-          line(fins[0], 7.5) +
-          held(fill(MIC[1], INK, 5) + fill(MIC[0], YELLOW, 6) + line('M-12 1 Q0 7 12 1', 4)) +
-          fill(fins[1], BLUE) +
-          line(fins[1], 7.5),
+          all(TIE, (d) => fill(d, RED, 5.5)),
       )
     );
   }

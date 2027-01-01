@@ -260,7 +260,7 @@
             }, 0);
         let size = 46;
         while (size > 20 && lines(size) * size * 1.5 > 560) size--;
-        return `${presenter('talk', 40, 240, 370)}<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 150, 700)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--fs:${size}px"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
+        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--fs:${size}px"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
       case 'winners':
       case 'settled': {
@@ -320,7 +320,6 @@
     grid, // (ids, { x, y, w, h }, largest scale, extra): places in rows
     crowd, // everyone in a strip along the bottom
     beside,
-    presenter, // (pose, x, y, width): the presenter, standing by
     head: (...a) => head(...a),
     board,
     $,

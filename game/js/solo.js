@@ -113,7 +113,6 @@
         });
       },
       own: own !== false,
-      presenter: root.Presenter.svg, // (pose): small, at the end of a line with the class byHost
       act: (a) => act({ ...a, id: m.id }),
       again: () => live(1e9),
     };
@@ -129,7 +128,7 @@
       if (v.lean) return '';
       if (p === 'lobby') return `<p class="lead"><strong class="n">${v.here}</strong> ${t('guestsHere')}</p>`;
       if (p === 'intro')
-        return `<div class="poster"><p class="byHost">${t('round', v.r + 1, v.rounds)}${root.Presenter.svg('talk')}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${v.prizes.map((x) => `<li>${gift(x)}</li>`).join('')}</ul>`;
+        return `<div class="poster"><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${v.prizes.map((x) => `<li>${gift(x)}</li>`).join('')}</ul>`;
       if (OVER.includes(p)) {
         const open = v.winners.filter((w) => w.prize),
           turn = (v.slow || v.one) && p === 'winners',

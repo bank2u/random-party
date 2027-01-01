@@ -156,10 +156,6 @@
 
 /* the presenter on a phone, when there is no big screen */
 .solo .presenter{display:block;flex:none;width:auto;aspect-ratio:276/288;overflow:visible}
-.solo .byHost{display:flex;align-items:flex-end;justify-content:space-between}
-.solo .byHost .presenter{height:calc(var(--u)*72);margin-top:calc(var(--u)*-48)}
-/* the small presenter takes no height from the game: it stands beside the name of the guest, on a stage that begins higher up */
-.solo .stage[data-p=intro]{margin-top:calc(var(--u)*-50);padding-top:calc(var(--u)*56)}
 .solo .presents2{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*18);width:100%;text-align:center}
 .solo .presents2 .presenter{height:calc(var(--u)*230);animation:breathe 1.5s ease-in-out infinite alternate;transform-origin:50% 92%}
 .solo .presents2 div{width:100%;min-width:0;padding:calc(var(--u)*14) calc(var(--u)*16);border-radius:calc(var(--u)*12);background:#fff;color:var(--ink)}

@@ -87,7 +87,7 @@ The big screen shows the seconds in its corner. Put the class `noclock` on somet
 |---|---|
 | `ground(v)` | `red`, `sky`, `pink` or `ink` |
 | `place(v, kit)` | Where each guest stands: `{ id: { x, y, s, mood, cls } }`. Use `kit.crowd(ids)`, `kit.grid(ids, box, scale)` or, beside a board, `kit.beside(v, gone)` |
-| `build(v, kit)` | The HTML of a phase. `kit.head(v, title)`, `kit.board(title)`, `kit.presenter(pose, x, y, width)` |
+| `build(v, kit)` | The HTML of a phase. `kit.head(v, title)`, `kit.board(title)` |
 | `live(v, kit)` | What changes without building again. `kit.text(selector, words)`, `kit.$` |
 | `sound(v, was, { sound, burst, entered })` | Sounds, from what changed |
 
@@ -98,7 +98,7 @@ The big screen shows the seconds in its corner. Put the class `noclock` on somet
 | `ground(v)` | Only if it differs from the big screen |
 | `demo(kit)` | A picture of how to play. `kit.few(ids)` draws small characters |
 | `shape(v, m)` | `full` or `act` when it is this guest's turn, `hero` when it is about them, else nothing |
-| `scene(v, m, kit)` | The HTML of the upper part. `kit.presenter(pose)` at the end of a line with the class `byHost`: the presenter, small. Return `''` for `v.lean`, unless the buttons are here. `<ol class="top">` becomes the board: a row for each place, on the colour of the game. Put `<p class="ans"><strong class="sum">` above it for the number everyone waits for. |
+| `scene(v, m, kit)` | The HTML of the upper part. Return `''` for `v.lean`, unless the buttons are here. `<ol class="top">` becomes the board: a row for each place, on the colour of the game. Put `<p class="ans"><strong class="sum">` above it for the number everyone waits for. |
 | `live(v, m, kit)` | What changes without building again. `kit.put(selector, words)`, `kit.age` (ms since the phase began), `kit.slide(parts, change)`: `change()` sets new sizes at once and the parts glide there |
 | `lasts: { phase: ms }` | How long `live` moves things by itself from the start of a phase, such as a drum roll. Between messages the phone draws only during this time and when the seconds change |
 | `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''`. `kit.lost` is the shared line for someone who is out, and `...kit.gaveUp` the headline and small print for someone who gave up |
