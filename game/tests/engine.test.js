@@ -41,7 +41,7 @@ for (const game of E.GAMES)
         for (const x of [v, E.show(v)]) {
           for (const k of SECRET) assert.ok(!(k in x), `${s.phase} ${k}`);
           if (!['winners', 'settled'].includes(s.phase)) assert.equal(x.winners, undefined);
-          else x.winners.forEach((w, i) => assert.equal(w.prize === null, i >= s.g.shown));
+          else assert.equal(x.winners.filter((w) => w.prize).length, s.g.shown);
         }
       });
     }
@@ -332,8 +332,9 @@ test('every word is used, and every word asked for exists', () => {
     for (const k of [...Object.keys(time), ...read(`games/${g}/rules.js`).matchAll(/phase = '(\w+)'/g)].flat())
       used.add(`${g}_say_${k}`).add(`${g}_tip_${k}`);
   }
-  for (const k of ['round', 'lock', 'winners', 'open', 'settle', 'end']) used.add('do_' + k);
-  for (const k of ['lobby', 'intro', 'winners', 'slow', 'one', 'settled', 'end']) used.add('say_' + k).add('tip_' + k);
+  for (const k of ['round', 'lock', 'winners', 'present', 'open', 'settle', 'end']) used.add('do_' + k);
+  for (const k of ['lobby', 'intro', 'winners', 'slow', 'who', 'host', 'one', 'settled', 'end'])
+    used.add('say_' + k).add('tip_' + k);
   for (const k of ['all', 'todo', 'lost', 'absent', 'here', 'wait']) used.add('filter_' + k);
   for (const k of ['on', 'off', 'none', 'wait']) used.add('signal_' + k);
   for (const k of ['screen', 'phones']) used.add('mode_' + k).add(`mode_${k}How`);

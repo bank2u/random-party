@@ -7,7 +7,7 @@
   'use strict';
   const T = root.Text,
     t = (...a) => T.t(...a),
-    { esc, fit, ground } = root.Screen,
+    { esc, fit, ground, hop } = root.Screen,
     SHARED = ['lobby', 'intro', 'winners', 'settled', 'end'],
     { calm } = root.Fx;
   const OVER = ['winners', 'settled'];
@@ -60,9 +60,24 @@
     const view = () => root.Games.views[v.game];
     const playing = () => (SHARED.includes(v.phase) ? null : view().phone);
     const name = (id) => esc(v.names[id] || '');
-    const heads = (ids, mood) => {
+    const heads = (ids, mood, wide) => {
       const n = ids.length,
-        cols = n === 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : n <= 30 ? 6 : n <= 56 ? 8 : 10;
+        cols =
+          wide && n > 6 && n < 9
+            ? 4
+            : n === 1
+              ? 1
+              : n <= 4
+                ? 2
+                : n <= 9
+                  ? 3
+                  : n <= 16
+                    ? 4
+                    : n <= 30
+                      ? 6
+                      : n <= 56
+                        ? 8
+                        : 10;
       return `<ul class="heads ${n > 16 ? 'tiny' : ''}" style="--n:${cols};--rows:${Math.ceil(n / cols)}">${ids.map((id) => `<li data-id="${id}" class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, mood || 'idle')}<b>${name(id)}</b></li>`).join('')}</ul>`;
     };
     const first = (ids) => (ids.includes(m.id) ? [m.id, ...ids.filter((x) => x !== m.id)] : ids);
@@ -119,20 +134,38 @@
     /* the presenter speaks to everyone, and this guest's own part below stays theirs */
     const presents = (pose, line, more) =>
       `<div class="presents2">${root.Presenter.svg(pose)}<div><h2>${esc(line)}</h2>${more ? `<p>${esc(more)}</p>` : ''}</div></div>`;
+    /* prizes that open one by one, the same moments as on the big screen: `oneByOne` in js/screen.js */
+    function turn(hero) {
+      const ids = (list) => first(list.map((w) => w.id)),
+        n = v.winners.length;
+      if (v.at === 'who') {
+        const [line, more] = root.Screen.theyWin(v);
+        return `<div class="title2"><h1>${line}</h1><p class="lead">${more}</p></div>${heads(ids(v.winners), 'happy', true)}`;
+      }
+      if (v.at === 'host') return presents('wait', t('prizesNext'), n > 1 ? t('whoGetsWhich') : '');
+      if (hero || !v.turn) return ''; // the whole phone is about this guest
+      const prize = T.two(v.turn.prize),
+        size = (text, most, h) => root.Screen.room(text, most, 320, h);
+      if (v.at === 'ask')
+        return `<div class="plate2"><p>${root.Screen.nth(v)}</p><b style="--fs:${size(prize, 40, 110)}">${esc(prize)}</b></div>${heads(ids(v.winners.filter((w) => !w.prize)), 'nervous', true)}`;
+      const w = v.winners.find((x) => x.id === v.turn.id),
+        who = v.names[w.id] || '';
+      return `<div class="poster2"><p>${t('congrats')}</p><h1 style="--fs:${size(who, 72, 100)}">${esc(who)}</h1><div>${root.Cast.svg(w.id, 'happy', true)}</div><section><b style="--fs:${size(prize, 36, 90)}">${esc(prize)}</b>${how(w) ? `<small>${esc(how(w))}</small>` : ''}</section></div>`;
+    }
     function scene() {
       const p = v.phase,
         hero = shape === 'hero';
       if (soon()) return root.Screen.countdown(soon());
-      if (announce()) return presents('wait', ...announce());
       if (playing()) return playing().scene(v, m, { ...kit, shape });
       if (v.lean) return '';
       if (p === 'lobby') return `<p class="lead"><strong class="n">${v.here}</strong> ${t('guestsHere')}</p>`;
       if (p === 'intro')
         return `<div class="poster"><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${v.prizes.map((x) => `<li>${gift(x)}</li>`).join('')}</ul>`;
+      if (v.at) return turn(hero);
       if (OVER.includes(p)) {
         const open = v.winners.filter((w) => w.prize),
-          turn = (v.slow || v.one) && p === 'winners',
-          now = turn ? open[open.length - 1] : null,
+          each = v.slow && p === 'winners',
+          now = each ? open[open.length - 1] : null,
           rest = v.winners.filter((w) => !w.prize);
         const list = v.winners
           .filter((w) => w.prize && w !== now && !(hero && w.id === m.id))
@@ -142,10 +175,10 @@
           .join('');
         return (
           (hero ? '' : `<h2>${t('winners')}</h2>`) +
-          (turn && !(hero && now && now.id === m.id)
-            ? `<div class="spot" data-at="${open.length}">${now ? `${root.Cast.svg(now.id, 'happy', true)}<b>${name(now.id)}</b><strong>${gift(now.prize)}</strong>${how(now) ? `<small>${esc(how(now))}</small>` : ''}` : v.one && !hero ? root.Presenter.svg('talk') + `<strong>${t('whoGetsIt')}</strong>` : '<strong class="ask1">?</strong>'}</div>`
+          (each && !(hero && now && now.id === m.id)
+            ? `<div class="spot" data-at="${open.length}">${now ? `${root.Cast.svg(now.id, 'happy', true)}<b>${name(now.id)}</b><strong>${gift(now.prize)}</strong>${how(now) ? `<small>${esc(how(now))}</small>` : ''}` : '<strong class="ask1">?</strong>'}</div>`
             : '') +
-          (turn && rest.length
+          (each && rest.length
             ? `<p class="lead">${t('stillShut', rest.length)}</p>${swarm(rest.map((w) => w.id))}`
             : '') +
           (list ? `<ul class="luck">${list}</ul>` : '')
@@ -158,13 +191,12 @@
     }
     /* a game about to start counts down in big numbers, on every phone */
     const soon = () => !!playing() && !!view().countdown && view().countdown(v);
-    /* a moment before the result, told by the presenter. Beside a big screen that is where everyone looks */
-    const announce = () => !v.lean && !!playing() && !!view().announce && view().announce(v);
     /* which of the four shapes this moment has for this guest */
     function form() {
       const p = v.phase,
-        own = soon() ? 'full' : announce() ? 'watch' : playing() && playing().shape(v, m);
+        own = soon() ? 'full' : playing() && playing().shape(v, m);
       if (own) return own;
+      if (v.at && !(v.turn && v.turn.id === m.id)) return 'watch'; // only the winner of this prize has the whole phone
       return v.lean || p === 'lobby' || (OVER.includes(p) && m.w) || (p === 'end' && m.won) ? 'hero' : 'watch';
     }
 
@@ -195,6 +227,7 @@
       if (!m.p.here && !m.won) return ['idle', '', t('notHere')];
       if (OVER.includes(p) && m.w) {
         const prize = m.w.prize && gift(m.w.prize);
+        if (prize && shape === 'watch') return ['happy', 'gold', `${t('youWon')} ${prize}`, t('cheer')];
         return prize
           ? [
               'happy',
@@ -205,7 +238,8 @@
             ]
           : ['happy', 'gold', t('youWin'), v.lean ? t('prizeOpensOnScreen') : t('prizeOpensSoon')];
       }
-      if (m.won && (p === 'end' || p === 'settled')) return ['happy', 'gold', t('gotIt'), '', got(m.won, t('collect'))];
+      if (m.won && shape === 'hero' && (p === 'end' || p === 'settled'))
+        return ['happy', 'gold', t('gotIt'), '', got(m.won, t('collect'))];
       if (m.won) return ['happy', '', `${t('youWon')} ${gift(m.won)}`, p === 'lobby' ? t('collect') : t('cheer')];
       if (p === 'lobby') return ['happy', '', t('youAreIn'), v.lean ? look : t('keepSoundOn')];
       if (p === 'end') return ['idle', '', t('noPrizeTonight')];
@@ -295,7 +329,7 @@
         shape,
         !!v.lean,
         v.phase === 'lobby' && !v.lean && v.pool.join(),
-        v.winners && !v.lean && JSON.stringify(v.winners),
+        v.winners && !v.lean && JSON.stringify([v.winners, v.at]),
       ].join('|');
       let fresh = now !== key;
       if (fresh) {
@@ -310,6 +344,15 @@
         stage.classList.remove('many');
         stage.scrollTop = 0;
         hide(stage, !stage.firstChild);
+        if (v.at === 'ask') {
+          const list = [...stage.querySelectorAll('.heads li')];
+          hop(
+            list[0],
+            list.length,
+            (i) => list.forEach((x, j) => x.classList.toggle('lit', i === j)),
+            () => v.paused,
+          );
+        }
       }
       const [mood, tone, big, small, button] = you(age),
         html = `<div class="me2 ${mood}">${root.Cast.svg(m.id, mood)}</div><div class="say">${big ? `<h2>${big}</h2>` : ''}${small ? `<p>${small}</p>` : ''}</div>${button || ''}`;
@@ -346,7 +389,16 @@
           // the winners stand on the colour of their game, also on the phone of a guest who is out: only the lower part is dark
           over = OVER.includes(v.phase),
           game = over && view().screen.ground(v),
-          g = v.lean && (mood === 'out' || over) ? 'ink' : over ? (game === 'ink' ? 'sky' : game) : own || ground(v);
+          g =
+            v.lean && (mood === 'out' || over)
+              ? 'ink'
+              : v.at
+                ? ground(v)
+                : over
+                  ? game === 'ink'
+                    ? 'sky'
+                    : game
+                  : own || ground(v);
         if (el.dataset.ground !== g) el.dataset.ground = g;
       }
       {

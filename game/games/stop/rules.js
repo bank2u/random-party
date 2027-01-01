@@ -11,7 +11,7 @@
     SEEN = 3000, // the target is between these, and the clock can be seen for this long
     MOST_TURNS = 8,
     FEW = 3, // this many more than the prizes are left for the end
-    SHOW = { hold: 3000, line: 3000, read: 1400, one: 1400, rest: 1800 }; // read: how long a line is up before the lights go out
+    SHOW = { hold: 3000, line: 3000, read: 1400, one: 1400, rest: 1200 }; // read: how long a line is up before the lights go out
 
   const ran = (s) => s.t - s.g.runAt;
   const miss = (g, id) => g.stops[id] - g.target; // below 0 is too early
