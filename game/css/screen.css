@@ -66,6 +66,7 @@
 .plate h1{max-width:1500px;font-weight:600;line-height:1.55;overflow-wrap:anywhere}
 .rays{position:absolute;left:-440px;top:-900px;width:2800px;height:2800px;background:repeating-conic-gradient(#ffc21f 0 9deg,transparent 9deg 18deg);animation:turn 60s linear infinite}
 .band{position:absolute;inset:auto -960px -40px;height:390px;background:var(--red);clip-path:polygon(0 150px,100% 0,100% 100%,0 100%);animation:rise1 .35s cubic-bezier(.2,.9,.3,1)}
+.band.all{clip-path:polygon(0 88px,100% 0,100% 100%,0 100%)}   /* flatter, so that every name is on the red */
 .star1{position:absolute;left:130px;top:96px;width:720px;transform-origin:50% 92%;animation:breathe 1.4s ease-in-out infinite alternate}
 .star1 svg{display:block;width:100%;overflow:visible;transform-origin:50% 92%;animation:land1 .5s cubic-bezier(.2,1.5,.4,1)}
 .name1{position:absolute;left:910px;top:150px;width:950px;height:540px;display:flex;flex-direction:column;justify-content:center;animation:land1 .45s .08s cubic-bezier(.2,1.5,.4,1) backwards}
