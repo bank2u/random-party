@@ -39,6 +39,7 @@ const reload = async ({ open, choose, assert }) => {
     for (let i = 0; i < 1500 && s.phase !== 'times'; i++) {
       if (s.phase === 'locked' || s.phase === 'intro') Engine.act(s, { type: 'next' }, Math.random);
       Engine.tick(s, 100, Math.random);
+      Sample.play(s, (a) => Engine.act(s, a, Math.random), 1); // they press, or the end is too short
     }
     for (const ms of [0, 3500, 1200]) {
       Engine.tick(s, ms, Math.random);
