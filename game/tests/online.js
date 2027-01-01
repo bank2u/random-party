@@ -337,13 +337,15 @@ function bot(code, seen) {
   const next = () => order({ type: 'next', turn: desk.turn }),
     seen = {};
   let stopped = false;
+  let scene, since; // a scene can come twice: the intro is back after the practice
   for (const end = Date.now() + 260000; desk.d.phase !== 'end'; ) {
     assert.ok(!gone, gone);
     assert.ok(Date.now() < end, 'the party never ended at ' + desk.d.phase);
     const d = desk.d,
       demo = d.view.demo ? 'demo-' : '',
       k = `${d.r}-${demo}${d.phase}`;
-    assert.ok(!seen[k] || Date.now() - seen[k] < 65000, 'stuck at ' + k);
+    if (scene !== k) [scene, since] = [k, Date.now()];
+    assert.ok(Date.now() - since < 65000, 'stuck at ' + k);
     if (!seen[k]) {
       seen[k] = Date.now();
       log(k);
