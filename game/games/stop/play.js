@@ -23,6 +23,16 @@ const watch = async ({ open, press, choose, skip, phase, assert, shot }) => {
   await p.waitForTimeout(300);
   assert.equal(await clock(), 'กดเพื่อหยุดเวลา');
   await shot(p, 'try-mobile-stop-hidden');
+  // the page is drawn again while the host holds the game
+  await p.evaluate(() => Trial.act({ type: 'pause' }));
+  await press(p, '#lang');
+  await p.waitForFunction(() => {
+    const e = document.querySelector('#pad .watch2');
+    return e.textContent === 'Press to stop the clock' && e.classList.contains('ask');
+  });
+  await p.evaluate(() => Trial.act({ type: 'pause' }));
+  await p.waitForTimeout(200);
+  assert.equal(await clock(), 'Press to stop the clock');
   const before = await p.evaluate(() => Trial.state.t - Trial.state.g.runAt);
   await p.click('#pad .halt');
   const ms = await p.evaluate(() => Trial.state.g.stops[1]);

@@ -181,7 +181,7 @@
       $('.rounds').innerHTML = s.rounds
         .map(
           (r, i) =>
-            `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${E.GAMES.map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k + '_name')}</option>`).join('')}</select>` : `<span>${t(r.game + '_name')}</span>`}<small>${t('prizeCount', r.prizes.length)}</small>${i === s.r && s.phase !== 'end' ? `<p>${r.prizes.map((x) => esc(T.two(x))).join(', ')}</p>` : ''}</li>`,
+            `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${E.GAMES.map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k + '_name')}</option>`).join('')}</select>` : `<span>${t(r.game + '_name')}</span>`}<small>${t('prizeCount', r.prizes.length)}</small>${i === s.r && s.phase !== 'end' ? `<p>${root.Screen.gifts(r.prizes).map(esc).join(', ')}</p>` : ''}</li>`,
         )
         .join('');
     });

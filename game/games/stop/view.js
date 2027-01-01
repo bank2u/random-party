@@ -47,15 +47,16 @@
   /* 30 pictures a second, which looks the same as 60. Once the clock hides there is nothing to draw, so the phone rests */
   function step(c, now) {
     c.loop = false;
-    if (!c.on || !c.node || c.paused) return;
-    const ms = read(c),
+    if (!c.on || !c.node) return;
+    const ms = c.paused ? c.msg.ran : read(c),
       seen = ms < rules.seen;
     if (!seen || !now || now - c.drew > 25) {
       const text = seen ? secs(Math.max(0, ms)) : c.then;
       if (c.node.textContent !== text) c.node.textContent = text;
+      if (c.then !== HIDDEN && c.node.classList.contains('ask') === seen) c.node.classList.toggle('ask', !seen); // words are smaller
       c.drew = now || 0;
     }
-    if (!seen) return;
+    if (!seen || c.paused) return;
     c.loop = true;
     requestAnimationFrame((at) => step(c, at));
   }
@@ -137,7 +138,6 @@
       if (halt) {
         const seen = v.phase !== 'run' || read(clock(stage)) < rules.seen;
         put('.halt strong', seen ? t('stop_phone_tapToStop') : t('stop_phone_keepCounting'));
-        if ($('.watch2').classList.contains('ask') === seen) $('.watch2').classList.toggle('ask', !seen);
       }
       if (v.phase !== 'times' || v.lean) return;
       put('.closing2', now(v));

@@ -73,9 +73,9 @@
 .sides2 .win{background:var(--butter);margin-top:calc(var(--u)*-16);clip-path:polygon(0 calc(var(--u)*16),100% 0,100% 100%,0 100%)}
 .sides2 .win svg{width:calc(var(--u)*76)}
 /* lights out: a card for everyone in the last group. A light that is out turns to ink */
-.solo .stage[data-g=minority] .heads li{display:grid;align-content:center;padding:calc(var(--u)*6) calc(var(--u)*4);border-radius:calc(var(--u)*10);background:#fff;color:var(--ink);transition:background .3s,color .3s}
-.solo .stage[data-g=minority] .heads svg{max-height:min(calc(var(--u)*56),calc(var(--u)*168/var(--rows)))}   /* a fourth row fits above the sheet too */
-.solo .stage[data-g=minority] .heads .mine svg{background:none;box-shadow:none}
-.solo .stage[data-g=minority] .heads .mine{box-shadow:0 0 0 calc(var(--u)*4) var(--ink)}
-.solo .stage[data-g=minority] .heads .off{opacity:1;background:var(--ink);color:#fff}
-.solo .stage[data-g=minority] .heads .off svg{opacity:.35}
+.solo .stage[data-g=minority][data-p=cut] .heads li{display:grid;align-content:center;padding:calc(var(--u)*6) calc(var(--u)*4);border-radius:calc(var(--u)*10);background:#fff;color:var(--ink);transition:background .3s,color .3s}
+.solo .stage[data-g=minority][data-p=cut] .heads svg{max-height:min(calc(var(--u)*56),calc(var(--u)*168/var(--rows)))}   /* a fourth row fits above the sheet too */
+.solo .stage[data-g=minority][data-p=cut] .heads .mine svg{background:none;box-shadow:none}
+.solo .stage[data-g=minority][data-p=cut] .heads .mine{box-shadow:0 0 0 calc(var(--u)*4) var(--ink)}
+.solo .stage[data-g=minority][data-p=cut] .heads .off{opacity:1;background:var(--ink);color:#fff}
+.solo .stage[data-g=minority][data-p=cut] .heads .off svg{opacity:.35}

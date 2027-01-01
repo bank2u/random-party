@@ -156,7 +156,7 @@ test('stop: the clock stops when everyone has pressed, and waits a moment only f
     return Math.round((s.t - s.g.runAt - target) / 100) * 100;
   };
   assert.ok(at(0, 12) < 0, 'all have pressed: at once');
-  assert.equal(at(1, 12), 2500, 'one lost phone may still come back');
+  assert.equal(at(1, 12), 4000, 'one lost phone may still come back');
   assert.equal(at(0, 11), 5000, 'someone is still counting');
   assert.equal(at(1, 11), 5000);
   assert.equal(at(8, 12), 5000, 'the wifi of the room is away');
@@ -169,7 +169,7 @@ test('stop: the press of a lost phone counts with its own time when it is back',
   E.act(s, { type: 'phone', id: 5, on: 'off' }, rng);
   E.tick(s, 6000, rng);
   for (const p of s.guests) if (p.id !== 5) E.act(s, { type: 'stop', id: p.id }, rng);
-  E.tick(s, s.g.target + 2000 - 6000, rng);
+  E.tick(s, s.g.target + 3500 - 6000, rng);
   assert.equal(s.phase, 'run');
   assert.ok(E.act(s, { type: 'stop', id: 5, ms: 7500 }, rng));
   assert.equal(s.g.stops[5], 7500);

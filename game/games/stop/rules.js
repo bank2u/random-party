@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const { byBoard, giveUp, lost, need, note, shuffle, spread } = root.Engine;
-  const TIME = { ready: 3000, over: 5000, lost: 2500 }; // how long the clock runs past the target: for whoever has not pressed, and for a lost phone
+  const TIME = { ready: 3000, over: 5000, lost: 4000 }; // how long the clock runs past the target: for whoever has not pressed, and for a lost phone
   const LEAST = 8000,
     MOST = 13000,
     SEEN = 3000, // the target is between these, and the clock can be seen for this long
@@ -18,8 +18,8 @@
   const closest = (g, ids) => ids.sort((a, b) => Math.abs(miss(g, a)) - Math.abs(miss(g, b)) || a - b);
   /* also for a phone that lost its signal: it may be back before the time is up, with a press that counts */
   const waiting = (s) => s.g.alive.filter((id) => !(id in s.g.stops) && !byBoard(s, id));
-  /* The clock stops as soon as everyone has pressed. When only a few lost phones are missing it stops a little after the
-     target. When many are lost the wifi of the room is away, and then they get the whole time */
+  /* The clock stops as soon as everyone has pressed. When only a few lost phones are missing it stops a little sooner
+     than else: one of them may hold a press that was right on time. When many are lost the wifi of the room is away, and then they get the whole time */
   function isUp(s) {
     const left = waiting(s),
       past = ran(s) - s.g.target;
