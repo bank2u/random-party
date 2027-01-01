@@ -29,9 +29,35 @@ const watch = async ({ open, press, choose, skip, phase, assert, shot }) => {
   assert.equal(await p.locator('#pad .halt').count(), 0, 'one press only');
 };
 
+/* the big screen is opened again while the lights go out */
+const reload = async ({ open, choose, assert }) => {
+  const p = await open(1440, 900);
+  await choose(p, 'stop');
+  const errors = await p.evaluate(() => {
+    const s = Trial.state,
+      wrong = [];
+    for (let i = 0; i < 1500 && s.phase !== 'times'; i++) {
+      if (s.phase === 'locked' || s.phase === 'intro') Engine.act(s, { type: 'next' }, Math.random);
+      Engine.tick(s, 100, Math.random);
+    }
+    for (const ms of [0, 3500, 1200]) {
+      Engine.tick(s, ms, Math.random);
+      Screen.reset();
+      try {
+        Screen.render(Engine.view(s));
+      } catch (e) {
+        wrong.push(e.message);
+      }
+    }
+    return [s.phase, ...wrong];
+  });
+  assert.deepEqual(errors, ['times']);
+};
+
 module.exports = {
-  wait: { times: 5000 },
+  wait: { times: 20000 },
+  look: { times: 4600 }, // in the middle: the first lights are out
   hand: { ready: {}, run, locked: {}, times: {} },
   online: (v, m) => v.phase === 'run' && m.pool && { after: [5000, 14000], a: () => ({ type: 'stop' }) },
-  extra: [watch],
+  extra: [watch, reload],
 };

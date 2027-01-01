@@ -81,7 +81,9 @@
     const few = (list) => list.map((id) => root.Cast.svg(id, 'idle')).join('');
     /* ---- the stage: one idea at a time ---- */
     const swarm = (ids) =>
-      `<div class="swarm">${ids.map((id) => `<i class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, 'idle')}</i>`).join('')}</div>`;
+      `<div class="swarm">${ids.map((id) => `<i data-id="${id}" class="${id === m.id ? 'mine' : ''}">${root.Cast.svg(id, 'idle')}</i>`).join('')}</div>`;
+    /* how a prize was won, in the words of the game */
+    const how = (w) => (w.extra ? t('luckyExtra') : w.mark != null && view().mark ? view().mark(w.mark) : '');
     const row = (id, right, small) =>
       `<li class="${id === m.id ? 'mine' : ''} ${small ? 'two' : ''}">${root.Cast.svg(id, 'happy')}<b>${name(id)}</b><span>${right}</span>${small ? `<small>${esc(small)}</small>` : ''}</li>`;
     const kit = {
@@ -91,6 +93,7 @@
       few, // small characters for the picture of how to play
       first, // this guest before the others
       heads, // everyone still in, as heads with names
+      swarm, // the same for a crowd: small heads without names
       $,
       put, // (selector, words): writes only when the words changed
       stage,
@@ -124,19 +127,19 @@
         return `<div class="poster"><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${v.prizes.map((x) => `<li>${gift(x)}</li>`).join('')}</ul>`;
       if (OVER.includes(p)) {
         const open = v.winners.filter((w) => w.prize),
-          turn = v.slow && p === 'winners',
+          turn = (v.slow || v.one) && p === 'winners',
           now = turn ? open[open.length - 1] : null,
           rest = v.winners.filter((w) => !w.prize);
         const list = v.winners
           .filter((w) => w.prize && w !== now && !(hero && w.id === m.id))
           .map((w) => {
-            return row(w.id, gift(w.prize), w.extra ? t('luckyExtra') : '');
+            return row(w.id, gift(w.prize), how(w));
           })
           .join('');
         return (
           (hero ? '' : `<h2>${t('winners')}</h2>`) +
           (turn && !(hero && now && now.id === m.id)
-            ? `<div class="spot" data-at="${open.length}">${now ? `${root.Cast.svg(now.id, 'happy', true)}<b>${name(now.id)}</b><strong>${gift(now.prize)}</strong>` : '<strong class="ask1">?</strong>'}</div>`
+            ? `<div class="spot" data-at="${open.length}">${now ? `${root.Cast.svg(now.id, 'happy', true)}<b>${name(now.id)}</b><strong>${gift(now.prize)}</strong>${how(now) ? `<small>${esc(how(now))}</small>` : ''}` : '<strong class="ask1">?</strong>'}</div>`
             : '') +
           (turn && rest.length
             ? `<p class="lead">${t('stillShut', rest.length)}</p>${swarm(rest.map((w) => w.id))}`

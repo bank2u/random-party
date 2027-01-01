@@ -44,7 +44,7 @@ Pages: `index.html` is the trial. `play.html`, `host.html`, `screen.html` and `c
 | `desk` | the host |
 | `door`, in `server/worker.js` | the check-in page: guests and their codes, nothing about the draw |
 
-Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `settled`, and at last `end`.
+Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `settled`, and at last `end`. In a game with `opens` in its rules, `winners` runs by itself (`v.one`).
 
 A practice (`s.g.demo`, `v.demo`) is the game's own phases run once between two `intro`s of the same round. It never reaches `winners`, so no game has to do anything for it.
 

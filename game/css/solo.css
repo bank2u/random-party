@@ -127,6 +127,8 @@
 .solo[data-l=hero] .spot{min-height:calc(var(--u)*96);display:flex;gap:calc(var(--u)*12);align-items:center;justify-content:center;background:#fff}
 .solo[data-l=hero] .spot svg{flex:none;width:calc(var(--u)*66);height:calc(var(--u)*72)}
 .solo[data-l=hero] .spot strong{font-size:var(--t2)}
+.solo[data-l=hero] .spot small{display:none}
+.solo[data-l=hero] .spot b{flex:none;max-width:40%}
 .solo[data-l=hero] .spot .ask1{font-size:calc(var(--u)*64)!important}
 .solo .spot,.solo .luck{overflow-x:clip}
 

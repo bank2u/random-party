@@ -30,6 +30,8 @@ No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t`
 | `go: { name(s, rng) }` | yes | Those steps. Each sets `s.phase`. The button's words are `<game>_do_<name>` |
 | `tick(s, rng)` | yes | Moves time: lock when `s.t >= s.g.endsAt`, or go on when an animation ends |
 | `moves: { type(s, a, rng) }` | yes | What a guest may do. Return false to refuse. Already checked: still in. It may come while the host holds the game, from a phone that had no signal. `a.late` is true when it was pressed on a line that died. Check the phase and the value yourself: it comes from a phone |
+| `opens: true` | | After your last phase the winners come by themselves, and the prizes open one by one, each in the middle of the picture, then the round settles. The host presses nothing, but in a round of big prizes opens each one. `step` still returns `'winners'` when your scene is over |
+| `mark(s, id)` | | A number that says how this winner won, such as how far off. It shows when the prize opens, in the words of `mark(n)` in `view.js` |
 | `view(s, v)` | yes | Add what everyone may see now to `v`. Never anything that is settled but not shown |
 | `show(v)` | yes | Names of the fields of `v` that the stage on a phone needs |
 | `shown(v)` | | More fields for that stage, made smaller |
@@ -70,6 +72,8 @@ Two keys have no `<where>`: `<game>_name`, the title, and `<game>_how`, the rule
 `Games.view(name, { screen, phone, host, coach, bot, value, diff, empty, countdown })`. `v` is the view, `m` one phone, `t` words.
 
 If the game has a `v.board`, `value(n)` writes its number (on the big screen also `value(n, entry, v)`) `diff(entry, v)` a small second number such as how far off it was, and `empty(v, onPhone)` its words when nobody is on it.
+
+`mark(n)`: the words for the number of a winner, see `mark` in `rules.js`.
 
 If play starts by itself after a few seconds, `countdown(v)` returns `[what is coming, what to know]` during that phase, else false. The shared code then fills the big screen and the phone with the seconds, ticks each one and rings when it ends; `build` and `scene` are not asked.
 
@@ -130,6 +134,7 @@ Loaded after the shared styles. Put a class of your own on what you draw. Colour
 | Part | What |
 |---|---|
 | `wait: { phase: ms }` | How long to let a phase run before looking at it |
+| `look: { phase: ms }` | The same, for the test that every scene fits a phone: stop in the middle of a scene that ends by itself |
 | `still: { phase: ms }` | Real time to wait for an animation |
 | `hand: { phase: { press(phone), did(g), late } }` | Presses the real buttons, and checks that guest 1's move arrived. `late` presses after the wait. An empty one only says that the phase must be seen |
 | `online(v, m)` | A simulated phone: `{ after: [least, most], a: (now) => action }` |

@@ -75,6 +75,11 @@
     say_winners: ['Gold phones up! Who won?', 'จอสีทองชูขึ้น! ใครได้บ้าง?'],
     say_slow: ['One prize at a time', 'เปิดของทีละชิ้น'],
     tip_slow: ['Pause before each one. The winner’s phone rings', 'เว้นจังหวะก่อนเปิด มือถือคนที่ได้จะดังขึ้นเอง'],
+    say_one: ['Who gets what?', 'มาลุ้นกันว่าใครได้อะไร'],
+    tip_one: [
+      'The prizes open by themselves, one at a time. Read out the name and the prize',
+      'ของเปิดเองทีละชิ้น อ่านชื่อกับของรางวัลให้ฟัง',
+    ],
     say_settled: ['Winners, collect your prizes', 'ผู้โชคดีรับของได้เลย'],
     say_end: ['Thank you, everyone!', 'ขอบคุณทุกคนที่มาเล่นด้วยกัน!'],
     prizeCount: ['{0} prizes', '{0} ชิ้น'],

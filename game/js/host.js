@@ -87,7 +87,7 @@
     if (!s.phones && s.r >= 0 && p !== 'end') return [t(v.game + '_name'), t(v.game + '_how')]; // the big screen does the talking
     const game = playing(v);
     const [k, ...a] = (game && game.say && game.say(v)) || [
-      p === 'winners' && v.slow ? 'say_slow' : T.of(v.game, 'say_' + p),
+      p === 'winners' && v.slow ? 'say_slow' : p === 'winners' && v.one ? 'say_one' : T.of(v.game, 'say_' + p),
       ...(p === 'intro' ? [t(v.game + '_how')] : []),
     ];
     const tip = k.replace('say_', 'tip_');

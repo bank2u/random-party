@@ -29,7 +29,8 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **A practice for every game.** The owner asked for one: the real game on the real phones, with no prizes. It lives in the shared code, so a new game has it too.
 - **Words** are simple. Finance jokes are gentle, and any guest must get them.
 - **Odd ones in has no lock.** When 20 seconds are up, every pick counts as it stands. Whoever has not picked gives up the round, as in Stop the clock. The board picks only for guests without a phone.
-- **Results come the way Sell at the top does it**, in Closest guess and Stop the clock too: a list of the best without names, then the names from the last place up. Stop the clock shows place, name, time and how far off. Before this, the phones went dark one by one there.
+- **Results in Sell at the top and Closest guess** come as a list of the best without names, then the names from the last place up.
+- **Stop the clock is the trial of a new ending**, "who is still in". The owner found the old one strange: the winners were known at once. Now everyone stands at first, a line closes in ("missed by more than 0.5 seconds: out"), the last few go one by one, and then each prize opens by itself with its winner in the middle. The host presses only once, and in a round of big prizes opens each one. The other games follow only if the owner likes it here. Who of the winners gets which prize stays random.
 - **Say plainly that a guest is out**, and kindly: sorry, you are out, no prize. The owner found the older words too soft to understand.
 - **Sell at the top does not write the highest price of the chart at the close.** It said little, and gave away the hidden digits of the best sales.
 - **A start that runs by itself counts down in numbers that fill the screen**, on the big screen and on every phone.
