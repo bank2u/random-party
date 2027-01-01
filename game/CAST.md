@@ -33,7 +33,7 @@ A goat, in `js/presenter.js`. It is not a guest: nobody is ever dealt a goat. Th
 
 - **Kind.** Round eyes of one size that look at you, an even smile, a soft muzzle. No eyebrows, no half-closed eyes, no teeth.
 - **What names it**: horns that curve outwards with two rings each, a pointed beard, ears to the side. The horns are short, at the owner's request.
-- Two arms with black hooves. One holds the microphone, and both stay clear of the ears. No tail: it got in the way of that arm.
+- Two short, slim arms with black hooves, in proportion to the body, as the owner asked. One holds the microphone, and both stay clear of the ears. No tail: it got in the way of that arm.
 - **Always the same colours**, with a red bow tie, a yellow microphone and an edge of white paper, so that it stands out from the guests on every ground.
 - Three poses: `talk`, `wait` (before a result) and `cheer`.
 - **When it comes**: waiting for guests, before the winners, each prize, the end. Not in the rules and not while lights go out: the owner took it out there. The scene before the winners and prizes that open one by one (`opens`) are only in Stop the clock so far. Never while a guest has something to press; a test checks it.

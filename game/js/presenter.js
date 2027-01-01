@@ -26,28 +26,23 @@
   const MIC = [oval(0, -4, 14, 15), 'M-5 8 L5 8 L4 46 Q0 50 -4 46Z'];
   /* An arm is its middle line and, at the end of it, the hoof. mic: [x, y, turn]. web: paper that closes a small gap */
   const HOLD = {
-    hold: ['M44 62 Q88 76 95 52', 'M95 53 L95 45'],
-    mic: [96, 14, 8],
-    web: 'M44 -16 L92 8 L94 56 L44 66Z',
+    hold: ['M46 64 Q80 69 87 49', 'M86 52 L88 46'],
+    mic: [89, 15, 10],
+    web: 'M44 -10 L86 12 L86 50 L44 66Z',
   };
   const POSES = {
-    talk: {
-      ...HOLD,
-      free: ['M-44 48 Q-92 54 -106 24', 'M-103 31 Q-105 26 -107 20'],
-      turn: 'rotate(-2)',
-      look: [2, -1],
-    },
+    talk: { ...HOLD, free: ['M-46 53 Q-80 56 -89 33', 'M-88 36 L-90 30'], turn: 'rotate(-2)', look: [2, -1] },
     wait: {
       ...HOLD,
-      free: ['M-44 50 Q-76 58 -84 86', 'M-82 80 L-85 90'],
+      free: ['M-46 52 Q-72 57 -79 78', 'M-78 75 L-80 81'],
       turn: 'rotate(2) scale(1.02 .98)',
       look: [0, -2],
     },
     cheer: {
-      free: ['M-44 46 Q-98 46 -114 6', 'M-111 13 Q-113 8 -115 1'],
-      hold: ['M44 46 Q98 46 114 6', 'M111 13 Q113 8 115 1'],
-      mic: [119, -32, 9],
-      web: '',
+      free: ['M-46 50 Q-82 48 -93 21', 'M-92 24 L-94 18'],
+      hold: ['M46 50 Q82 50 95 27', 'M93 30 L96 25'],
+      mic: [111, -2, 30],
+      web: 'M44 -10 L88 0 L90 30 L44 60Z M-44 -10 L-88 0 L-90 30 L-44 60Z',
       turn: 'translate(0 -5) rotate(2) scale(.98 1.03)',
       look: [0, -3],
     },
@@ -72,13 +67,13 @@
       at = (x) => `<g transform="translate(0 108) ${turn} translate(0 -108)">${x}</g>`,
       held = (x) => `<g transform="translate(${mic[0]} ${mic[1]}) rotate(${mic[2]})">${x}</g>`,
       plain = (list) => all(list, (d) => `<path d="${d}"/>`),
-      arm = ([d, hoof]) => line(d, 33) + line(d, 18.5, WHITE) + line(hoof, 20);
+      arm = ([d, hoof]) => line(d, 30) + line(d, 15.5, WHITE) + line(hoof, 17);
     return (
       // cut out of white paper, so that it stands out from the guests and can be seen on every ground
       `<g fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round" stroke-linecap="round">${plain(FEET)}${at(
         plain([...HORNS, ...EARS, BODY, web]) +
           held(plain(MIC)) +
-          `<g fill="none" stroke-width="55">${plain([free[0], hold[0]])}</g>`,
+          `<g fill="none" stroke-width="52">${plain([free[0], hold[0]])}</g>`,
       )}</g>` +
       all(FEET, (d) => fill(d, INK, 4)) +
       at(
