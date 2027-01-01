@@ -45,7 +45,7 @@ Pages: `index.html` is the trial. `play.html`, `host.html`, `screen.html` and `c
 | `desk` | the host |
 | `door`, in `server/worker.js` | the check-in page: guests and their codes, nothing about the draw |
 
-Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `settled`, and at last `end`. In a game with `opens` in its rules (`v.one`), `winners` is a show in parts, and `v.at` says which: `who`, `host`, then `ask` and `open` for each prize (`turnTo` in `js/engine.js`). `v.turn` is the prize, and its winner only in `open`. `v.winners` is then in the order of the guests' numbers, because the saved order tells who is next.
+Phases: `lobby`, then for each round `intro`, the game's own phases, `winners`, `settled`, and at last `end`. `winners` is a show in parts, the same for every game, and `v.at` says which: `who`, `host`, then `ask` and `open` for each kind of prize (`turnTo` in `js/engine.js`). Five of the same prize are one turn. `v.turn` is the prize and how many get it, and who they are only in `open`. `v.same` means everyone gets the same, and then there is no `ask`. `v.winners` is in the order of the guests' numbers, because the saved order tells who is next.
 
 A practice (`s.g.demo`, `v.demo`) is the game's own phases run once between two `intro`s of the same round. It never reaches `winners`, so no game has to do anything for it.
 

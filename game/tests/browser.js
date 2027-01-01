@@ -157,8 +157,9 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
           delete s.quiz;
         }
         if (change === 'broken') delete s.g.path;
-        if (change === 'winners' || change === 'closed') while (!Engine.step(s)) Engine.tick(s, 200, Math.random);
-        if (change === 'winners') go();
+        if (change === 'closed')
+          while (Engine.view(s).named < s.rounds[0].prizes.length) Engine.tick(s, 200, Math.random);
+        if (change === 'winners') while (s.phase !== 'winners') Engine.tick(s, 200, Math.random);
         addEventListener('pagehide', () =>
           localStorage.setItem('lucky-draw-trial-v1', JSON.stringify({ s, me: 1, kept: null, speak: 'en' })),
         );
@@ -189,11 +190,14 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     assert.deepEqual(await visit('closed'), ['closed', 0, 'en'], 'no paper for names that were already up');
     assert.deepEqual(await visit('winners'), ['winners', 0, 'en']);
     await p.evaluate(() => {
-      while (Trial.state.phase !== 'intro') Trial.act({ type: 'next' });
-      while (Trial.state.phase !== 'winners') {
-        Trial.act({ type: 'next' });
-        Engine.tick(Trial.state, 500, Math.random);
-      }
+      const until = (done) => {
+        for (let i = 0; i < 2000 && !done(); i++) {
+          Trial.act({ type: 'next' });
+          Engine.tick(Trial.state, 500, Math.random);
+        }
+      };
+      until(() => Trial.state.phase === 'intro');
+      until(() => Trial.state.phase === 'settled');
     });
     await p.waitForTimeout(300);
     assert.ok((await p.evaluate(() => window.shots)) > 0, 'real winners still get paper');
@@ -263,13 +267,16 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
         if (Trial.state.phase === 'pick' && g.alive.includes(1) && g.picks[1] == null)
           Trial.act({ type: 'pick', id: 1, choice: 0 });
       });
+      if (ph === 'reveal') await skip(p, 7000); // when no lights go out, the prizes come by themselves
       await p.waitForTimeout(150);
-      await p.click('#coach .main');
+      if ((await phase(p)) !== 'winners' && (await p.locator('#coach .main').count())) await p.click('#coach .main');
     }
     assert.equal(await phase(p), 'winners');
     await p.waitForTimeout(300);
     await shot('won');
     await fits();
+    await skip(p, 3100);
+    await p.click('#coach .main'); // the presenter waits for it
     await p.click('[data-c=again]');
     assert.equal(await phase(p), 'intro');
     await press(p, '[data-c=leave]');
@@ -372,7 +379,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
                       .filter((x) => x.getBoundingClientRect().right > st.getBoundingClientRect().right)
                       .map((x) => x.tagName + ' ' + (x.parentElement.className.baseVal ?? x.parentElement.className))
                       .slice(0, 4),
-                !e.querySelector('.luck,.spot') &&
+                !e.querySelector('.luck') &&
                   st.scrollHeight - st.clientHeight > 2 &&
                   'tall ' + (st.scrollHeight - st.clientHeight),
                 (b.bottom > box.bottom + 1 || out) && 'dock',
@@ -407,6 +414,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       await p.waitForTimeout(30);
     }
     assert.equal(await phase(p), 'settled');
+    await p.waitForFunction(() => document.querySelector('#trio .one').dataset.step.includes('/settled/')); // it is drawn a moment later
     await check('settled');
     for (const k of Object.keys(PLAY[game].hand)) assert.ok(seen.has(k), 'never saw ' + k);
     await press(p, '[data-mode=screen]');
@@ -484,18 +492,24 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
   };
   /* Prizes that open one by one, with the longest names there may be: nothing leaves the picture or lies on something else, the
      presenter is never in a picture with a winner, and who is next is nowhere on the page */
-  const show = async (g, width, height, phones, n) => {
+  /* kinds: 0 for prizes that are all different, 1 for the same one for everyone, 3 for three kinds */
+  const show = async (g, width, height, phones, n, kinds = 0) => {
     const p = await open(width, height),
-      name = `show-${phones ? 'alone' : 'hall'}-${n}-${g}`;
+      name = `show-${phones ? 'alone' : 'hall'}-${n}${kinds ? 'x' + kinds : ''}-${g}`,
+      turns = kinds || n;
     await p.evaluate(
-      ([g, phones, n]) => {
+      ([g, phones, n, kinds]) => {
         const s = Engine.create({ ...Sample.make(), phones });
         s.guests.forEach((x, i) => {
           if (i % 2)
             x.name = ['Christopher Montgomery-Wellington', 'กิตติพงษ์ วงศ์สุวรรณรัตนากร ณ อยุธยา'][(i >> 1) % 2];
         });
         const long = 'หม้อทอดไร้น้ำมันขนาดใหญ่ 5 ลิตร รุ่นพิเศษ';
-        s.rounds[0] = { game: g, slow: false, prizes: Array.from({ length: n }, (_, i) => (i % 2 ? 'ร่ม' : long)) };
+        const short = ['ร่ม', 'โคมไฟ', 'แก้ว', 'หมอน', 'ลำโพง'];
+        const prizes = Array.from({ length: n }, (_, i) =>
+          kinds ? [long, ...short][i % kinds] : i % 2 ? short[i >> 1] : long + ' ' + (i + 1),
+        );
+        s.rounds[0] = { game: g, slow: false, prizes };
         for (let i = 0; i < 5000 && s.phase !== 'winners'; i++) {
           if (Engine.step(s) && !(s.g && s.g.endsAt)) Engine.act(s, { type: 'next' }, Math.random);
           Engine.tick(s, 100, Math.random);
@@ -505,11 +519,11 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
         Engine.act(s, { type: 'here', id: s.g.winners[1 % n].id, on: false }, Math.random);
         Trial.state = s;
       },
-      [g, phones, n],
+      [g, phones, n, kinds],
     );
     const box = phones ? '#trio .one' : '#screen',
       seen = [];
-    for (let i = 0; i < 2 * n + 3; i++) {
+    for (let i = 0; i < 2 * turns + 3 && seen[seen.length - 1] !== 'settled'; i++) {
       const [at, k] = await p.evaluate(() => {
         const s = Trial.state,
           v = Engine.view(s);
@@ -518,7 +532,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
         return [v.at || s.phase, v.turn ? v.turn.k : 0];
       });
       seen.push(at + (k || ''));
-      if (['who', 'host', 'settled'].includes(at) || k < 3 || k === n) {
+      if (['who', 'host', 'settled'].includes(at) || k < 3 || k === turns) {
         const bad = await p.evaluate(async (box) => {
           const all = document.querySelector(box),
             ends = () =>
@@ -569,11 +583,13 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       if (at === 'host') assert.equal(await p.locator(box + ' .presenter').count(), 1);
       else assert.equal(await p.locator(box + ' .presenter').count(), 0, at);
       if (at === 'ask') {
-        const left = n - k + 1,
+        const left = await p.evaluate(() => Engine.view(Trial.state).winners.filter((w) => !w.prize).length),
+          every = kinds && k === turns, // the last kind is for all who are left, and then no light goes round
           lit = phones ? '#trio .one .lit' : '#screen .tag1.lit';
         assert.equal(await p.locator(phones ? box + ' .heads li' : '#screen .tag1').count(), left);
         // the light never rests on one, so it points at nobody
-        if (left > 1 && k < 3) {
+        if (every) assert.equal(await p.locator(lit).count(), 0);
+        else if (left > 1 && k < 3) {
           const was = await p.locator(lit).getAttribute('data-id');
           await p.waitForFunction(
             ([q, was]) => document.querySelector(q) && document.querySelector(q).dataset.id !== was,
@@ -589,8 +605,8 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
         return 0;
       });
     }
-    const turns = Array.from({ length: n }, (_, i) => ['ask' + (i + 1), 'open' + (i + 1)]).flat();
-    assert.deepEqual(seen, ['who', 'host', ...turns, 'settled']);
+    const each = Array.from({ length: turns }, (_, i) => ['ask' + (i + 1), 'open' + (i + 1)]).flat();
+    assert.deepEqual(seen, ['who', 'host', ...(kinds === 1 ? ['open1'] : each), 'settled']);
     await p.context().close();
   };
   const trial = () =>
@@ -621,20 +637,24 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       alone(360, 640, 'small-English', g),
     ]);
     await Promise.all([rehearse(g, 1440, 900, false), rehearse(g, 390, 844, true)]);
-    const { opens } = globalThis.Games.rules[g];
     await Promise.all([
       ...PLAY[g].extra.map((f) => f(kit)),
-      ...(opens
-        ? [
-            show(g, 1440, 900, false, 7),
-            show(g, 1440, 900, false, 10),
-            show(g, 360, 640, true, 7),
-            show(g, 390, 844, true, 1),
-          ]
-        : []),
+      show(g, 1440, 900, false, 7),
+      show(g, 360, 640, true, 7),
+      show(g, 390, 844, true, 1),
     ]);
   };
-  if (!part || part === 'trial') await trial();
+  /* the same prize more than once, and the most prizes there may be. Drawn by the shared code, so one game is enough */
+  const shows = () =>
+    Promise.all([
+      show('stop', 1440, 900, false, 10),
+      show('stop', 1440, 900, false, 10, 1),
+      show('stop', 1440, 900, false, 5, 1),
+      show('stop', 1440, 900, false, 7, 3),
+      show('stop', 360, 640, true, 10, 1),
+      show('stop', 360, 640, true, 7, 3),
+    ]);
+  if (!part || part === 'trial') await Promise.all([trial(), shows()]);
   for (const g of GAMES) if (!part || part === g) await one(g);
   assert.deepEqual(errors, []);
   assert.deepEqual(asked, []);

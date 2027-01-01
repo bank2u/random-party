@@ -31,7 +31,9 @@ test('guess: the closest wins, the earlier one on a tie, and the question locks 
     [null, 5],
   );
   E.tick(s, 1000, rng);
-  next(s, rng);
+  assert.equal(s.phase, 'answer', 'time to read');
+  E.tick(s, 2500, rng);
+  assert.equal(s.phase, 'winners');
   assert.deepEqual(s.g.winners.map((w) => w.id).sort(), [5, 7]);
 });
 
@@ -59,8 +61,7 @@ test('guess: whoever sends nothing gives up, also when that leaves fewer than th
     E.tick(s, 9000, rng);
     assert.equal(E.view(s).board.length, Math.min(3, many));
     E.tick(s, 9000, rng);
-    assert.equal(E.step(s), 'winners');
-    next(s, rng);
+    assert.equal(s.phase, 'winners');
     assert.equal(s.g.winners.length, 3);
     assert.equal(s.g.winners.filter((w) => w.extra).length, Math.max(0, 3 - many));
   }

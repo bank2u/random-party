@@ -29,12 +29,12 @@ const practise =
     await skip(p, 9000);
     await main();
     await main();
-    await skip(p, 11500);
+    await skip(p, 9000);
     await p.waitForTimeout(300);
     assert.equal(await phase(p), 'answer');
     assert.equal(await p.locator('.rolling strong').textContent(), '512');
     await shot(p, `try-${name}-answer`);
-    await main();
+    await skip(p, 9500);
     assert.equal(await phase(p), 'winners');
   };
 

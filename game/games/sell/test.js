@@ -84,7 +84,7 @@ test('sell: the best prices show while trading, whose they are only after the be
       const up = v.board.map((x) => x.id != null);
       assert.deepEqual(up, up.slice().sort(), 'from the last place up');
       if (names[names.length - 1] !== v.named) names.push(v.named);
-      assert.equal(E.step(s), v.named === 4 ? 'winners' : null);
+      assert.equal(E.step(s), null, 'nothing to press');
       for (const id of s.g.line)
         assert.equal(
           E.mine(s, id, v).told,
@@ -93,7 +93,7 @@ test('sell: the best prices show while trading, whose they are only after the be
     },
     () => s.phase === 'winners',
   );
-  assert.deepEqual(names, [0, 1, 2, 3], 'and the host goes on as soon as the last name is up');
+  assert.deepEqual(names, [0, 1, 2, 3, 4], 'and the whole list can be read');
 });
 
 test('sell: nobody is told more than the shown digits tell, and the first name settles it', () => {
@@ -166,8 +166,11 @@ test('sell: fewer who sold than prizes', () => {
   E.tick(s, 40000, rng);
   assert.equal(E.view(s).board.length, 2);
   assert.equal(E.step(s), null);
-  E.tick(s, 9000, rng);
+  E.tick(s, 3000, rng);
   assert.ok(E.view(s).board.every((x) => x.id));
   assert.equal(E.mine(s, 2).told, true);
-  assert.equal(E.step(s), 'winners');
+  E.tick(s, 1900, rng);
+  assert.equal(s.phase, 'closed', 'time to read');
+  E.tick(s, 200, rng);
+  assert.equal(s.phase, 'winners');
 });

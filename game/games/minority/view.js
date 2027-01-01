@@ -261,7 +261,6 @@
           ? [
               t(inn ? 'minority_coach_yourLightIsOn' : 'minority_coach_yourLightWentOut'),
               t('minority_coach_lastOnesWin', v.n),
-              t('coach_show'),
             ]
           : [t('minority_coach_lightsGoOut'), t('minority_coach_lightsGoOutMore', v.n)];
     },

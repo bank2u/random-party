@@ -3,7 +3,7 @@
    The best prices show without their last digits: 12.xx. After the bell the rest and the names come up one by one, the last place first. */
 (function (root) {
   'use strict';
-  const { byBoard, giveUp, lost, named: names, need, shuffle, note, spread } = root.Engine;
+  const { allNamed, byBoard, giveUp, lost, named: names, need, shuffle, note, spread } = root.Engine;
   const TIME = { bell: 5000, trade: 40000 };
   const BEAT = 250; // one point of the price every so many ms
 
@@ -81,7 +81,8 @@
   }
   /* the places after the bell: fewer than the prizes when too few sold. And how many have their name by now */
   const places = (s) => Math.min(need(s), s.g.last);
-  const named = (s) => names(places(s), s.t - s.g.openAt - TIME.trade);
+  const sinceBell = (s) => s.t - s.g.openAt - TIME.trade;
+  const named = (s) => names(places(s), sinceBell(s));
   /* the place of one guest among those who have sold, or 0 */
   const rank = (g, id) => {
     const a = (g.sold || {})[id],
@@ -109,8 +110,10 @@
 
   root.Games.add('sell', {
     time: TIME,
+    mark: (s, id) => ((s.g.sold || {})[id] ? s.g.sold[id].p : null),
 
-    step: (s) => (s.phase === 'intro' ? 'bell' : s.phase === 'closed' && named(s) === places(s) ? 'winners' : null),
+    step: (s) =>
+      s.phase === 'intro' ? 'bell' : s.phase === 'closed' && allNamed(places(s), sinceBell(s)) ? 'winners' : null,
     go: {
       bell(s, rng) {
         s.phase = 'bell';

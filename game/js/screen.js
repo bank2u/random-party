@@ -108,33 +108,26 @@
     if (v.phase === 'lobby') return grid(v.pool, { x: 490, y: 340, w: 1390, h: 710 }, 1.15); // beside the presenter
     if (v.phase === 'intro') return crowd(v.alive);
     if (playing(v)) return playing(v).screen.place(v, kit);
-    if (v.winners && v.one) return stand(v);
+    if (v.winners) return stand(v);
     const all = {};
-    if (v.winners) {
-      cards(v).forEach((c) => {
-        all[v.winners[c.i].id] = {
-          x: c.x + c.w / 2,
-          y: c.y + c.h * (c.big > 2 ? 0.68 : 0.6),
-          s: c.big,
-          mood: 'happy',
-          cls: 'star',
-        };
-      });
-    } else if (v.phase === 'end')
+    if (v.phase === 'end')
       v.taken.forEach((w, i) => {
         const c = endSpot(i, v.taken.length);
         all[w.id] = { x: c.x + 45, y: c.y + 108, s: 0.66, mood: 'happy', cls: 'bare' };
       });
     return all;
   }
+  /* several get the same prize in this turn; and everyone who is left gets it, so there is nobody to choose */
+  const many = (v) => v.turn && v.turn.many > 1;
+  const every = (v) => v.at === 'ask' && many(v) && v.turn.k === v.turn.of;
   /* One prize at a time: where the winners stand, from head to foot. Nobody while the presenter speaks, and the picture of
      one winner is drawn by `poster` */
   const FEET = { who: [890, 620, 920], ask: [860, 610, 910], done: [800, 540, 860] }; // of one row, or of two
   function stand(v) {
-    if (v.at === 'host' || v.at === 'open') return {};
-    const list = v.at === 'ask' ? v.winners.filter((w) => !w.prize) : v.winners,
+    if (v.at === 'host' || (v.at === 'open' && !many(v))) return {};
+    const list = v.winners.filter((w) => (v.at === 'ask' ? !w.prize : v.at !== 'open' || v.turn.ids.includes(w.id))),
       one = list.length <= 7,
-      feet = FEET[v.at || 'done'].slice(one ? 0 : 1),
+      feet = (FEET[v.at] || FEET.done).slice(one ? 0 : 1),
       cols = one ? list.length : Math.ceil(list.length / 2),
       step = Math.min(360, 1800 / cols),
       s = Math.min(one ? 2.7 : 1.45, step / 130),
@@ -153,26 +146,6 @@
       };
     });
     return out;
-  }
-  function cards(v) {
-    const n = v.winners.length;
-    const top = n > 5 ? Math.ceil(n / 2) : n,
-      rows = n > top ? 2 : 1,
-      w = rows === 2 ? 420 : Math.min(420, 1780 / n - 20),
-      h = rows === 2 ? 400 : 560;
-    return v.winners.map((_, i) => {
-      const r = i < top ? 0 : 1,
-        inRow = r ? n - top : top,
-        c = r ? i - top : i;
-      return {
-        i,
-        w,
-        h,
-        x: 960 + (c - inRow / 2) * (w + 24) + 12,
-        y: (rows === 2 ? 210 : 300) + r * (h + 22),
-        big: rows === 2 ? 1.65 : 2.5,
-      };
-    });
   }
   const endSpot = (i, n) => {
     const rows = Math.ceil(n / 5);
@@ -277,38 +250,42 @@
     while (size > 24 && rows(size) * size * 1.3 > h) size -= 2;
     return size;
   };
-  /* The winners of a game that opens its prizes by itself. Each picture has one subject: all of them, the presenter, one
+  /* The winners. Each picture has one subject: all of them, the presenter, one
      prize, one winner, and all of them again with what they got. Where it is: `turnTo` in js/engine.js */
   const RAYS = '<div class="rays"></div>';
-  const title1 = (line, more) => `<div class="title1"><h1>${esc(line)}</h1>${more ? `<p>${esc(more)}</p>` : ''}</div>`;
-  const nth = (v) => t('prizeNo', v.turn.k, v.winners.length);
+  const title1 = (line, more) =>
+    `<div class="title1"><h1 style="font-size:${fit(line, 140, 1760, 600)}px">${esc(line)}</h1>${more ? `<p>${esc(more)}</p>` : ''}</div>`;
+  const nth = ({ turn, winners }) =>
+    turn.of === winners.length
+      ? t('prizeNo', turn.k, turn.of)
+      : t('kindNo', turn.k, turn.of) + (turn.many > 1 ? ' · ' + t('forPeople', turn.many) : '');
+  /* the prizes of a round in words: five of the same are one line */
+  const gifts = (prizes) => root.Engine.kinds(prizes).map(([x, n]) => two(x) + (n > 1 ? ' × ' + n : ''));
+  const prizesNext = (v) => [t('prizesNext'), v.same ? t('allTheSame') : v.winners.length > 1 ? t('whoGetsWhich') : ''];
   function oneByOne(v) {
-    const n = v.winners.length;
     if (v.at === 'who') return head(v, '') + title1(...theyWin(v)) + tags(v, (w) => (w.extra ? t('luckyExtra') : ''));
-    if (v.at === 'host')
-      return (
-        head(v, '') +
-        presenter('wait', 190, 190, 640) +
-        says([t('prizesNext'), n > 1 ? t('whoGetsWhich') : ''], 920, 380, 860, 96)
-      );
+    if (v.at === 'host') return head(v, '') + presenter('wait', 190, 190, 640) + says(prizesNext(v), 920, 380, 860, 96);
     if (v.at === 'ask') {
       const prize = two(v.turn.prize);
-      return `<div class="beam"></div><div class="pool"></div><div class="plate"><div><p>${nth(v)}</p><h1 style="font-size:${room(prize, 140, 1500, 190)}px">${esc(prize)}</h1></div></div>${tags(v, () => '')}`;
+      return `${every(v) ? '' : '<div class="beam"></div><div class="pool"></div>'}<div class="plate"><div><p>${nth(v)}</p><h1 style="font-size:${room(prize, 140, 1500, 190)}px">${esc(prize)}</h1></div></div>${tags(v, () => '')}`;
     }
-    if (v.at === 'open') return v.turn ? poster(v) : '';
+    if (v.at === 'open' && !many(v)) return poster(v);
+    const open = v.at === 'open'; // all who get this prize, or at the end all of them with what they got
     return (
       RAYS +
       (oneRow(v) ? '<div class="band all"></div>' : '') +
       head(v, '') +
-      title1(t('roundWinners')) +
-      tags(v, (w) => two(w.prize))
+      (open
+        ? title1(two(v.turn.prize), t('congratsAll', v.turn.many))
+        : title1(t('roundWinners'), v.same ? two(v.winners[0].prize) : '')) +
+      tags(v, (w) => (open ? said(v, w) : v.same ? '' : two(w.prize)))
     );
   }
   const theyWin = (v) => {
     const n = v.winners.length;
     return n > 1 ? [t('theyWin', n), t('theyWinMore')] : [t('oneWins'), t('oneWinsMore')];
   };
-  const oneRow = (v) => v.winners.length <= 7;
+  const oneRow = (v) => (v.at === 'open' ? v.turn.many : v.winners.length) <= 7;
   /* the name of each one who stands, and a line below it */
   function tags(v, say) {
     return Object.entries(stand(v))
@@ -322,7 +299,7 @@
       .join('');
   }
   function poster(v) {
-    const w = v.winners.find((x) => x.id === v.turn.id),
+    const w = v.winners.find((x) => x.id === v.turn.ids[0]),
       name = v.names[w.id],
       prize = two(v.turn.prize),
       mark = said(v, w);
@@ -371,29 +348,19 @@
         return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('guestsHere')}</p></div>${says([t('hello'), t('helloMore')], 50, 370, 410, 56)}${presenter('talk', 50, 590, 420)}`;
       case 'intro': {
         const name = t(v.game + '_name'),
+          list = gifts(v.prizes),
           lines = (f) =>
-            v.prizes.reduce((n, p) => {
-              const w = wideAt(two(p), f, 600);
+            list.reduce((n, p) => {
+              const w = wideAt(p, f, 600);
               return n + (w < 540 ? 1 : Math.ceil(w / 440)); // a line that wraps ends at a word, so it is not full
             }, 0);
         let size = 46;
         while (size > 20 && lines(size) * size * 1.5 > 560) size--;
-        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--fs:${size}px"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
+        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--fs:${size}px"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${list.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`;
       }
       case 'winners':
       case 'settled':
-        if (v.one) return oneByOne(v);
-        return (
-          head(v, t('winners')) +
-          cards(v)
-            .map((c) => {
-              const w = v.winners[c.i],
-                prize = w.prize ? two(w.prize) : '?',
-                tag = said(v, w);
-              return `<div class="card ${w.prize ? 'open' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
-            })
-            .join('')
-        );
+        return oneByOne(v);
       case 'end':
         return (
           `<div class="ending"><h1>${t('allWinners')}</h1></div>` +
@@ -454,7 +421,15 @@
     ].join('/');
     const fresh = now !== key;
     el.dataset.phase = v.phase;
-    el.dataset.at = v.one && v.winners ? v.at || (oneRow(v) ? 'row' : 'rows') : '';
+    el.dataset.at = !v.winners
+      ? ''
+      : every(v)
+        ? 'every'
+        : v.at && !(v.at === 'open' && many(v))
+          ? v.at
+          : oneRow(v)
+            ? 'row'
+            : 'rows';
     if (fresh) {
       key = now;
       scene.innerHTML = build(v);
@@ -485,9 +460,9 @@
       }
     }
     folk(v);
-    if (fresh && v.at === 'ask') light(v);
+    if (fresh && v.at === 'ask' && !every(v)) light(v);
     sounds(v); // last: a picture that fails must never set off paper again and again
-    was = { ...v, sec: v.left == null ? null : secs(v.left), open: opened(v) };
+    was = { ...v, sec: v.left == null ? null : secs(v.left) };
   }
 
   function sounds(v) {
@@ -505,7 +480,7 @@
     }
     if (playing(v)) playing(v).screen.sound(v, was, { sound: S, burst: B, entered });
     if (entered) {
-      if (v.phase === (v.one ? 'settled' : 'winners') && !(v.slow && !v.one)) {
+      if (v.phase === 'settled') {
         S.grand();
         B(260, 1080, 80, 1900, 0.9);
         B(1660, 1080, 80, 1900, 0.9);
@@ -517,7 +492,7 @@
       }
     }
     const open = opened(v);
-    if (v.one && v.at !== was.at && was.phase && v.winners) {
+    if (v.winners && v.at !== was.at && was.phase) {
       if (v.at === 'who') S.good();
       if (v.at === 'host') S.tap();
       if (v.at === 'ask') S.lock();
@@ -526,16 +501,14 @@
         B(480, 760, 120, 1700, 2.6);
       }
     }
-    if (v.phase === 'winners' && v.slow && !v.one && was.phase === 'winners' && open > (was.open || 0)) {
-      const c = cards(v)[open - 1];
-      open === v.winners.length && v.last ? S.grand() : S.open();
-      B(c.x + c.w / 2, c.y + c.h * 0.6, open === v.winners.length ? 200 : 80, 1500, 3);
-    }
   }
   root.Screen = {
     room,
     theyWin,
+    prizesNext,
     nth,
+    every,
+    gifts,
     hop,
     countdown,
     count,

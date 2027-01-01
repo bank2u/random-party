@@ -2,7 +2,7 @@
    Phases: guess, locked, roll, answer. The list shows the best guesses at once, and whose they are after the answer, the last place first. */
 (function (root) {
   'use strict';
-  const { byBoard, giveUp, named: names, need, note, plain, shuffle, spread } = root.Engine;
+  const { allNamed, byBoard, giveUp, named: names, need, note, plain, shuffle, spread } = root.Engine;
   /* a practice must not give the host's question away */
   const DEMO = { ask: 'How many seconds are in one day?|หนึ่งวันมีกี่วินาที?', unit: 'seconds|วินาที', answer: 86400 };
   const question = (s) => (s.g.demo ? DEMO : s.quiz);
@@ -45,6 +45,7 @@
 
   root.Games.add('guess', {
     time: TIME,
+    mark: (s, id) => ((s.g.guess || {})[id] ? Math.abs(s.g.guess[id].n - s.g.goal) : null),
     quiz: true, // this game asks the host's own question, s.quiz
     question,
     /* is this guest among the best n, while the number stands at count? */
@@ -55,7 +56,7 @@
 
     step: (s) =>
       s.phase === 'answer'
-        ? named(s) === places(s) && 'winners'
+        ? allNamed(places(s), s.t - s.g.rollAt - TIME.roll) && 'winners'
         : { intro: 'ask', guess: 'lock', locked: 'roll' }[s.phase],
     go: {
       ask(s) {

@@ -34,10 +34,6 @@
 .board b,.board strong{font-weight:600}
 
 /* prizes */
-.card{border-radius:14px;background:var(--ink);color:#fff}
-.card p{font-weight:600}
-.card.open{background:#fff}
-.card.open small{color:var(--mute)}
 .who.star b{border-radius:8px;color:#fff}
 .ending h1{font-size:92px}
 .entry span{font-weight:500}
@@ -57,7 +53,7 @@
 [data-at=ask] .who.star{opacity:.42}
 [data-at=ask] .tag1.lit,[data-at=ask] .who.star.lit{opacity:1}
 [data-at=who] .tag1{animation:show1 .3s .7s backwards}   /* they walk there first */
-[data-at=host] .who,[data-at=ask] .who,[data-at=open] .who,[data-at=row] .who,[data-at=rows] .who{transition:none}   /* a new picture each time, so nobody walks across it */
+[data-at=host] .who,[data-at=ask] .who,[data-at=every] .who,[data-at=open] .who,[data-at=row] .who,[data-at=rows] .who{transition:none}   /* a new picture each time, so nobody walks across it */
 .beam{position:absolute;left:0;top:-20px;height:1000px;transform-origin:0 0;background:linear-gradient(rgb(255 210 63/.6),rgb(255 210 63/.3));clip-path:polygon(36% 0,64% 0,100% 100%,0 100%)}
 .pool{position:absolute;left:0;top:0;height:64px;border-radius:50%;background:var(--butter)}
 .plate{position:absolute;inset:60px 0 auto;display:flex;justify-content:center;text-align:center;animation:land1 .45s cubic-bezier(.2,1.5,.4,1)}

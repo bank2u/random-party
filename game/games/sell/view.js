@@ -232,6 +232,7 @@
     host,
     coach,
     bot,
+    mark: (n) => t('sell_all_soldAt', T.baht(n)),
     value: (n, x, v) => price(x, v),
     empty: (v, small) => (small && v.phase === 'bell' ? '' : t('sell_all_nobodySold')),
   });

@@ -76,7 +76,9 @@ test('minority: nobody picks, or no more than there are prizes', () => {
   assert.equal(none.g.alive.length, 20, 'nobody is out');
   assert.equal(E.step(none), 'pick');
   const few = asked((i) => (i < 2 ? 0 : null));
-  assert.equal(E.step(few), 'winners');
+  assert.equal(E.step(few), null);
+  E.tick(few, 6500, seeded(1));
+  assert.equal(few.phase, 'winners');
   assert.deepEqual(few.g.line.slice(0, 2).sort(), few.g.alive.slice().sort());
 });
 
@@ -89,8 +91,9 @@ test('minority: fewer on the smaller side than prizes: all of them win, and the 
   assert.equal(E.show(v).spare, 1);
   for (const x of [v, E.show(v), ...s.g.pool.map((id) => E.mine(s, id, v))])
     assert.ok(!('line' in x), 'but not who gets it');
-  assert.equal(E.step(s), 'winners', 'no lights out');
-  E.act(s, { type: 'next' }, seeded(2));
+  assert.equal(E.step(s), null, 'no lights out');
+  E.tick(s, 6500, seeded(2));
+  assert.equal(s.phase, 'winners');
   const won = E.view(s).winners;
   assert.equal(won.length, 3);
   assert.deepEqual(won.filter((w) => !w.extra).map((w) => w.id).sort(), small.sort()); // prettier-ignore

@@ -5,6 +5,7 @@
   'use strict';
   const { byBoard, giveUp, lost, shuffle, need, note } = root.Engine;
   const TIME = { pick: 20000, cut: 650 }; // cut: from one light to the next
+  const READ = { reveal: 6500, cut: 1500 }; // how long the last scene stands before the prizes
   const QUESTIONS = 12; // as many as words.js holds. The first one always opens the night
 
   function pick(s, rng) {
@@ -33,6 +34,7 @@
         g.auto[id] = true;
       }
     g.endsAt = null;
+    g.toldAt = s.t;
     s.phase = 'reveal';
     const picked = g.alive.filter((id) => g.picks[id] != null),
       skipped = g.alive.filter((id) => g.picks[id] == null),
@@ -80,9 +82,9 @@
         case 'intro':
           return 'pick';
         case 'reveal':
-          return !g.line ? 'pick' : cutTotal(s) ? 'cut' : 'winners';
+          return !g.line ? 'pick' : cutTotal(s) ? 'cut' : s.t - g.toldAt >= READ.reveal ? 'winners' : null;
         case 'cut':
-          return g.cut < cutTotal(s) ? null : 'winners';
+          return s.t - g.cutAt >= cutTotal(s) * TIME.cut + READ.cut ? 'winners' : null;
       }
     },
     go: {

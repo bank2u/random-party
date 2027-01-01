@@ -4,8 +4,8 @@
    more goes out, all together; the last few go one by one, until only as many stand as there are prizes. */
 (function (root) {
   'use strict';
-  const { byBoard, giveUp, need, note, shuffle, spread } = root.Engine;
-  const TIME = { ready: 3000, over: 4000 }; // over: how long the clock runs past the target
+  const { byBoard, giveUp, lost, need, note, shuffle, spread } = root.Engine;
+  const TIME = { ready: 3000, over: 5000, lost: 2500 }; // how long the clock runs past the target: for whoever has not pressed, and for a lost phone
   const LEAST = 8000,
     MOST = 13000,
     SEEN = 3000, // the target is between these, and the clock can be seen for this long
@@ -17,7 +17,15 @@
   const miss = (g, id) => g.stops[id] - g.target; // below 0 is too early
   const closest = (g, ids) => ids.sort((a, b) => Math.abs(miss(g, a)) - Math.abs(miss(g, b)) || a - b);
   /* also for a phone that lost its signal: it may be back before the time is up, with a press that counts */
-  const waiting = (s) => s.g.alive.some((id) => !(id in s.g.stops) && !byBoard(s, id));
+  const waiting = (s) => s.g.alive.filter((id) => !(id in s.g.stops) && !byBoard(s, id));
+  /* The clock stops as soon as everyone has pressed. When only a few lost phones are missing it stops a little after the
+     target. When many are lost the wifi of the room is away, and then they get the whole time */
+  function isUp(s) {
+    const left = waiting(s),
+      past = ran(s) - s.g.target;
+    if (!left.length || past >= TIME.over) return true;
+    return past >= TIME.lost && left.length * 4 <= s.g.alive.length && left.every((id) => lost(s, id));
+  }
 
   /* The whole result is settled here, before anything is shown. */
   function lock(s, rng) {
@@ -80,7 +88,6 @@
     time: TIME,
     seen: SEEN,
 
-    opens: true,
     mark: (s, id) => (id in (s.g.stops || {}) ? miss(s.g, id) : null),
 
     step: (s) =>
@@ -109,7 +116,7 @@
         g.endsAt = null;
         s.phase = 'run';
       }
-      if (s.phase === 'run' && (ran(s) >= g.target + TIME.over || !waiting(s))) lock(s, rng);
+      if (s.phase === 'run' && isUp(s)) lock(s, rng);
     },
     moves: {
       /* a.ms: what the phone's own clock said, and that is what counts. It may come long after, when the signal was lost,

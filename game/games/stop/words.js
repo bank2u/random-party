@@ -11,6 +11,7 @@
     stop_do_times: ['See who is still in', 'ดูว่าใครยังอยู่'],
     stop_all_stopAt: ['Stop at', 'หยุดที่'],
     stop_all_seconds: ['seconds', 'วินาที'],
+    stop_phone_pressToStop: ['Press to stop the clock', 'กดเพื่อหยุดเวลา'],
     stop_phone_keepCounting: ['Keep counting in your head', 'นับในใจต่อเลย'],
     stop_phone_tapToStop: ['Tap anywhere to stop', 'แตะตรงไหนก็ได้เพื่อหยุด'],
     stop_desk_stopForGuest: ['Stop for them', 'กดหยุดแทน'],

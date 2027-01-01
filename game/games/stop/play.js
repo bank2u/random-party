@@ -21,7 +21,8 @@ const watch = async ({ open, press, choose, skip, phase, assert, shot }) => {
   await p.keyboard.press('Escape');
   await skip(p, 4000);
   await p.waitForTimeout(300);
-  assert.equal(await clock(), '?.???');
+  assert.equal(await clock(), 'กดเพื่อหยุดเวลา');
+  await shot(p, 'try-mobile-stop-hidden');
   const before = await p.evaluate(() => Trial.state.t - Trial.state.g.runAt);
   await p.click('#pad .halt');
   const ms = await p.evaluate(() => Trial.state.g.stops[1]);

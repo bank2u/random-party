@@ -17,6 +17,7 @@
     sell_all_sellNow: ['Sell now', 'ขายเลย'],
     sell_phone_youHaveOneShare: ['You have one share', 'คุณมีหุ้น 1 ตัว'],
     sell_phone_onlyOnce: ['You can sell only once', 'กดขายได้ครั้งเดียว'],
+    sell_all_soldAt: ['Sold at {0} baht', 'ขายที่ {0} บาท'],
     sell_all_youSoldAt: ['You sold at {0} baht', 'คุณขายที่ {0} บาท'],
     sell_phone_youAreAmongBest: ['You are among the highest right now', 'ตอนนี้คุณยังติดกลุ่มราคาสูงสุด'],
     sell_all_othersSoldHigher: ['Others sold at a higher price', 'มีคนขายได้ราคาสูงกว่า'],

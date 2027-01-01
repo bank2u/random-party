@@ -41,7 +41,7 @@
       n = v.n,
       todo = E.step(s),
       { goal, waits } = coach(v),
-      on = { lock: 'coach_lock', winners: 'coach_show', ...coach(v).go }[todo],
+      on = { lock: 'coach_lock', ...coach(v).go }[todo],
       go = on && t(on);
     if (v.phase === 'intro') return [t(goal[0]), t(goal[1], n), t('coach_start')];
     if (!SHARED.includes(v.phase)) {

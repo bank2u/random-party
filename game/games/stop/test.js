@@ -143,139 +143,33 @@ test('stop: fewer who pressed than prizes, or nobody at all', () => {
   }
 });
 
-test('stop: after the last light the prizes open by themselves, each with how close it was', () => {
-  const toWinners = (slow) => {
+test('stop: the clock stops when everyone has pressed, and waits a moment only for a few lost phones', () => {
+  const at = (lost, press) => {
     const rng = seeded(8),
-      s = running(rng);
-    s.rounds[0].slow = slow;
-    E.tick(s, 20000, rng);
-    next(s, rng);
-    for (let i = 0; i < 300 && s.phase === 'times'; i++) E.tick(s, 100, rng);
-    assert.equal(s.phase, 'winners');
-    return [s, rng];
+      s = running(rng),
+      { target } = s.g;
+    s.guests.forEach((p) => (p.phone = 'on'));
+    for (let id = 1; id <= lost; id++) E.act(s, { type: 'phone', id, on: 'off' }, rng);
+    E.tick(s, 6000, rng);
+    for (let id = lost + 1; id <= press; id++) E.act(s, { type: 'stop', id }, rng);
+    while (s.phase === 'run') E.tick(s, 100, rng);
+    return Math.round((s.t - s.g.runAt - target) / 100) * 100;
   };
-  /* plays the show until the round is settled, and writes down what was seen and how long each part took */
-  const watch = (s, rng) => {
-    const seen = [],
-      order = [];
-    for (let i = 0; i < 900 && s.phase === 'winners'; i++) {
-      const v = E.view(s),
-        { winners, at, turn } = v,
-        ids = winners.map((w) => w.id),
-        open = winners.filter((w) => w.prize),
-        name = at + (turn ? turn.k : '');
-      assert.deepEqual(
-        ids,
-        ids.slice().sort((a, b) => a - b),
-        'the order says nothing',
-      );
-      for (const w of winners) assert.equal(w.mark, w.prize && !w.extra ? s.g.stops[w.id] - s.g.target : w.mark);
-      for (const w of winners) assert.ok(w.prize || w.mark === undefined);
-      if (at === 'ask') {
-        assert.deepEqual(Object.keys(turn).sort(), ['k', 'prize'], 'the prize is told, and not whose it is');
-        assert.ok(!open.some((w) => w.prize === turn.prize));
-      }
-      if (at === 'open') assert.equal(winners.find((w) => w.id === turn.id).prize, turn.prize);
-      for (const w of winners) assert.deepEqual(E.mine(s, w.id).w, { prize: w.prize });
-      if (!seen.length || seen[seen.length - 1][0] !== name) {
-        seen.push([name, 0]);
-        if (at === 'open') order.push(turn.id);
-      }
-      seen[seen.length - 1][1]++;
-      const todo = E.step(s);
-      assert.equal(E.moving(s), !todo);
-      if (todo) next(s, rng);
-      else E.tick(s, 100, rng);
-    }
-    assert.equal(s.phase, 'settled');
-    return [seen, order];
-  };
-  const [s, rng] = toWinners(false);
-  assert.deepEqual([E.view(s).at, E.step(s)], ['who', null]);
-  E.tick(s, 3000, rng);
-  assert.deepEqual([E.view(s).at, E.step(s)], ['host', 'present']);
-  E.tick(s, 60000, rng);
-  assert.equal(E.view(s).at, 'host', 'the presenter waits for the host');
-  const [seen] = watch(s, rng);
-  assert.deepEqual(
-    seen.map((x) => x[0]),
-    ['host', 'ask1', 'open1', 'ask2', 'open2'],
-  );
-  assert.ok(
-    seen.slice(1).every((x) => x[1] >= 15),
-    'each can be read',
-  );
-  assert.equal(s.guests.filter((p) => p.won).length, 2);
-  // the big prizes: the host starts each one
-  const [big, r2] = toWinners(true);
-  E.tick(big, 3000, r2);
-  assert.equal(E.step(big), 'present');
-  next(big, r2);
-  assert.equal(E.step(big), null);
-  E.tick(big, 1000, r2);
-  E.tick(big, 2000, r2);
-  E.tick(big, 60000, r2);
-  assert.deepEqual([E.view(big).at, big.g.shown, E.step(big)], ['open', 1, 'open']);
-  next(big, r2);
-  assert.equal(E.view(big).at, 'ask');
-  E.tick(big, 3000, r2);
-  assert.deepEqual([big.g.shown, E.step(big)], [2, 'settle']);
-  // who is next is not the one who stands next
-  const firsts = new Set();
-  for (let seed = 1; seed <= 20; seed++) {
-    const rng = seeded(seed),
-      s = party(20, ['stop'], [5]);
-    start(s, rng);
-    for (let i = 0; i < 900 && s.phase !== 'winners'; i++) E.step(s) ? next(s, rng) : E.tick(s, 100, rng);
-    const ids = E.view(s).winners.map((w) => w.id),
-      [seen, order] = watch(s, rng);
-    firsts.add(ids.indexOf(order[0]));
-    assert.ok(seen.reduce((n, x) => n + x[1], 0) < 360, 'half a minute for five');
-  }
-  assert.ok(firsts.size > 2);
+  assert.ok(at(0, 12) < 0, 'all have pressed: at once');
+  assert.equal(at(1, 12), 2500, 'one lost phone may still come back');
+  assert.equal(at(0, 11), 5000, 'someone is still counting');
+  assert.equal(at(1, 11), 5000);
+  assert.equal(at(8, 12), 5000, 'the wifi of the room is away');
 });
 
-test('stop: a winner who is marked absent and not replaced keeps the name, and nobody left means no show', () => {
-  const rng = seeded(5),
-    s = party(20, ['stop'], [3]);
-  start(s, rng);
-  for (let i = 0; i < 900 && s.phase !== 'winners'; i++) E.step(s) ? next(s, rng) : E.tick(s, 100, rng);
-  const { id } = E.view(s).winners[1];
-  assert.ok(E.act(s, { type: 'here', id, on: false }, rng));
-  assert.ok(E.view(s).names[id]);
-  const none = party(3, ['stop', 'stop'], [3, 2]);
-  for (let i = 0; i < 900 && !(none.r === 1 && none.phase === 'settled'); i++) {
-    assert.ok(!(none.r === 1 && none.phase === 'winners'), 'there is nobody to show');
-    E.step(none) ? next(none, rng) : E.tick(none, 100, rng);
-  }
-  assert.deepEqual([none.phase, none.g.winners.length], ['settled', 0]);
-});
-
-test('stop: an absent winner can be replaced at any moment of the show', () => {
-  for (const at of ['who', 'host', 'ask', 'open']) {
-    const rng = seeded(5),
-      s = party(20, ['stop'], [3]);
-    start(s, rng);
-    for (let i = 0; i < 900 && E.view(s).at !== at; i++) E.step(s) ? next(s, rng) : E.tick(s, 100, rng);
-    const v = E.view(s),
-      gone = (v.turn && v.turn.id) || v.winners[0].id;
-    assert.ok(E.act(s, { type: 'redraw', id: gone }, rng));
-    const now = E.view(s);
-    assert.ok(!now.winners.some((w) => w.id === gone));
-    if (at === 'open') assert.ok(now.turn.id !== gone && now.winners.find((w) => w.id === now.turn.id).prize);
-    for (let i = 0; i < 900 && s.phase !== 'settled'; i++) E.step(s) ? next(s, rng) : E.tick(s, 100, rng);
-    assert.equal(s.guests.filter((p) => p.won).length, 3);
-  }
-});
-
-test('stop: a phone that lost its signal is waited for, and its own time counts when it is back', () => {
+test('stop: the press of a lost phone counts with its own time when it is back', () => {
   const rng = seeded(8),
     s = running(rng);
   s.guests.forEach((p) => (p.phone = 'on'));
   E.act(s, { type: 'phone', id: 5, on: 'off' }, rng);
   E.tick(s, 6000, rng);
   for (const p of s.guests) if (p.id !== 5) E.act(s, { type: 'stop', id: p.id }, rng);
-  E.tick(s, 3000, rng);
+  E.tick(s, s.g.target + 2000 - 6000, rng);
   assert.equal(s.phase, 'run');
   assert.ok(E.act(s, { type: 'stop', id: 5, ms: 7500 }, rng));
   assert.equal(s.g.stops[5], 7500);

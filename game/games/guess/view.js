@@ -163,6 +163,7 @@
     host,
     coach,
     bot,
+    mark: (n) => t('guess_all_offBy', T.num(n)),
     value: (n) => T.num(n),
     diff: (x, v) => t('guess_all_offBy', T.num(Math.abs(x.n - v.count))),
     empty: () => '',
