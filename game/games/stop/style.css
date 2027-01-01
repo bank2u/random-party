@@ -25,7 +25,7 @@
 .dial span{grid-area:1/2/3/3}
 .dial svg{width:calc(var(--u)*110)}
 .solo .stage[data-g=stop] .swarm{gap:calc(var(--u)*3)}
-.solo .stage[data-g=stop] .swarm i{width:calc(var(--u)*var(--i));transition:opacity .4s}   /* the whole room fits, however many there are */
+.solo .stage[data-g=stop] .swarm i{width:calc(var(--u)*var(--i,34));transition:opacity .4s}   /* the whole room fits, however many there are */
 .solo .stage[data-g=stop] .swarm .off{opacity:.16}
 .solo .stage[data-g=stop] .closing2{margin:calc(var(--u)*4) 0}
 .solo .miss{font-size:var(--t3);line-height:1.35}
