@@ -26,3 +26,15 @@ Both come from the same ears, marks and face, in `js/cast.js`.
 - Outline 7.5, details 5 or 6, round caps. Curves, not straight lines. No gradients, shadows or text.
 - Four moods: idle, happy, nervous, out. Eyes are shared. The pig has no mouth; its ears and snout show the mood.
 - The lion's mane goes all the way round the head, full length too.
+
+## The presenter
+
+A shark, in `js/presenter.js`. It is not a guest: nobody is ever dealt a shark. The owner chose it over a whale shark and a panda.
+
+- **Kind, not sly.** Round eyes of one size that look straight at you, an even smile, two round teeth far apart. No eyebrows, no half-closed eyes, no smile to one side, no row of points.
+- **Fins for hands.** Broad where they leave the body, round at the tip, no fingers. One fin curls round the microphone.
+- **The parts of a real shark**: one fin on the back that leans, gills before the fins, a tail with a larger upper half, blue above and white below.
+- **Always the same colours**, with a red bow tie, a yellow microphone and an edge of white paper, so that it stands out from the guests on every ground.
+- Three poses: `talk`, `wait` (before a result) and `cheer`.
+- **When it comes**: waiting for guests, the rules, before the winners, small in a corner while lights go out, each prize, the end. Never while a guest has something to press; a test checks it.
+- With a big screen it is only there, so that guests look up. Without one it is on the phones. While they wait for the first round a phone shows the guest's own character alone.

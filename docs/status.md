@@ -6,6 +6,7 @@ Keep this page short. Remove what is done.
 
 - **Cloudflare is connected** and deploys `main` by itself. The owner adds two secrets there, `HOST_KEY` for the host and `CHECKIN_KEY` for the door, under Runtime variables and secrets, Production.
 - **Then rehearse on it**, before the real guest list goes in: `game/docs/rehearsal.md`. The owner adds the secrets `PARTY_URL` and `HOST_KEY` to the repository on GitHub, and presses Run on the robots page there.
+- **The presenter, a shark, is new** (`game/CAST.md`). It speaks in the shared scenes of every game. The scene before the winners is only in Stop the clock until the owner has tried it.
 - **Stop the clock has a new ending to try**, "who is still in" (`docs/decisions.md`). If the owner likes the rhythm, the other three games get it too.
 
 ## Not tested

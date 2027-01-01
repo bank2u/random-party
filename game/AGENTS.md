@@ -22,6 +22,7 @@ Shared code. It must not name a game, and a test checks that:
 | `js/checkin.js`, `css/checkin.css` | The page for the people at the door |
 | `js/text.js` | Shared words, `[English, Thai]` |
 | `js/cast.js` | The characters and who gets which. Read `CAST.md` before drawing |
+| `js/presenter.js` | The shark who speaks for the show. Who it is and when it may come: `CAST.md` |
 | `js/fx.js` | Paper bits and sound |
 | `js/main.js`, `js/coach.js`, `js/sample.js` | Only the trial: the page, the tips while practising, the made-up guests and evening |
 | `css/game.css` | Colours, the trial's page, and shared pieces of the big screen |

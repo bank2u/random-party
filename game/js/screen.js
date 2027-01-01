@@ -100,7 +100,7 @@
   const said = (v, w) => (w.extra ? t('luckyExtra') : w.mark != null && view(v).mark ? view(v).mark(w.mark) : '');
 
   function place(v) {
-    if (v.phase === 'lobby') return grid(v.pool, { x: 60, y: 330, w: 1800, h: 720 }, 1.15);
+    if (v.phase === 'lobby') return grid(v.pool, { x: 490, y: 340, w: 1390, h: 710 }, 1.15); // beside the presenter
     if (v.phase === 'intro') return crowd(v.alive);
     if (playing(v)) return playing(v).screen.place(v, kit);
     const all = {};
@@ -129,7 +129,7 @@
   }
   /* one prize at a time: the newest stands large in the middle, and everyone has a small place below */
   const inTurn = (v) => v.one && v.phase === 'winners';
-  const SPOT = { x: 360, y: 210, w: 1200, h: 470 };
+  const SPOT = { x: 410, y: 210, w: 1100, h: 470 };
   function cards(v) {
     const n = v.winners.length;
     if (inTurn(v)) {
@@ -237,15 +237,22 @@
   };
   const soon = (v) => !!playing(v) && !!view(v).countdown && view(v).countdown(v);
   const ROW = 76;
+  /* the presenter says something: a large one with words beside it, or a small one that only stands there */
+  const presenter = (pose, x, y, w) =>
+    `<div class="presents" style="left:${x}px;top:${y}px;width:${w}px">${root.Presenter.svg(pose)}</div>`;
+  const says = ([line, more], x, y, w, size) =>
+    `<div class="says" style="left:${x}px;top:${y}px;width:${w}px"><b style="font-size:${fit(line, size, w - 80)}px">${esc(line)}</b><span style="font-size:${Math.round(Math.max(30, size * 0.42))}px">${esc(more)}</span></div>`;
+  /* before a result: nobody knows yet, and the host decides when it starts */
+  const announce = (v) => !!playing(v) && !!view(v).announce && view(v).announce(v);
   const board = (title) => `<div class="board"><h3>${title}</h3><ol></ol></div>`;
 
   function build(v) {
     switch (v.phase) {
       case 'lobby':
-        return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('guestsHere')}</p></div>`;
+        return `<div class="lobby"><h1>${t('title')}</h1><p><b class="count">${v.here}</b> ${t('guestsHere')}</p></div>${says([t('hello'), t('helloMore')], 50, 370, 410, 56)}${presenter('talk', 50, 590, 420)}`;
       case 'intro': {
         const name = t(v.game + '_name');
-        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
+        return `${presenter('talk', 50, 220, 430)}<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 150, 740)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--n:${v.prizes.length}"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${v.prizes.map((p) => `<li>${esc(two(p))}</li>`).join('')}</ul></div>`;
       }
       case 'winners':
       case 'settled': {
@@ -255,7 +262,8 @@
         return (
           head(v, t('winners')) +
           (inTurn(v)
-            ? `<div class="first ${spot ? 'open' : ''}" style="left:${SPOT.x}px;top:${SPOT.y}px;width:${SPOT.w}px;height:${SPOT.h}px">${
+            ? presenter(spot ? 'cheer' : 'talk', 30, 260, 350) +
+              `<div class="first ${spot ? 'open' : ''}" style="left:${SPOT.x}px;top:${SPOT.y}px;width:${SPOT.w}px;height:${SPOT.h}px">${
                 spot
                   ? `<div><p style="--size:${fit(two(spot.prize), 92, 1100)}px">${esc(two(spot.prize))}</p>${mark ? `<small>${esc(mark)}</small>` : ''}</div>`
                   : '<strong>?</strong>'
@@ -274,6 +282,9 @@
       case 'end':
         return (
           `<div class="ending"><h1>${t('allWinners')}</h1></div>` +
+          (v.taken.length > 15 // three rows leave room below for a proper goodbye
+            ? presenter('cheer', 1640, 8, 205)
+            : says([t('say_end'), t('say_settled')], 820, 760, 900, 80) + presenter('cheer', 330, 630, 420)) +
           v.taken
             .map((w, i) => {
               const c = endSpot(i, v.taken.length),
@@ -285,6 +296,7 @@
         );
     }
     if (soon(v)) return head(v, '') + countdown(soon(v));
+    if (announce(v)) return head(v, '') + presenter('wait', 130, 190, 590) + says(announce(v), 780, 300, 1010, 120);
     return playing(v) ? playing(v).screen.build(v, kit) : '';
   }
 
@@ -299,6 +311,7 @@
     grid, // (ids, { x, y, w, h }, largest scale, extra): places in rows
     crowd, // everyone in a strip along the bottom
     beside,
+    presenter, // (pose, x, y, width): the presenter, standing by
     head: (...a) => head(...a),
     board,
     $,

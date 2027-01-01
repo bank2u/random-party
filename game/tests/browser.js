@@ -396,6 +396,8 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
         if (did) assert.ok(did(await state(() => Trial.state.g)), `${game}: the phone was not heard`);
         await p.waitForTimeout((PLAY[game].still || {})[at] || 260);
         if ((await phase(p)) === at) await check(at);
+        if (press)
+          assert.equal(await p.locator('.one .presenter').count(), 0, `${game} ${at}: the presenter is in the way`);
       }
       await skip(p, 1500);
       await state((at) => {

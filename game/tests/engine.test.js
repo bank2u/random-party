@@ -276,9 +276,20 @@ test('every game folder is complete and on every page', () => {
 });
 
 test('the shared code names no game', () => {
-  const shared = ['engine', 'screen', 'solo', 'host', 'coach', 'main', 'live', 'fx', 'cast', 'checkin', 'lists'].map(
-    (f) => `js/${f}.js`,
-  );
+  const shared = [
+    'engine',
+    'screen',
+    'solo',
+    'host',
+    'coach',
+    'main',
+    'live',
+    'fx',
+    'cast',
+    'presenter',
+    'checkin',
+    'lists',
+  ].map((f) => `js/${f}.js`);
   for (const f of shared)
     for (const g of E.GAMES) assert.ok(!new RegExp(`['"\`.]${g}\\b(?!\\()`).test(read(f)), `${f} names ${g}`);
 });

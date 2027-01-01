@@ -77,14 +77,15 @@
       }
       return crowd(v.alive, { mood: v.phase === 'ready' ? 'idle' : 'nervous' });
     },
-    build(v, { head }) {
+    build(v, { head, presenter }) {
       if (v.phase === 'times')
         return (
           head(v, `${t('stop_all_stopAt')} ${secs(v.target)}`) +
+          presenter('talk', 1610, 40, 270) +
           `<p class="closing ${v.limit ? 'line' : ''}"></p><p class="still"></p>`
         );
       return (
-        head(v, v.phase === 'locked' ? t('locked') : t('stop_all_stopAt')) +
+        head(v, t('stop_all_stopAt')) +
         `<div class="goal noclock"><b>${secs(v.target)}</b><span>${t('stop_all_seconds')}</span></div><p class="watch">${HIDDEN}</p>`
       );
     },
@@ -119,12 +120,12 @@
       if (['run', 'locked'].includes(v.phase) && m.pool) return 'hero';
     },
     ground: (v) => (v.phase === 'times' ? 'sky' : null),
-    scene(v, m, { shape, first, heads, swarm }) {
+    scene(v, m, { shape, first, heads, swarm, presenter }) {
       if (shape === 'full')
         return `<button class="halt" data-halt><span>${t('stop_all_stopAt')}</span><b>${secs(v.target)}</b><i class="watch2">${HIDDEN}</i><strong></strong></button>`;
       if (v.lean) return '';
       if (v.phase === 'times')
-        return `<div><p class="lead goal2">${t('stop_all_stopAt')} <b>${secs(v.target)}</b></p><h2 class="closing2"></h2><p class="lead still2"></p></div>${v.final.length > 16 ? `<div style="--i:${Math.min(34, Math.sqrt(66000 / v.final.length) - 3).toFixed(1)}">${swarm(first(v.final))}</div>` : heads(first(v.final), 'nervous')}`;
+        return `<div><p class="lead goal2 byHost"><span>${t('stop_all_stopAt')} <b>${secs(v.target)}</b></span>${presenter('talk')}</p><h2 class="closing2"></h2><p class="lead still2"></p></div>${v.final.length > 16 ? `<div style="--i:${Math.min(34, Math.sqrt(66000 / v.final.length) - 3).toFixed(1)}">${swarm(first(v.final))}</div>` : heads(first(v.final), 'nervous')}`;
       return `<p class="lead goal2">${t('stop_all_stopAt')} <b>${secs(v.target)}</b></p>`;
     },
     live(v, m, { $, put, stage, svg }) {
@@ -214,6 +215,7 @@
   };
 
   root.Games.view('stop', {
+    announce: (v) => v.phase === 'locked' && [t('hereTheyCome'), t('stop_all_whoWasClosest', secs(v.target))],
     countdown: (v) => v.phase === 'ready' && [t('stop_all_stopAt'), `${secs(v.target)} ${t('stop_all_seconds')}`],
     screen,
     phone,

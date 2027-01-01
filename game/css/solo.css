@@ -153,3 +153,15 @@
 @media (prefers-reduced-motion:reduce) {
   .solo *{animation:none!important;transition:none!important}
 }
+
+/* the presenter on a phone, when there is no big screen */
+.solo .presenter{display:block;flex:none;width:auto;aspect-ratio:276/288;overflow:visible}
+.solo .byHost{display:flex;align-items:flex-end;justify-content:space-between}
+.solo .byHost .presenter{height:calc(var(--u)*72)}
+.solo .presents2{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*18);width:100%;text-align:center}
+.solo .presents2 .presenter{height:calc(var(--u)*230);animation:breathe 1.5s ease-in-out infinite alternate;transform-origin:50% 92%}
+.solo .presents2 div{width:100%;min-width:0;padding:calc(var(--u)*14) calc(var(--u)*16);border-radius:calc(var(--u)*12);background:#fff;color:var(--ink)}
+.solo .presents2 p{margin-top:calc(var(--u)*4);font-size:var(--t2)}
+.solo .stage[data-p=end] .presents2{flex-direction:row;gap:calc(var(--u)*12);text-align:left}
+.solo .stage[data-p=end] .presents2 .presenter{height:calc(var(--u)*92)}
+.solo .stage[data-p=end] .presents2 h2{font-size:var(--t2)}
