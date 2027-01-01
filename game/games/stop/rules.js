@@ -9,6 +9,7 @@
   const LEAST = 8000,
     MOST = 13000,
     SEEN = 3000, // the target is between these, and the clock can be seen for this long
+    MOST_TURNS = 8,
     FEW = 3, // this many more than the prizes are left for the end
     SHOW = { hold: 3000, line: 3000, read: 1400, one: 1400, rest: 1800 }; // read: how long a line is up before the lights go out
 
@@ -67,7 +68,11 @@
       at += SHOW.line;
       left = cut.keep;
     }
-    for (const stand = left; left > n; at += SHOW.one) list.push({ at, dark: at + SHOW.one / 2, stand, keep: --left });
+    // one by one, or a few at a time when many are equally close and no line could part them
+    const stand = left,
+      turns = Math.min(left - n, MOST_TURNS);
+    for (let i = 1; i <= turns; i++, at += SHOW.one)
+      list.push({ at, dark: at + SHOW.one / 2, stand, keep: n + Math.floor(((stand - n) * (turns - i)) / turns) });
     return { list, done: at, over: at + SHOW.rest };
   }
 

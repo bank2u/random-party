@@ -266,7 +266,7 @@
               const w = v.winners[c.i],
                 prize = w.prize ? two(w.prize) : '?',
                 tag = inTurn(v) ? '' : said(v, w);
-              return `<div class="card ${w.prize ? 'open' : ''} ${inTurn(v) ? 'low' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${inTurn(v) ? Math.max(25, fit(prize, 34, c.w - 30)) : fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
+              return `<div class="card ${w.prize ? 'open' : ''} ${inTurn(v) ? 'low' : ''}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><p style="font-size:${inTurn(v) ? Math.max(18, fit(prize, 34, (c.w - 30) * 1.6)) : fit(prize, c.big > 2 ? 58 : 46, c.w - 40)}px">${esc(prize)}</p>${tag ? `<small style="font-size:${fit(tag, 28, c.w - 40, 500)}px">${esc(tag)}</small>` : ''}</div>`;
             })
             .join('')
         );

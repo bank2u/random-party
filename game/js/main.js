@@ -64,8 +64,9 @@
       gone.push(...here.filter((id) => !won.includes(id)));
     }
     if (!inn.includes(others[0])) others[0] = inn[0] || here[0];
-    if (!gone.includes(others[1]))
-      others[1] = gone[0] || here.find((id) => id !== others[0] && id !== others[1]) || here[0];
+    // while nobody is out it stays with whoever it follows: a new guest at every draw would build the phone again each time
+    if (gone.length ? !gone.includes(others[1]) : !here.includes(others[1]) || others[1] === others[0])
+      others[1] = gone[0] || here.find((id) => id !== others[0]) || here[0];
     const shown = { ...E.show(v), names: v.names };
     [me, ...others].forEach((id, i) => trio[i].render(E.mine(s, id, v), shown));
   }

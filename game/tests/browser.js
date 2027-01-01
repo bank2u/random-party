@@ -350,7 +350,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
               .getAnimations()
               .filter((a) => a.effect.getTiming().iterations !== Infinity && a.effect.target.closest('.stage'));
           // again, because a new scene may come while we wait for the old one
-          for (let list; (list = still().filter((a) => a.playState !== 'finished')).length; )
+          for (let i = 0, list; i < 20 && (list = still().filter((a) => a.playState !== 'finished')).length; i++)
             await Promise.all(list.map((a) => a.finished.catch(() => 0)));
           return [...document.querySelectorAll('#trio .solo')]
             .filter((e) => e.offsetParent)

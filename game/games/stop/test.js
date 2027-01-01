@@ -120,6 +120,11 @@ test('stop: equal misses go or stay together at a line', () => {
   E.tick(s, 5000, rng);
   const v = E.view(s);
   assert.deepEqual([v.limit, v.alive.length], [500, 20]);
+  // 20 are equally close to 5 prizes: that takes no longer than any other end
+  let ms = 5000;
+  for (; s.phase === 'times' && ms < 60000; ms += 100) E.tick(s, 100, rng);
+  assert.ok(ms < 24000, `${ms} ms`);
+  assert.equal(s.g.winners.length, 5);
 });
 
 test('stop: fewer who pressed than prizes, or nobody at all', () => {
