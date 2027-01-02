@@ -162,7 +162,8 @@
     show: () => ['beats', 'unit', 'chart', 'board', 'named'],
     shown: (v) => v.sold && { sold: v.sold.length },
     mine(s, id, v, own) {
-      if (v.phase === 'trade') {
+      // with no big screen the chart goes along, and its end says the same
+      if (v.phase === 'trade' && !s.phones) {
         own.price = v.chart[v.chart.length - 1];
         own.beat = v.chart.length - 1;
       }

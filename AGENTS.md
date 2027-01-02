@@ -67,7 +67,7 @@ Good for one game, one bug or one set of words. Keep work that touches everythin
 node tools/test.js
 ```
 
-Runs everything except the server, in about half a minute, and prints details only for what failed. For one part: `node tools/test.js rules`, `board`, `trial`, a game such as `sell`, `line` for a phone on a bad signal, `online` for 70 phones on the real server code (`online sell phones` for one game in one mode), or `robots` for the rehearsal robots. GitHub runs the same on every push to a branch, so push as soon as the work is done.
+Runs everything except the server, in about half a minute, and prints details only for what failed. For one part: `node tools/test.js rules`, `board`, `trial`, a game such as `sell`, `line` for a phone on a bad signal, `online` for 80 phones on the real server code (`online sell phones` for one game in one mode), or `robots` for the rehearsal robots. GitHub runs the same on every push to a branch, so push as soon as the work is done.
 
 After a visual change, also look at the pictures: `node game/tests/browser.js <folder> <game>` or `node tests/browser.js shots`.
 
@@ -81,7 +81,7 @@ Do not guess, and do not start with a longer wait. That guess was wrong here bef
 2. Change one thing at a time, and make the failure come back on purpose. If you cannot, say so.
 3. Fix that cause, then run the same experiment again. A test that passes the second time by itself proves nothing.
 
-`tools/test.js` takes away the usual reasons: it runs on a copy, so you may edit files meanwhile; the system gives each server its own ports; and it stops everything it started. Run tests through it.
+`tools/test.js` takes away the usual reasons: it runs on a copy, so you may edit files meanwhile; each server has its own ports, outside the range that the system hands out; and it stops everything it started. Run tests through it.
 
 When you write a test, wait for what should happen (`until`, `waitForFunction`) and not for a number of milliseconds. A fixed pause is only for showing that nothing happens, for a picture, or for playing time.
 

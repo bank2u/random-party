@@ -16,7 +16,7 @@ async function evening(t, seed) {
   const rand = seeded(seed),
     lines = [],
     begin = await cloud(lines, () => writes++),
-    count = { arrived: 0, late: 0, deaths: 0, restarts: 0 },
+    count = { arrived: 0, late: 0, deaths: 0, restarts: 0, seen: 0, parts: 0 },
     came = new Set(), // the presses that reached the server
     did = [], // the ones that changed something, once for each time
     presses = []; // and those that were made
@@ -31,6 +31,31 @@ async function evening(t, seed) {
       came.add(a.uid);
       if (writes > was) did.push(a.uid);
       return done;
+    };
+    /* whatever was sent in pieces, each phone knows exactly what a whole message would have told it. Its clock runs by itself */
+    const { push } = p,
+      still = (m, v) => JSON.stringify([{ ...m, v: { ...m.v, left: 0, ran: 0 } }, v]);
+    p.push = (all, only) => {
+      push.call(p, all, only);
+      const v = p.d && E.view(p.d.s);
+      for (const ws of only ? [only] : lines) {
+        const { role, code } = ws.a || {};
+        if (role !== 'phone' || ws.readyState !== 1 || !p.idOf(code)) continue;
+        const { turn, m, v: stage } = ws.knows,
+          key = (x) => (x ? Object.fromEntries(Object.entries(x).sort()) : x),
+          all = (m, v) => still({ ...key(m), v: key(m.v) }, key(v)),
+          real = JSON.parse(
+            JSON.stringify({ m: E.mine(p.d.s, p.idOf(code), v), v: p.d.s.phones ? E.show(v) : undefined }),
+          );
+        count.seen++;
+        if (real.m.v.left != null && !real.m.v.paused)
+          assert.ok(
+            Math.abs(Math.max(0, m.v.left - (Date.now() - ws.set)) - real.m.v.left) < 400,
+            `seed ${seed}: the clock of a phone is wrong: ${m.v.left} ${Date.now() - ws.set} ${real.m.v.left}`,
+          );
+        assert.equal(turn, p.d.turn);
+        assert.equal(all(m, stage), all(real.m, real.v), `seed ${seed}: a phone knows something else`);
+      }
     };
   };
   await serve();
@@ -48,8 +73,8 @@ async function evening(t, seed) {
       refused: (why) => assert.fail('refused: ' + why),
       trouble: (k) => (c.said = k),
       busy: () => !!c.last && !QUIET.includes(c.phase()),
-      news(m) {
-        c.last = m;
+      news(said) {
+        const m = (c.last = globalThis.Line.whole(c.last, said));
         person(c, m);
       },
       socket() {
@@ -90,7 +115,15 @@ async function evening(t, seed) {
           },
           back = (f) => home(() => l.alive && f()),
           server = end({
-            send: (x) => back(() => mine.onmessage && mine.onmessage({ data: x })),
+            send: (x) => {
+              const said = JSON.parse(x);
+              if (said.part) count.parts++;
+              if (!said.ok) {
+                server.knows = globalThis.Line.whole(server.knows, said);
+                if (globalThis.Line.timed(said)) server.set = now();
+              }
+              back(() => mine.onmessage && mine.onmessage({ data: x }));
+            },
             close(code) {
               server.readyState = 2;
               back(() => mine.onclose && mine.onclose({ code }));
@@ -176,7 +209,7 @@ async function evening(t, seed) {
   /* a guest presses once in each scene, some time after it came up */
   const guest = (id) => {
     let scene = '';
-    return page({ hello: 'phone', code: p.d.codes[id] }, (c, m) => {
+    return page({ hello: 'phone', code: p.d.codes[id], parts: 1 }, (c, m) => {
       const { v } = m.m,
         at = [m.turn, v.phase].join();
       if (at === scene) return;

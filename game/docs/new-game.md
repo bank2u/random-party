@@ -42,7 +42,7 @@ Every game can be shown once without real prizes, and you get that for free. Loo
 
 Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now; an `id` of null is drawn as "?", on both displays), `named` (how many names of the board are up: each new one makes a sound, and the last one throws paper), `q` (change it to draw the page again within a phase).
 
-Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (how many of `n` names are up, `since` ms after the result: the last place comes first), `allNamed(n, since)` (they are all up and have been read), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`), `byBoard(s, id)` (no phone, so the board plays), `lost(s, id)` (the signal is lost right now), `giveUp(s, ids)`.
+Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (how many of `n` names are up, `since` ms after the result: the last place comes first, and number 1 takes longer), `allNamed(n, since)` (they are all up and have been read), `lights(n)` (when each of `n` lights is next, `at`, and out, `dark`, in ms: the last one takes 3 seconds. Say `lastLight` meanwhile and let everybody left flicker, so give the view a field that tells it and nothing about who), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`), `byBoard(s, id)` (no phone, so the board plays), `lost(s, id)` (the signal is lost right now), `giveUp(s, ids)`.
 
 **The prizes need nothing from you.** After your last phase comes a small show, drawn by the shared code: everyone who won, then the presenter, who waits for the host's press, then for each kind of prize its name with a light that goes round those who are left, and a picture of its winner, or of all its winners when there are several of the same. Then the round settles. In a round of big prizes the host starts each one. Your last scene may show who is in, but not who gets what.
 
@@ -103,8 +103,8 @@ The big screen shows the seconds in its corner. Put the class `noclock` on somet
 | `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''`. `kit.lost` is the shared line for someone who is out, and `...kit.gaveUp` the headline and small print for someone who gave up |
 | `todo(v, m)` | True while this guest has not answered: the last 3 seconds tick |
 | `cheer(v)` | True when a gold phone should also throw paper |
-| `does: { name(button, m) }` | The action of `<button data-a="name">`, without the id |
-| `hope(a, m)` | What this action will change in `m`, such as `{ pick: a.choice }`. The phone shows it at once, before the server has answered. Never a result, only what the guest did. For a press that cannot be taken back, a button with `class="sent" disabled` |
+| `does: { name(button, m, v) }` | The action of `<button data-a="name">`, without the id |
+| `hope(a, m, v)` | What this action will change in `m`, such as `{ pick: a.choice }`. The phone shows it at once, before the server has answered. Never a result, only what the guest did. For a press that cannot be taken back, a button with `class="sent" disabled` |
 | `wire(el, { act, again })` | Listeners for anything more than a button |
 
 **host**
@@ -138,5 +138,5 @@ Loaded after the shared styles. Put a class of your own on what you draw. Colour
 | `look: { phase: ms }` | The same, for the test that every scene fits a phone: stop in the middle of a scene that ends by itself |
 | `still: { phase: ms }` | Real time to wait for an animation |
 | `hand: { phase: { press(phone), did(g), late } }` | Presses the real buttons, and checks that guest 1's move arrived. `late` presses after the wait. An empty one only says that the phase must be seen |
-| `online(v, m)` | A simulated phone: `{ after: [least, most], a: (now) => action }` |
+| `online(v, m)` | A simulated phone: `{ after: [least, most], a: (m, v) => action }`, asked again when it presses. `v` only when there is no big screen |
 | `extra: [kit => ...]` | More browser tests of your own |

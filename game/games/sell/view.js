@@ -4,6 +4,8 @@
   const T = root.Text,
     t = (...a) => T.t(...a);
   const now = (v) => v.chart[v.chart.length - 1];
+  /* the price on a phone, and which point of the chart it is: from the chart, or told when that is on the big screen */
+  const offer = (m, v) => (v.chart ? { price: now(v), beat: v.chart.length - 1 } : m.v);
 
   /* ---- the price as candles: each one is two seconds, from its first price to its last. A closed market shows 20.
      The scale fits only what has been seen, and grows with it, so the picture never hints at what is coming ---- */
@@ -72,6 +74,8 @@
         text('header h1', t('sell_screen_price', T.baht(now(v))));
         $('header h1').style.fontSize = '112px';
       }
+      if (v.phase === 'closed')
+        text('.board h3', v.named === v.board.length - 1 ? root.Screen.naming(v) : t('sell_screen_bestSales'));
       if ($('.candles')) paint($('.candles'), v, BIG);
     },
     sound(v, was, { sound, burst, entered }) {
@@ -110,8 +114,8 @@
     },
     live(v, m, { $, put, shape, svg }) {
       const p = v.phase,
-        price = v.chart ? now(v) : m.v.price;
-      const asked = m.selling || m.v.price; // the price you pressed stays on the button until the sale is in
+        price = offer(m, v).price;
+      const asked = m.selling || (p === 'trade' ? price : null); // the price you pressed stays on the button until the sale is in
       put('.px', asked != null ? t('sell_phone_buttonPrice', T.baht(asked)) : '');
       if ($('.price') && price != null) {
         put('.price', p === 'closed' ? t('sell_all_closed') : T.baht(price));
@@ -136,7 +140,7 @@
         p === 'trade'
           ? t('sell_phone_topPrices', v.n, v.sold)
           : v.named < v.board.length
-            ? t('namesComing')
+            ? root.Screen.naming(v)
             : t('sell_phone_theseSoldHighest'),
       );
       draw($('.bids'), Array.from({ length: v.n }, (_, i) => tile(v.board[i], i, m.id, v)).join(''));
@@ -167,8 +171,8 @@
         out: ['out', '', at, t('sell_all_othersSoldHigher')],
       }[m.stand];
     },
-    does: { sell: (b, m) => ({ type: 'sell', beat: m.v.beat }) },
-    hope: (a, m) => ({ selling: m.v.price }),
+    does: { sell: (b, m, v) => ({ type: 'sell', beat: offer(m, v).beat }) },
+    hope: (a, m, v) => ({ selling: offer(m, v).price }),
   };
 
   /* ---- the host's desk ---- */

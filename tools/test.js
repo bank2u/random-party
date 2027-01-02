@@ -4,7 +4,7 @@
    node tools/test.js board      only the gift board
    node tools/test.js sell       one lucky draw game: its rules, and every scene of it in a browser
    node tools/test.js trial      the lucky draw around the games
-   node tools/test.js online     70 phones on the real server code, on this machine, with a big screen and then with
+   node tools/test.js online     80 phones on the real server code, on this machine, with a big screen and then with
                                  phones only. Add a game, screen or phones to play only that: online sell phones
    node tools/test.js line       the line to the server, also a phone on a bad one. It is part of `online` too
    node tools/test.js robots     the robots of docs/rehearsal.md, alone on a server on this machine. Add games to play only
@@ -82,22 +82,23 @@ const rules = (names) =>
 const board = () => run('gift board', 'node', ['tests/browser.js']);
 const browser = (part) => run(part, 'node', ['game/tests/browser.js', '-', part]);
 
-/* two ports that nobody uses, held together until both are known, so that no two servers can get the same one */
+/* Two ports that nobody uses. Not ones that the system picks: it also gives those to every other program that asks for any port,
+   and between our look and the start of the server one of them was given away. From 32768 on they are the system's */
 const taken = new Set();
 async function ports() {
   const net = require('net'),
-    held = [];
-  while (held.length < 2) {
-    const s = net.createServer();
-    await new Promise((r) => s.listen(0, '127.0.0.1', r));
-    if (taken.has(s.address().port)) s.close();
-    else {
-      taken.add(s.address().port);
-      held.push(s);
-    }
+    list = [];
+  while (list.length < 2) {
+    const port = 20000 + Math.floor(Math.random() * 12000);
+    if (taken.has(port)) continue;
+    taken.add(port);
+    const free = await new Promise((r) => {
+      const s = net.createServer();
+      s.once('error', () => r(false));
+      s.listen(port, '127.0.0.1', () => s.close(() => r(true)));
+    });
+    if (free) list.push(port);
   }
-  const list = held.map((s) => s.address().port);
-  await Promise.all(held.map((s) => new Promise((r) => s.close(r))));
   return list;
 }
 

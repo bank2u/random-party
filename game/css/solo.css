@@ -88,6 +88,9 @@
 .solo .heads.tiny b{display:none}
 .solo :is(.heads,.pile,.swarm) .mine svg{border-radius:50%;background:#fff;box-shadow:0 0 0 calc(var(--u)*4) #fff}
 .solo .heads .off{opacity:.2}
+.solo .tense :is(.heads li,.swarm i):not(.off) svg{animation:flick .9s ease-in-out infinite alternate}
+.solo .tense :is(.heads li,.swarm i):nth-child(3n+1) svg{animation-delay:-.3s}
+.solo .tense :is(.heads li,.swarm i):nth-child(3n+2) svg{animation-delay:-.6s}
 .solo .swarm{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*2)}
 .solo .swarm i{width:calc(var(--u)*34)}
 

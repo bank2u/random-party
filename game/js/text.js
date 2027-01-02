@@ -298,6 +298,8 @@
     boardPlays: ['The board is playing for you', 'ระบบเล่นแทนคุณอยู่'],
     youWin: ['You win!', 'คุณชนะ!'],
     namesComing: ['Whose are they? From last place up', 'ของใครบ้าง? เฉลยจากอันดับท้ายขึ้นไป'],
+    lastName: ['And number 1 is...', 'และอันดับ 1 คือ...'],
+    lastLight: ['{0} more must go. Who will it be?', 'ต้องดับอีก {0} คนสุดท้าย จะเป็นใคร?'],
     yourNameSoon: ['Your name is coming up...', 'ชื่อคุณกำลังจะขึ้น...'],
     prizeOpensOnScreen: ['Your prize opens on the big screen', 'รอเปิดของบนจอใหญ่'],
     // host
@@ -356,7 +358,7 @@
     status_todo: ['Not yet', 'ยังไม่เล่น'],
     status_done: ['Played', 'เล่นแล้ว'],
     status_out: ['Out', 'ตกรอบ'],
-    status_in: ['Still in', 'ยังอยู่'],
+    status_in: ['Still in', 'ยังลุ้นอยู่'],
     status_win: ['Winner', 'ชนะ'],
     checkIn: ['Check in', 'ลงทะเบียน'],
     markAbsent: ['Not here', 'ไม่อยู่'],

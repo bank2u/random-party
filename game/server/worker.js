@@ -3,18 +3,22 @@
 import { DurableObject } from 'cloudflare:workers';
 import '../js/games.js';
 import '../js/engine.js';
+import '../js/line.js';
 /* games: written by tools/games.js */
 import '../games/minority/rules.js';
 import '../games/sell/rules.js';
 import '../games/guess/rules.js';
 import '../games/stop/rules.js';
 /* end games */
+const { cut, changes } = globalThis.Line;
 const E = globalThis.Engine,
   MOVES = Object.values(globalThis.Games.rules).flatMap((g) => Object.keys(g.moves)),
   PHONE = MOVES,
   HOST = ['next', 'pause', 'more', 'mode', 'game', 'plan', 'dummy', 'add', 'here', 'got', 'quiz', 'redraw', ...MOVES];
 const CHECKIN = ['here', 'add']; // the check-in page can do no more than this
 const AWAY = 5000, // a phone that drops may come back within this time
+  SOON = 200,
+  CLOCK = 150,
   BACK = 3000, // what comes this soon on a new line was pressed on the one that died
   SILENT = 75000; // a phone asks every few seconds, or every minute while its page is hidden. After this it is gone
 const ASKS = 100; // staff numbers looked up in a minute, by everybody together: guests need far fewer, a list of all names far more
@@ -61,6 +65,8 @@ export class Party extends DurableObject {
     this.d = null;
     this.sent = new Map();
     this.named = new Map();
+    this.parts = new Map(); // what each phone was told last, in pieces
+    this.later = null;
     this.byCode = { of: null, map: new Map() };
     this.clock = null;
     this.last = Date.now();
@@ -263,7 +269,7 @@ export class Party extends DurableObject {
       const code = clean(m.code),
         id = this.idOf(code);
       if (!id) return no('code');
-      ws.serializeAttachment({ role: 'phone', code, me, since });
+      ws.serializeAttachment({ role: 'phone', code, me, since, parts: m.parts === 1 });
       E.act(this.d.s, { type: 'phone', id, on: 'on' }, rng);
       this.save();
     } else if (['host', 'screen', 'checkin'].includes(m.hello)) {
@@ -280,7 +286,8 @@ export class Party extends DurableObject {
       if (me && w !== ws && this.who(w).me === me) w.close(4000, 'Joined again');
     }
     this.sweep();
-    this.push(true);
+    this.push(true, ws);
+    this.soon();
   }
   webSocketClose(ws, code) {
     this.gone(ws);
@@ -296,6 +303,7 @@ export class Party extends DurableObject {
   gone(ws) {
     this.sent.delete(ws);
     this.named.delete(ws);
+    this.parts.delete(ws);
     const { role, code } = this.who(ws);
     if (role === 'phone')
       setTimeout(() => {
@@ -303,7 +311,7 @@ export class Party extends DurableObject {
         if (id && !this.online(id)) {
           this.away(id);
           this.save();
-          this.push(true);
+          this.soon();
         }
       }, AWAY); // a short drop is forgiven
   }
@@ -319,7 +327,8 @@ export class Party extends DurableObject {
       this.save();
       // while time runs everyone hears it at the next beat, a fifth of a second away at most, but whoever pressed hears it now.
       // Seventy presses in one moment were seventy rounds of messages to seventy phones
-      this.push(false, this.clock ? ws : null);
+      this.push(false, ws);
+      if (!this.clock) this.soon(); // the host holds the game: no beat comes, and the desk waits for exactly this press
       return;
     }
     // a robot says that it is one. The real list may arrive at any moment, so this is decided here and not by the robot
@@ -396,6 +405,7 @@ export class Party extends DurableObject {
     }
     this.sent.clear();
     this.named.clear();
+    this.parts.clear();
     this.save();
     this.push(true);
     if (!this.d) for (const w of this.ctx.getWebSockets()) if (this.who(w).role === 'phone') w.close(4001, 'code');
@@ -419,16 +429,28 @@ export class Party extends DurableObject {
     };
   }
 
+  /* Who came or went is told a little later. When the wifi is back after a break the whole room joins in one moment, and the
+     desk was drawn again for each of them */
+  soon() {
+    if (!this.later)
+      this.later = setTimeout(() => {
+        this.later = null;
+        this.push(true);
+      }, SOON);
+  }
   /* ---- each one gets its own view, and only when it changed ---- */
   push(all, only) {
     const d = this.d,
       v = d && E.view(d.s),
-      stage = d && d.s.phones ? JSON.stringify(E.show(v)) : null,
+      show = d && d.s.phones ? E.show(v) : null,
+      stage = show && JSON.stringify(show),
+      pieces = show && cut(show),
+      since = new Map(), // what changed on the stage, for all who were told the same
       names = stage && JSON.stringify(v.names);
     let desk, door;
-    if (all) this.told = d && d.turn;
+    if (all && !only) this.told = d && d.turn;
     for (const ws of only ? [only] : this.ctx.getWebSockets()) {
-      const { role, code } = this.who(ws);
+      const { role, code, parts } = this.who(ws);
       let out, same;
       if (!role || ws.readyState !== 1) continue;
       if (role === 'phone') {
@@ -437,7 +459,34 @@ export class Party extends DurableObject {
         const m = E.mine(d.s, id, v);
         same = JSON.stringify({ ...m, v: { ...m.v, left: 0, ran: 0 } }) + d.turn + stage + names;
         if (this.sent.get(ws) === same) continue; // the phone counts down by itself
-        out = `{"turn":${d.turn},"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${stage && this.named.get(ws) !== names ? `,"names":${names}` : ''}}`; // no big screen: the stage goes along, and the names only when they change
+        const was = this.parts.get(ws),
+          news = stage && this.named.get(ws) !== names ? `,"names":${names}` : ''; // no big screen: the stage goes along, and the names only when they change
+        const now = {
+          turn: d.turn,
+          m: cut({ ...m, v: undefined }),
+          own: cut(m.v),
+          v: pieces,
+          at: Date.now(),
+          left: m.v.left,
+          paused: m.v.paused,
+        };
+        if (parts) this.parts.set(ws, now);
+        // every scene begins with a whole message, and so does every line
+        if (was && was.turn === d.turn && !was.v === !pieces) {
+          // its clock runs by itself: the time that is left goes along when the two differ, and now and then
+          const gone = now.at - was.at;
+          if (!was.paused && !now.paused && gone < 5000 && Math.abs(was.left - gone - now.left) < CLOCK) {
+            now.own.left = was.own.left;
+            Object.assign(now, { left: was.left, at: was.at });
+          } else if ('left' in now.own) was.own.left = '';
+          if (pieces && !since.has(was.v)) since.set(was.v, changes(was.v, pieces));
+          const some = [
+            ['m', changes(was.m, now.m)],
+            ['own', changes(was.own, now.own)],
+            ['v', since.get(was.v)],
+          ].filter((x) => x[1]);
+          out = `{"part":1${some.map(([k, x]) => `,"${k}":${x}`).join('')}${news}}`;
+        } else out = `{"turn":${d.turn},"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${news}}`;
         if (stage) this.named.set(ws, names);
       } else if (role === 'screen') out = same = JSON.stringify(d ? { v, turn: d.turn } : { empty: true });
       else if (!all) continue;
@@ -452,7 +501,8 @@ export class Party extends DurableObject {
       try {
         ws.send(out);
       } catch (e) {
-        /* it is going away */
+        // it is going away. If not, the next message is a whole one
+        for (const x of [this.sent, this.named, this.parts]) x.delete(ws);
       }
     }
   }

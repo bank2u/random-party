@@ -1,4 +1,4 @@
-/* How hard a slow phone and a slow computer have to work. It plays one round of each game with 70 guests, exactly as the server
+/* How hard a slow phone and a slow computer have to work. It plays one round of each game with 80 guests, exactly as the server
    would send it, to the real play.html and screen.html, with the processor slowed down. Not a test: it prints numbers to compare
    before and after a change. Run it alone, twice, on the same machine:
    node game/tests/perf.js [phone,screen,host] [games, such as minority,sell] [folder of another copy of game/] */
@@ -18,7 +18,7 @@ const [views, some, other] = process.argv.slice(2),
 /* one round as the server sends it: a list of scenes, each with its messages and when they come */
 function record(game, view) {
   const rng = seeded(7),
-    s = party(70, [game, game], [7, 4], { phones: view === 'phone' }),
+    s = party(80, [game, game], [7, 4], { phones: view === 'phone' }),
     scenes = [];
   let was = '',
     names = '';

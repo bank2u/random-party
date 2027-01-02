@@ -102,7 +102,7 @@ test('stop: everyone is in at first, the lines cut by the miss alone, and nothin
       else if (v.out.length && was && was.few && v.few) assert.ok(was.alive.length - v.alive.length <= 1);
       was = v;
     });
-    assert.ok(was.cutDone && seconds >= 4 && seconds <= 19, `${people} guests: ${seconds} s`);
+    assert.ok(was.cutDone && seconds >= 4 && seconds <= 24, `${people} guests: ${seconds} s`);
     assert.equal(s.phase, 'end');
   }
 });
@@ -196,5 +196,27 @@ test('stop: when nobody pressed, the scene before the result does not promise wi
     for (let i = 0; i < 400 && s.phase === 'run'; i++) E.tick(s, 100, rng);
     assert.equal(s.phase, 'locked');
     assert.equal(E.view(s).nobody, !some);
+  }
+});
+
+test('stop: at least three lights go out one by one at the end, and the last one takes its time', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const rng = seeded(seed),
+      prizes = 1 + (seed % 7),
+      s = party(20 + seed, ['stop'], [prizes], { phones: true });
+    let stood = 0,
+      tense = 0;
+    play(s, rng, () => {
+      if (s.phase !== 'times') return;
+      const v = E.view(s);
+      if (v.few) stood = v.final.length;
+      if (v.tense) {
+        tense += 0.25;
+        assert.ok(v.alive.length > v.n && !v.cutDone);
+        assert.equal(E.show(v).tense, true);
+      }
+    });
+    assert.ok(stood >= prizes + 3, `${stood} for ${prizes}`);
+    assert.ok(tense >= 3 && tense <= 3.5, `${tense} s`);
   }
 });

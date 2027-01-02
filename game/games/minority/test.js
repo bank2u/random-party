@@ -132,3 +132,25 @@ test('minority: when all agree and there are prizes left, no side is told that i
   const html = globalThis.Games.views.minority.screen.build(v, { head: () => '', esc: (x) => x, fit: () => 1 });
   assert.ok(!html.includes(globalThis.Text.t('minority_screen_spareHere', 2)));
 });
+
+test('minority: the last light takes its time, also when it is the only one', () => {
+  const ends = new Set();
+  for (let seed = 1; seed <= 80; seed++) {
+    const rng = seeded(seed),
+      s = party(30, ['minority'], [5], { phones: true });
+    let tense = 0,
+      total = 0;
+    play(s, rng, () => {
+      if (s.phase !== 'cut') return;
+      const v = E.view(s);
+      total = v.final.length - v.n;
+      if (!v.tense) return;
+      tense += 0.25;
+      assert.equal(v.alive.length, v.n + 1);
+    });
+    if (!total) continue;
+    ends.add(total);
+    assert.ok(tense >= 3 && tense <= 3.5, `${total} lights: ${tense} s`);
+  }
+  assert.ok(ends.has(1) && ends.size > 2, [...ends].join());
+});

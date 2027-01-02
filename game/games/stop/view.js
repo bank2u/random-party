@@ -18,9 +18,11 @@
   const now = (v) =>
     v.cutDone
       ? t(v.final.length > v.out.length ? 'stop_all_theseWereClosest' : 'stop_all_nobodyPressed')
-      : v.limit
-        ? t('stop_all_line', v.limit / 1000)
-        : t(v.few ? 'stop_all_oneByOne' : 'stop_all_howClose');
+      : v.tense
+        ? t('lastLight', (v.in || v.alive.length) - v.n)
+        : v.limit
+          ? t('stop_all_line', v.limit / 1000)
+          : t(v.few ? 'stop_all_oneByOne' : 'stop_all_howClose');
 
   /* ---- a clock that runs by itself between two messages. One for the big screen and one for each phone ---- */
   const clocks = new WeakMap();
@@ -74,7 +76,9 @@
         for (const id in all)
           Object.assign(
             all[id],
-            v.out.includes(+id) ? { mood: 'out', cls: 'dark' } : { mood: v.cutDone ? 'happy' : 'nervous' },
+            v.out.includes(+id)
+              ? { mood: 'out', cls: 'dark' }
+              : { mood: v.cutDone ? 'happy' : 'nervous', cls: v.tense ? 'flick' : '' },
           );
         return all;
       }
@@ -82,10 +86,7 @@
     },
     build(v, { head }) {
       if (v.phase === 'times')
-        return (
-          head(v, `${t('stop_all_stopAt')} ${secs(v.target)}`) +
-          `<p class="closing ${v.limit ? 'line' : ''}"></p><p class="still"></p>`
-        );
+        return head(v, '') + `<p class="closing ${v.limit ? 'line' : ''}"></p><p class="still"></p>`;
       const over = v.phase === 'locked'; // it waits for the host
       return (
         head(v, t(over ? 'stop_all_timeIsUp' : 'stop_all_stopAt')) +
@@ -105,6 +106,7 @@
       if (entered && v.phase === 'locked') sound.lock();
       if (v.phase !== 'times' || was.phase !== 'times') return; // entered, or the page was opened in the middle
       if (v.q !== was.q) sound.tap(); // a new line
+      if (v.tense && !was.tense) sound.lock();
       if (v.alive.length < was.alive.length) sound.off();
       if (v.cutDone && !was.cutDone) {
         sound.good();
@@ -128,8 +130,8 @@
         return `<button class="halt" data-halt><span>${t('stop_all_stopAt')}</span><b>${secs(v.target)}</b><i class="watch2">${HIDDEN}</i><strong></strong></button>`;
       if (v.lean) return '';
       if (v.phase === 'times')
-        return `<div><p class="lead goal2">${t('stop_all_stopAt')} <b>${secs(v.target)}</b></p><h2 class="closing2"></h2><p class="lead still2"></p></div>${v.final.length > 16 ? `<div style="--i:${Math.min(34, Math.sqrt(66000 / v.final.length) - 3).toFixed(1)}">${swarm(first(v.final))}</div>` : heads(first(v.final), 'nervous')}`;
-      return `<p class="lead goal2">${t('stop_all_stopAt')} <b>${secs(v.target)}</b></p>`;
+        return `<div><h2 class="closing2"></h2><p class="lead still2"></p></div>${v.final.length > 16 ? `<div style="--i:${Math.min(34, Math.sqrt(66000 / v.final.length) - 3).toFixed(1)}">${swarm(first(v.final))}</div>` : heads(first(v.final), 'nervous')}`;
+      return `<p class="lead goal2">${t('stop_all_stopAt')} <b>${secs(v.target)}</b></p>`; // not in the lights: two times on one phone are easily mixed up
     },
     live(v, m, { $, put, stage, svg }) {
       const halt = $('.halt');
@@ -139,6 +141,7 @@
         const seen = v.phase !== 'run' || read(clock(stage)) < rules.seen;
         put('.halt strong', seen ? t('stop_phone_tapToStop') : t('stop_phone_keepCounting'));
       }
+      stage.classList.toggle('tense', !!v.tense);
       if (v.phase !== 'times' || v.lean) return;
       put('.closing2', now(v));
       put('.still2', v.cutDone ? '' : t('leftFor', v.in, v.n));
@@ -188,6 +191,7 @@
       if (v.nobody) return ['stop_all_nobodyPressed'];
       if (v.phase !== 'times') return;
       if (v.cutDone) return [v.alive.length ? 'stop_say_over' : 'stop_all_nobodyPressed'];
+      if (v.tense) return ['lastLight', v.alive.length - v.n];
       if (v.limit) return ['stop_say_line', v.limit / 1000];
       if (v.few) return ['stop_say_few'];
     },

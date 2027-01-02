@@ -106,11 +106,24 @@
   const waiting = (s) => s.guests.filter((p) => p.here && !p.won).map((p) => p.id);
   /* A list of the best without names: how many names are up, `since` ms after it closed. The last place comes first,
      then one every so often, and never longer than `all`. rest: how long the whole list stands before the prizes */
-  const NAMES = { wait: 1500, each: 1000, all: 6000, rest: 2500 };
-  const named = (n, since) =>
-    since < NAMES.wait ? 0 : Math.min(n, 1 + Math.floor((since - NAMES.wait) / Math.min(NAMES.each, NAMES.all / n)));
+  const NAMES = { wait: 1500, each: 1000, all: 6000, last: 1800, rest: 2500 }; // last: how much longer number 1 takes
+  const named = (n, since) => {
+    const each = Math.min(NAMES.each, NAMES.all / n),
+      up = since < NAMES.wait ? 0 : Math.min(n, 1 + Math.floor((since - NAMES.wait) / each));
+    return up === n && n > 1 && since < NAMES.wait + (n - 1) * each + NAMES.last ? n - 1 : up;
+  };
   const allNamed = (n, since) => since >= NAMES.wait + NAMES.rest && named(n, since - NAMES.rest) === n;
   const prizesOf = (s) => (s.g.demo ? s.dummy : s.rounds[s.r].prizes);
+  /* Lights that go out one after the other: when each one is next (at) and when it is out (dark). The last takes its time,
+     also when it is the only one: until then anybody may be it */
+  const LIGHTS = { one: 1400, all: 7000, last: 3200 };
+  const lights = (n) => {
+    const one = Math.min(LIGHTS.one, LIGHTS.all / n);
+    return Array.from({ length: n }, (_, i) => ({
+      at: Math.round(i * one),
+      dark: Math.round(i * one + (i === n - 1 ? LIGHTS.last : one * 0.6)),
+    }));
+  };
   const need = (s) => Math.min(prizesOf(s).length, s.g.pool.length - (s.g.demo ? 1 : 0)); // in a demonstration somebody must lose
   /* The board plays only for a guest who has no phone. Whoever has one gets what was pressed on it, and a lost signal
      changes nothing about that: no press, no part in the round. */
@@ -576,6 +589,7 @@
     VERSION,
     named,
     allNamed,
+    lights,
     kinds,
     TIME,
     GAMES: Games.names,

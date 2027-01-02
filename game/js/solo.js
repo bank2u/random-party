@@ -344,7 +344,7 @@
         built = step + shape;
         stage.innerHTML = scene();
         typed.forEach((x, i) => (stage.querySelectorAll('input')[i].value = x));
-        stage.classList.remove('many');
+        stage.classList.remove('many', 'tense');
         stage.scrollTop = 0;
         hide(stage, !stage.firstChild);
         if (v.at === 'ask' && !root.Screen.every(v)) {
@@ -419,7 +419,7 @@
         const b = e.target.closest('button'),
           k = b && b.dataset.a,
           f = k && playing() && playing().does && playing().does[k];
-        if (f) act({ ...f(b, m), id: m.id });
+        if (f) act({ ...f(b, m, v), id: m.id });
       });
       for (const x of Object.values(root.Games.views)) if (x.phone.wire) x.phone.wire(el, kit);
       el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -429,7 +429,7 @@
       /* what this press will change for this guest, shown until the server has answered. The game says it in `hope` */
       expect(a) {
         const f = m && playing() && playing().hope;
-        wish = (f && f(a, m)) || null;
+        wish = (f && f(a, m, v)) || null;
         return wish;
       },
       forget(x) {
