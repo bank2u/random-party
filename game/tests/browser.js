@@ -463,7 +463,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       [g, phones],
     );
     await press(p, '#practice');
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 90; i++) {
       const ph = await phase(p);
       if (ph === 'intro') break;
       seen.add(ph);
@@ -472,8 +472,8 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
       if (thumb && !late && lit) await thumb(p.locator(at));
       await skip(p, PLAY[g].wait[ph] || 0);
       await p.waitForTimeout(250);
-      assert.equal(await p.locator(at + ' header i').textContent(), 'รอบซ้อม');
-      if (!phones) assert.equal(await p.locator('.scene header p').textContent(), 'รอบซ้อม');
+      assert.equal(await p.locator(at + ' header i').textContent(), 'รอบสาธิต');
+      if (!phones) assert.equal(await p.locator('.scene > .demo1').textContent(), 'รอบสาธิต');
       if (shots) await p.waitForTimeout(700);
       await shot(p, `${name}-${ph}`);
       await finish(p);
@@ -483,7 +483,7 @@ if (part && part !== 'trial' && !GAMES.includes(part)) throw new Error('No such 
     }
     assert.equal(await phase(p), 'intro', 'the practice ends where it began');
     for (const k of Object.keys(PLAY[g].hand)) assert.ok(seen.has(k), 'the practice never showed ' + k);
-    assert.ok(!seen.has('winners'));
+    assert.ok(seen.has('winners') && seen.has('settled'));
     assert.equal(await p.evaluate(() => Trial.state.guests.filter((x) => x.won).length), 0);
     await p.waitForTimeout(150);
     assert.equal(await p.locator(at + ' header i').textContent(), '');

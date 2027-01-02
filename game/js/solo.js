@@ -161,7 +161,7 @@
       if (v.lean) return '';
       if (p === 'lobby') return `<p class="lead"><strong class="n">${v.here}</strong> ${t('guestsHere')}</p>`;
       if (p === 'intro')
-        return `<div class="poster"><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${root.Screen.gifts(
+        return `<div class="poster"><p>${v.demo ? t('practiceNote') : t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${root.Screen.gifts(
           v.prizes,
         )
           .map((x) => `<li>${esc(x)}</li>`)
@@ -217,16 +217,22 @@
       if (!m.p.here && !m.won) return ['idle', '', t('notHere')];
       if (OVER.includes(p) && m.w) {
         const prize = m.w.prize && gift(m.w.prize);
-        if (prize && shape === 'watch') return ['happy', 'gold', `${t('youWon')} ${prize}`, t('cheer')];
+        if (prize && shape === 'watch')
+          return ['happy', 'gold', `${t('youWon')} ${prize}`, t(m.v.demo ? 'demoNoPrize' : 'cheer')];
         return prize
           ? [
               'happy',
               'gold',
-              t('gotIt'),
+              t(m.v.demo ? 'youWinDemo' : 'gotIt'),
               '',
-              got(m.w.prize, p === 'settled' ? t('collect') : v.lean ? '' : t('holdUp')),
+              got(m.w.prize, m.v.demo ? t('demoNoPrize') : p === 'settled' ? t('collect') : v.lean ? '' : t('holdUp')),
             ]
-          : ['happy', 'gold', t('youWin'), v.lean ? t('prizeOpensOnScreen') : t('prizeOpensSoon')];
+          : [
+              'happy',
+              'gold',
+              t(m.v.demo ? 'youWinDemo' : 'youWin'),
+              v.lean ? t('prizeOpensOnScreen') : t('prizeOpensSoon'),
+            ];
       }
       if (m.won && shape === 'hero' && (p === 'end' || p === 'settled'))
         return ['happy', 'gold', t('gotIt'), '', got(m.won, t('collect'))];
@@ -325,6 +331,7 @@
         shape,
         !!v.lean,
         v.phase === 'lobby' && !v.lean && v.pool.join(),
+        !!m.v.demo,
         v.winners && !v.lean && JSON.stringify([v.winners, v.at]),
       ].join('|');
       let fresh = now !== key;

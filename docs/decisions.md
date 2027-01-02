@@ -26,7 +26,7 @@ What the owner chose, and why. Newest last in each part. Do not suggest a droppe
 - **Free and steady.** One Cloudflare Worker with one Durable Object. No database to look after, no account for guests: a QR code from the check-in desk.
 - **Whoever cannot scan types the staff number**, not a random code, and says yes to the name first. The owner chose this because everybody knows their number. Somebody who still plays as another guest and wins has given the prize away: that is accepted. It works only after check-in.
 - **The lucky draw is in Thai on every page** until somebody presses English.
-- **A practice for every game.** The owner asked for one: the real game on the real phones, with no prizes. It lives in the shared code, so a new game has it too.
+- **A demonstration can come before any round**, as part of the order: demo, then for real. The owner asked for dummy prizes that can be set, and for winners who do not count. The first version was a small Practice button that stopped before the prizes, and the owner never noticed it. On a new list it is ticked for the first time each game is played.
 - **Words** are simple. Finance jokes are gentle, and any guest must get them.
 - **Odd ones in has no lock.** When 20 seconds are up, every pick counts as it stands. Whoever has not picked gives up the round, as in Stop the clock. The board picks only for guests without a phone.
 - **Results in Sell at the top and Closest guess** come as a list of the best without names, then the names from the last place up.

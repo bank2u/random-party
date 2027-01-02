@@ -62,7 +62,7 @@ Games are chosen round by round at the host's desk.
 
 At the desk, Space goes on, P pauses and T adds 10 seconds. The phone in the middle shows what the selected guest sees.
 
-**Practice first.** Before any round, the Practice first button plays that game for real, with everyone's own phone, and gives no prizes. It is marked Practice on the big screen and on every phone. End practice returns to the same round, at any moment, and it can be played as often as you like. Closest guess practises with another question, so yours stays secret. Odd ones in keeps Floor 7 or Floor 8 for the real round. There is no practice when there are enough prizes for everyone left.
+**Demo first.** Tick it on any round, under Set up or in the list at the left of the desk, and that round is shown once before it counts: the large button reads Show round 1 first, then Play round 1 for real. Everyone plays on their own phone, to the last prize, with made-up prizes that you choose (under Set up, or under Prizes at the desk). Nobody keeps one, and whoever wins one still plays for the real prizes. It is marked Demo on the big screen and on every phone. End demo leaves it at any moment, and the Demo button before a round shows that game once more. A demo takes one and a half to two minutes, so one for each new game is enough. Closest guess uses another question, so yours stays secret. Odd ones in keeps Floor 7 or Floor 8 for the real round. There is no demo when there are enough prizes for everyone left.
 
 ## Which phones work
 

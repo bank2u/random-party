@@ -13,6 +13,12 @@
     loud = false,
     kept = null; // kept: the whole party, set aside while one game is tried
 
+  /* the made-up evening shows its first round before it is played for real, as a real one may */
+  const party = () => {
+    const d = Sample.make();
+    d.rounds[0].demo = true;
+    return E.create(d);
+  };
   const load = () => {
     try {
       const d = JSON.parse(localStorage.getItem(KEY));
@@ -174,7 +180,7 @@
   });
   root.Cast.attach($('cast'));
   load();
-  if (!s) s = E.create(Sample.make());
+  if (!s) s = party();
   trio = [...document.querySelectorAll('#trio .one,#trio .two,#trio .three')].map((n, i) =>
     root.Solo.make(n, act, i === 0),
   );
@@ -238,7 +244,7 @@
     $('over').textContent = T.t('startOver');
     {
       const { phones } = s;
-      s = E.create(Sample.make());
+      s = party();
       s.phones = phones;
     }
     me = 1;
@@ -270,7 +276,7 @@
     draw();
   } catch (e) {
     console.warn('The saved game could not be shown. Starting a new one.', e);
-    s = E.create(Sample.make());
+    s = party();
     me = 1;
     kept = null;
     Screen.reset();

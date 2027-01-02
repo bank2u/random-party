@@ -210,7 +210,7 @@
   /* ---- scenery ---- */
   const secs = (ms) => Math.ceil(ms / 1000);
   const head = (v, title, sub) =>
-    `<header>${v.demo ? `<p class="demo1">${t('practice')}</p>` : `<p>${v.r >= 0 ? t('round', v.r + 1, v.rounds) : ''}</p>`}<h1 style="font-size:${fit(title, 96, 1240)}px">${esc(title)}</h1>${sub ? `<h2>${esc(sub)}</h2>` : ''}<i class="clock" hidden></i></header>`;
+    `<header>${v.demo ? '' : `<p>${v.r >= 0 ? t('round', v.r + 1, v.rounds) : ''}</p>`}<h1 style="font-size:${fit(title, 96, 1240)}px">${esc(title)}</h1>${sub ? `<h2>${esc(sub)}</h2>` : ''}<i class="clock" hidden></i></header>`;
   /* before a game starts: [what is coming, what to know], and the seconds as large as they go */
   const countdown = ([line, more]) => `<div class="soon"><p>${esc(line)}</p><b></b><strong>${esc(more)}</strong></div>`;
   const count = (e, left) => {
@@ -277,7 +277,7 @@
       head(v, '') +
       (open
         ? title1(two(v.turn.prize), t('congratsAll', v.turn.many))
-        : title1(t('roundWinners'), v.same ? two(v.winners[0].prize) : '')) +
+        : title1(t('roundWinners'), v.demo ? t('demoNoPrize') : v.same ? two(v.winners[0].prize) : '')) +
       tags(v, (w) => (open ? said(v, w) : v.same ? '' : two(w.prize)))
     );
   }
@@ -356,7 +356,7 @@
             }, 0);
         let size = 46;
         while (size > 20 && lines(size) * size * 1.5 > 560) size--;
-        return `<div class="intro"><div><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--fs:${size}px"><li>${v.last ? t('bigRound') : t('prizesTonight')}</li>${list.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`;
+        return `<div class="intro"><div>${v.demo ? '' : `<p>${t('round', v.r + 1, v.rounds)}</p>`}<h1 style="font-size:${fit(name, 190, 1000)}px">${esc(name)}</h1><h2>${esc(t(v.game + '_how'))}</h2></div><ul style="--fs:${size}px"><li>${v.demo ? t('dummyTitle') : v.last ? t('bigRound') : t('prizesTonight')}</li>${list.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`;
       }
       case 'winners':
       case 'settled':
@@ -414,6 +414,7 @@
       root.Text.lang,
       v.r,
       v.phase,
+      v.demo,
       v.q,
       v.winners && JSON.stringify([v.winners, v.at]),
       v.phase === 'lobby' && v.here,
@@ -432,7 +433,7 @@
             : 'rows';
     if (fresh) {
       key = now;
-      scene.innerHTML = build(v);
+      scene.innerHTML = build(v) + (v.demo ? `<p class="demo1">${t('practice')}</p>` : ''); // in every picture
     }
     host.dataset.ground = ground(v);
     el.classList.toggle('paused', v.paused);

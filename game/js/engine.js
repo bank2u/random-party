@@ -55,7 +55,22 @@
     return Number.isFinite(x) && x >= 0 && x <= 999999999 ? x : null;
   };
 
-  function create({ guests, rounds, quiz, phones }) {
+  /* what a demonstration gives away: nothing real, and nobody keeps it. The host may choose the words */
+  const DUMMIES = ['Demo prize 1|รางวัลสาธิต 1', 'Demo prize 2|รางวัลสาธิต 2', 'Demo prize 3|รางวัลสาธิต 3'];
+  function dummies(list) {
+    const own = (Array.isArray(list) ? list : [])
+      .map((x) =>
+        String(x == null ? '' : x)
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 60),
+      )
+      .filter(Boolean)
+      .slice(0, 10);
+    return own.length ? own : DUMMIES.slice();
+  }
+
+  function create({ guests, rounds, quiz, phones, dummy }) {
     return {
       v: VERSION,
       t: 0,
@@ -68,7 +83,9 @@
       log: [],
       g: null,
       quiz: quiz || { ask: '', unit: '', answer: 0 },
-      rounds: rounds.map((r) => ({ game: r.game, prizes: r.prizes.slice(), slow: !!r.slow })),
+      dummy: dummies(dummy),
+      // demo: this round is shown once with the dummy prizes before it is played for real
+      rounds: rounds.map((r) => ({ game: r.game, prizes: r.prizes.slice(), slow: !!r.slow, demo: !!r.demo })),
       guests: guests.map((p, i) => ({
         id: i + 1,
         name: p.name,
@@ -90,7 +107,8 @@
   const named = (n, since) =>
     since < NAMES.wait ? 0 : Math.min(n, 1 + Math.floor((since - NAMES.wait) / Math.min(NAMES.each, NAMES.all / n)));
   const allNamed = (n, since) => since >= NAMES.wait + NAMES.rest && named(n, since - NAMES.rest) === n;
-  const need = (s) => Math.min(s.rounds[s.r].prizes.length, s.g.pool.length);
+  const prizesOf = (s) => (s.g.demo ? s.dummy : s.rounds[s.r].prizes);
+  const need = (s) => Math.min(prizesOf(s).length, s.g.pool.length - (s.g.demo ? 1 : 0)); // in a demonstration somebody must lose
   /* The board plays only for a guest who has no phone. Whoever has one gets what was pressed on it, and a lost signal
      changes nothing about that: no press, no part in the round. */
   const byBoard = (s, id) => {
@@ -103,13 +121,18 @@
     for (const id of ids) s.g.skip[id] = lost(s, id) ? 'lost' : 'late';
   }
 
-  /* again: a practice is over, and the same round opens as if it never happened */
+  /* more guests than prizes: else there is nothing to play for, and nothing to show */
+  const plays = (s, r) => waiting(s).length > s.rounds[r].prizes.length;
+  /* the host planned a demonstration before this round */
+  const demoFirst = (s, r) => !!s.rounds[r] && s.rounds[r].demo && plays(s, r);
+  /* again: a demonstration is over, and the same round opens as if it never happened */
   function openRound(s, again) {
     if (!again) s.r++;
     const pool = waiting(s);
     s.phase = 'intro';
     s.g = {
       pool,
+      demo: !again && demoFirst(s, s.r),
       alive: pool.slice(),
       auto: {},
       skip: {}, // who gave up the round, and why: late or lost
@@ -119,6 +142,7 @@
       ...(game(s).round ? game(s).round() : {}),
     };
     if (again) note(s, 'log_practised');
+    else if (s.g.demo) note(s, 'log_practice');
     else note(s, 'log_round', s.r + 1, pool.length);
   }
 
@@ -136,7 +160,7 @@
   }
   /* The turns of the prizes, as [from, to] in g.winners: one for each kind of prize */
   function turns(s) {
-    const { prizes } = s.rounds[s.r],
+    const prizes = prizesOf(s),
       out = [];
     s.g.winners.forEach((w, i, all) => {
       if (i && plainName(prizes[w.prize]) === plainName(prizes[all[i - 1].prize])) out[out.length - 1][1]++;
@@ -146,8 +170,7 @@
   }
   function openWinners(s, rng) {
     const g = s.g,
-      n = need(s),
-      round = s.rounds[s.r];
+      n = need(s);
     if (!g.line) g.line = shuffle(g.pool, rng);
     // last: only this many really won, and the prizes left over go to the next in line
     const sure = g.last != null ? g.last : g.pool.length;
@@ -156,7 +179,7 @@
       rng,
     );
     // the same prize more than once goes out in one turn, so its pieces come one after the other
-    const kinds = round.prizes.slice(0, n).map(plainName),
+    const kinds = prizesOf(s).slice(0, n).map(plainName),
       order = kinds.map((_, i) => i).sort((a, b) => kinds.indexOf(kinds[a]) - kinds.indexOf(kinds[b]) || a - b);
     g.winners = who.map((w, i) => ({ id: w.id, prize: order[i], extra: w.extra, new: false }));
     g.next = n;
@@ -176,7 +199,7 @@
   }
   function settle(s) {
     const g = s.g;
-    for (const w of g.winners) guest(s, w.id).won = { r: s.r, prize: w.prize };
+    if (!g.demo) for (const w of g.winners) guest(s, w.id).won = { r: s.r, prize: w.prize };
     g.endsAt = null;
     s.phase = 'settled';
   }
@@ -204,10 +227,11 @@
     turnTo(s, 'open');
   };
   const sameForAll = (s) => s.g.winners.length > 1 && turns(s).length === 1;
+  const slow = (s) => s.rounds[s.r].slow && !s.g.demo;
   const nextPrize = (s) => (isOver(s.g) ? settle(s) : sameForAll(s) ? giveTurn(s) : turnTo(s, 'ask'));
   /* what the host's button does in that show, or null while it runs by itself */
   const showStep = (s) =>
-    s.g.at === 'host' ? 'present' : s.g.at === 'open' && s.rounds[s.r].slow ? (isOver(s.g) ? 'settle' : 'open') : null;
+    s.g.at === 'host' ? 'present' : s.g.at === 'open' && slow(s) ? (isOver(s.g) ? 'settle' : 'open') : null;
   function runShow(s) {
     const g = s.g;
     if (showStep(s) || s.t < g.opensAt) return;
@@ -227,13 +251,11 @@
       case 'winners':
         return showStep(s);
       case 'settled':
-        return lastRound(s) ? 'end' : 'round';
+        return g.demo ? 'real' : lastRound(s) ? 'end' : 'round';
       case 'end':
         return null;
-      default: {
-        const todo = game(s).step(s) || null;
-        return g.demo && todo === 'winners' ? 'real' : todo; // a practice has no winners
-      }
+      default:
+        return game(s).step(s) || null;
     }
   }
   const GO = {
@@ -247,11 +269,12 @@
       s.phase = 'end';
     },
   };
-  /* A practice is the real game, once more or as often as the host likes, and it ends before the winners: no prize and no
-     name is touched. What can be done now: 'start', 'end' or null. */
+  /* A demonstration is the whole round, to the last prize, with the dummy prizes: no real prize and no name is touched. The
+     host plans it before a round (`demo` of the round), or starts one from the intro, as often as needed. It can be cut short.
+     What can be done now: 'start', 'end' or null. */
   function practice(s) {
     if (s.g && s.g.demo) return 'end';
-    return s.phase === 'intro' && s.g.pool.length > s.rounds[s.r].prizes.length ? 'start' : null;
+    return s.phase === 'intro' && plays(s, s.r) ? 'start' : null;
   }
   function rehearse(s, rng) {
     const can = practice(s);
@@ -268,7 +291,7 @@
   function next(s, rng) {
     const todo = step(s);
     if (!todo || s.paused) return false;
-    if (s.phase === 'intro' && s.g.pool.length <= s.rounds[s.r].prizes.length)
+    if (s.phase === 'intro' && !s.g.demo && s.g.pool.length <= s.rounds[s.r].prizes.length)
       openWinners(s, rng); // a prize for everyone left
     else (GO[todo] || game(s).go[todo])(s, rng);
     return true;
@@ -299,6 +322,15 @@
       case 'game':
         if (a.round <= s.r || !Games.names.includes(a.game)) return false;
         s.rounds[a.round].game = a.game;
+        return true;
+      case 'plan':
+        // show this round before it is played for real? Until it opens
+        if (!s.rounds[a.round] || a.round <= s.r) return false;
+        s.rounds[a.round].demo = !!a.demo;
+        return true;
+      case 'dummy':
+        if (g && g.demo) return false; // they are on the screen now
+        s.dummy = dummies(a.prizes);
         return true;
       case 'add': {
         const text = (x, n) =>
@@ -354,7 +386,7 @@
         return true;
       }
       case 'redraw': {
-        if (!g || s.paused || !['winners', 'settled'].includes(s.phase)) return false;
+        if (!g || g.demo || s.paused || !['winners', 'settled'].includes(s.phase)) return false;
         const w = g.winners.find((x) => x.id === a.id);
         if (!w || (p.got && p.won)) return false;
         const id = substitute(s);
@@ -407,10 +439,10 @@
     if (s.phase === 'end') return v;
     Object.assign(v, {
       game: round.game,
-      prizes: round.prizes,
+      prizes: prizesOf(s),
       n: need(s),
-      last: lastRound(s),
-      slow: round.slow,
+      last: lastRound(s) && !g.demo,
+      slow: slow(s),
       pool: g.pool,
       alive: g.alive,
       left: g.endsAt ? Math.max(0, g.endsAt - s.t) : null,
@@ -421,7 +453,7 @@
     if (['winners', 'settled'].includes(s.phase)) {
       v.winners = g.winners.map((w, i) => ({
         id: w.id,
-        prize: i < g.shown ? round.prizes[w.prize] : null,
+        prize: i < g.shown ? prizesOf(s)[w.prize] : null,
         extra: w.extra,
         new: w.new,
         mark: i < g.shown && game(s).mark ? game(s).mark(s, w.id) : undefined,
@@ -435,7 +467,7 @@
         if (k >= 0) {
           const [from, to] = all[k];
           // the k-th of so many kinds, and how many get it. Who they are only when it is open
-          v.turn = { k: k + 1, of: all.length, many: to - from, prize: round.prizes[g.winners[from].prize] };
+          v.turn = { k: k + 1, of: all.length, many: to - from, prize: prizesOf(s)[g.winners[from].prize] };
           if (g.at === 'open')
             v.turn.ids = g.winners
               .slice(from, to)
@@ -523,12 +555,14 @@
       phones: !!s.phones,
       quiz: s.quiz,
       rounds: s.rounds,
+      dummy: s.dummy,
       guests: s.guests,
       log: s.log,
       g,
       view: v,
       todo: step(s),
       practice: practice(s),
+      demoNext: ['lobby', 'settled'].includes(s.phase) && !(s.g && s.g.demo) && demoFirst(s, s.r + 1),
     };
   }
 
@@ -543,6 +577,7 @@
     TIME,
     GAMES: Games.names,
     create,
+    dummies,
     act,
     tick,
     step,

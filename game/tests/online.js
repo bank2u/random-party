@@ -166,6 +166,9 @@ function bot(code, seen) {
   assert.ok((await host.inputValue('#names')).startsWith('0001 | แขก 1 | D-only\n'));
   assert.equal(await host.locator('.round').count(), games.length);
   for (const [i, g] of games.entries()) await host.locator('.round select').nth(i).selectOption(g);
+  // the first round is shown before it counts, with prizes of the host's own
+  for (let i = 0; i < games.length; i++) await host.locator('.round [name=demo]').nth(i).setChecked(!i);
+  await host.fill('#dummy', 'อากาศ 1\nอากาศ 2');
   if (await host.isVisible('#ask')) {
     await host.fill('#ask', 'รวมกี่ปี?');
     await host.fill('#answer', '512');
@@ -354,15 +357,15 @@ function bot(code, seen) {
       await shot(phone, 'phone-' + k);
       await shot(host, 'host-' + k);
     }
-    // the first round is practised before it counts
+    // the first round is a demonstration
     if (d.phase === 'intro' && !seen.practice) {
       seen.practice = 1;
-      order({ type: 'next', demo: true, turn: desk.turn });
-      await until(() => desk.d.view.demo, 'the practice');
+      assert.ok(d.view.demo, 'the demonstration comes first');
+      assert.deepEqual(d.view.prizes, ['อากาศ 1', 'อากาศ 2']);
       await until(() => phone.locator('header i', { hasText: /./ }).isVisible(), 'the word practice on the phone');
-      continue;
     }
-    if (d.phase === 'intro' && !seen.real) {
+    if (d.phase === 'intro' && !d.view.demo && !seen.real) {
+      assert.ok(seen['0-demo-settled'], 'the demonstration went to its end');
       assert.equal(d.guests.filter((p) => p.won).length, 0);
       seen.real = 1;
     }

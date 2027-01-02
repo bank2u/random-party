@@ -16,5 +16,8 @@ Keep this page short. Remove what is done.
 
 ## Ideas, not agreed
 
+- Lucky draw, **a page for the prize table**: who won what, and a tick when it is handed over. Now only the host's desk has that list.
+- Lucky draw, **something to do for guests who have won**: they can only watch the later rounds.
+- Lucky draw, **a plan for a venue without internet**.
 - Lucky draw, **find your other half**: each phone shows half of a word, the two halves look for each other in the room, and the fastest pairs win.
 - Gift board, guests follow along live on their phones: one Cloudflare Durable Object per party with WebSockets and its built-in SQLite. Phones only watch, receive only revealed pairs, and see short names. The board keeps working if the network fails. It needs a change to the content security policy, and the owner's approval to put names on a server.

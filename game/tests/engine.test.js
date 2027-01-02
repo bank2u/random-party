@@ -151,11 +151,11 @@ for (const game of E.GAMES)
     }
   });
 
-test('a practice is the whole game and changes nothing', () => {
+test('a demonstration is the whole round with dummy prizes, and changes nothing', () => {
   for (const game of E.GAMES)
     for (let seed = 1; seed <= 10; seed++) {
       const rng = seeded(seed),
-        s = party(40, [game, game], [4, 4]),
+        s = party(40, [game, game], [4, 4], { dummy: ['Nothing', ' ', 'Air'] }),
         rehearse = () => E.act(s, { type: 'next', demo: true }, rng);
       assert.equal(rehearse(), false, 'not in the lobby');
       next(s, rng);
@@ -169,11 +169,20 @@ test('a practice is the whole game and changes nothing', () => {
           if (s.phase === 'intro') return;
           for (const v of [E.view(s), E.show(E.view(s)), E.mine(s, 2).v]) assert.equal(v.demo, true);
           assert.ok(!JSON.stringify([E.view(s), E.mine(s, 2)]).includes('How many?'), 'the real question stays secret');
+          assert.deepEqual(E.view(s).prizes, ['Nothing', 'Air'], 'no real prize is named');
+          assert.equal(won(s).length, 0);
+          if (s.phase === 'settled')
+            assert.deepEqual(
+              E.view(s)
+                .winners.map((w) => w.prize)
+                .sort(),
+              ['Air', 'Nothing'],
+            );
         },
         () => s.phase === 'intro',
       );
       // two at least: Odd ones in can end with its first question
-      assert.ok(seen.size >= 2 && !seen.has('winners'), [...seen].join());
+      assert.ok(seen.size >= 4 && seen.has('winners') && seen.has('settled'), [...seen].join());
       assert.equal(s.r, 0);
       assert.equal(won(s).length, 0);
       assert.equal(E.view(s).demo, false);
@@ -186,7 +195,38 @@ test('a practice is the whole game and changes nothing', () => {
     }
 });
 
-test('no practice when there is a prize for everyone', () => {
+test('a planned demonstration comes first, then the same round for real, and winners of it still play', () => {
+  for (const game of E.GAMES) {
+    const rng = seeded(3),
+      s = party(20, [game, game, game], [4, 4, 4]),
+      plan = (round, demo) => E.act(s, { type: 'plan', round, demo }, rng),
+      order = [];
+    assert.ok(plan(0, true) && plan(2, true));
+    assert.equal(E.desk(s).demoNext, true);
+    play(s, rng, () => {
+      const k = `${s.r + 1}${s.g && s.g.demo ? 'demo' : ''}`;
+      if (order[order.length - 1] !== k && s.phase !== 'lobby') order.push(k);
+      if (s.g && s.g.demo) {
+        assert.equal(plan(s.r, false), false, 'not any more');
+        assert.equal(E.act(s, { type: 'dummy', prizes: ['x'] }, rng), false);
+        if (s.phase === 'settled') assert.equal(E.act(s, { type: 'redraw', id: s.g.winners[0].id }, rng), false);
+      }
+      if (s.phase === 'intro' && !s.g.demo) assert.equal(s.g.pool.length, 20 - 4 * s.r);
+    });
+    assert.deepEqual(order, ['1demo', '1', '2', '3demo', '3']);
+    assert.equal(won(s).length, 12);
+  }
+});
+
+test('a planned demonstration is left out when there is a prize for everyone', () => {
+  const s = party(4, ['sell'], [5]);
+  s.rounds[0].demo = true;
+  assert.equal(E.desk(s).demoNext, false);
+  next(s, Math.random);
+  assert.equal(E.view(s).demo, false);
+});
+
+test('no demonstration when there is a prize for everyone', () => {
   const s = party(4, ['sell'], [5]);
   next(s, Math.random);
   assert.equal(E.desk(s).practice, null);
