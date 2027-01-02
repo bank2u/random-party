@@ -277,12 +277,13 @@
       head(v, '') +
       (open
         ? title1(two(v.turn.prize), t('congratsAll', v.turn.many))
-        : title1(t('roundWinners'), v.demo ? t('demoNoPrize') : v.same ? two(v.winners[0].prize) : '')) +
+        : title1(t('roundWinners'), v.demo && oneRow(v) ? t('demoNoPrize') : v.same ? two(v.winners[0].prize) : '')) +
       tags(v, (w) => (open ? said(v, w) : v.same ? '' : two(w.prize)))
     );
   }
   const theyWin = (v) => {
     const n = v.winners.length;
+    if (v.demo) return [n > 1 ? t('theyWin', n) : t('oneWins'), t('demoNoPrize')];
     return n > 1 ? [t('theyWin', n), t('theyWinMore')] : [t('oneWins'), t('oneWinsMore')];
   };
   const oneRow = (v) => (v.at === 'open' ? v.turn.many : v.winners.length) <= 7;

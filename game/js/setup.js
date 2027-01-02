@@ -126,14 +126,14 @@
     form = none
       ? {
           phones: false,
-          dummy: E.dummies().map(T.two).join('\n'),
+          dummy: E.dummyLines(E.dummies(), T.two),
           names: '',
           rounds: blank().map((r) => ({ ...r, text: '' })),
           quiz: { ask: '', unit: '', answer: '' },
         }
       : {
           phones: m.d.phones,
-          dummy: m.d.dummy.map(T.two).join('\n'),
+          dummy: E.dummyLines(m.d.dummy, T.two),
           names: m.d.guests.map(L.line).join('\n'),
           rounds: m.d.rounds.map((r) => ({ ...r, text: r.prizes.join('\n') })),
           quiz: { ...m.d.quiz, answer: m.d.quiz.ask ? m.d.quiz.answer : '' },

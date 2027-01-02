@@ -181,12 +181,18 @@
         : '';
     });
     once('rounds', [s.r, s.phase === 'end', !!v.demo, s.rounds], () => {
+      const on = document.activeElement,
+        had =
+          $('.rounds').contains(on) &&
+          (on.dataset.plan ? `[data-plan="${on.dataset.plan}"]` : `[data-round="${on.dataset.round}"]`);
       $('.rounds').innerHTML = s.rounds
         .map(
           (r, i) =>
             `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${E.GAMES.map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k + '_name')}</option>`).join('')}</select>` : `<span>${t(r.game + '_name')}</span>`}<small>${t('prizeCount', r.prizes.length)}</small>${i > s.r ? `<label><input type="checkbox" data-plan="${i}" ${r.demo ? 'checked' : ''}> ${t('demoFirst')}</label>` : i === s.r && v.demo ? `<em>${t('practice')}</em>` : ''}${i === s.r && s.phase !== 'end' ? `<p>${root.Screen.gifts(r.prizes).map(esc).join(', ')}</p>` : ''}</li>`,
         )
         .join('');
+      const again = had && $('.rounds').querySelector(had);
+      if (again) again.focus({ preventScroll: true }); // or the next Space would press the main button
     });
     const alive = v.alive || [],
       acted = playing(v) ? playing(v).acted(v, g) : null;
@@ -300,7 +306,7 @@
     once('dummy', [s.dummy, !!v.demo], () => {
       if (own) return;
       $('.dummy').innerHTML =
-        `<h3>${t('dummyTitle')}</h3><textarea name="dummy" rows="3" aria-label="${t('dummyTitle')}" spellcheck="false" ${v.demo ? 'disabled' : ''}>${esc(s.dummy.map(T.two).join('\n'))}</textarea><p>${t('dummyHow')}</p>`;
+        `<h3>${t('dummyTitle')}</h3><textarea name="dummy" rows="3" aria-label="${t('dummyTitle')}" spellcheck="false" ${v.demo ? 'disabled' : ''}>${esc(E.dummyLines(s.dummy, T.two))}</textarea><p>${t('dummyHow')}</p>`;
     });
     const gifts = s.rounds.map((r, i) =>
       r.prizes.map((x, k) => {
@@ -415,7 +421,9 @@
     el.addEventListener('change', (e) => {
       const x = e.target;
       if (x.name === 'dummy') {
+        sig.dummy = ''; // shows what was kept of it
         act({ type: 'dummy', prizes: x.value.split('\n') });
+        render(s, me);
         return;
       }
       if (x.closest('.quiz')) {

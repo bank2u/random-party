@@ -676,3 +676,24 @@ test('the page for guests uses nothing that an older phone does not know', () =>
     }
   assert.deepEqual(found, []);
 });
+
+test('no demonstration from an intro that has a prize for everyone in it, also when a guest was added since', () => {
+  const s = party(1, ['minority'], [1]);
+  next(s, Math.random);
+  E.act(s, { type: 'add', name: 'Late' }, Math.random);
+  assert.equal(E.desk(s).practice, null);
+});
+
+test('dummy prizes: what the host typed stays in both languages, and an empty list means ours', () => {
+  const s = party(5, ['sell'], [1]),
+    set = (...prizes) => E.act(s, { type: 'dummy', prizes }, Math.random);
+  set('Mug|แก้ว', ' | ', '');
+  assert.deepEqual(s.dummy, ['Mug|แก้ว']);
+  assert.equal(
+    E.dummyLines(s.dummy, (x) => x.split('|')[1]),
+    'Mug|แก้ว',
+  );
+  set('');
+  assert.equal(s.dummy.length, 3);
+  assert.ok(!E.dummyLines(s.dummy, (x) => x.split('|')[1]).includes('|'));
+});

@@ -65,10 +65,13 @@
           .trim()
           .slice(0, 60),
       )
-      .filter(Boolean)
+      .filter((x) => /[^|\s]/.test(x))
       .slice(0, 10);
     return own.length ? own : DUMMIES.slice();
   }
+
+  /* as the host types them: both languages stay in what the host wrote, and ours are shown in one */
+  const dummyLines = (list, two) => list.map((x) => (DUMMIES.includes(x) ? two(x) : x)).join('\n');
 
   function create({ guests, rounds, quiz, phones, dummy }) {
     return {
@@ -274,7 +277,7 @@
      What can be done now: 'start', 'end' or null. */
   function practice(s) {
     if (s.g && s.g.demo) return 'end';
-    return s.phase === 'intro' && plays(s, s.r) ? 'start' : null;
+    return s.phase === 'intro' && plays(s, s.r) && s.g.pool.length > s.rounds[s.r].prizes.length ? 'start' : null;
   }
   function rehearse(s, rng) {
     const can = practice(s);
@@ -578,6 +581,7 @@
     GAMES: Games.names,
     create,
     dummies,
+    dummyLines,
     act,
     tick,
     step,
