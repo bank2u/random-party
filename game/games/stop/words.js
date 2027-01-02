@@ -25,7 +25,7 @@
     stop_all_oneByOne: ['Now one by one', 'เหลือไม่กี่คน ไฟดับทีละคน'],
     stop_all_timeIsUp: ['Time is up!', 'หมดเวลา!'],
     stop_all_nobodyPressed: ['Nobody pressed', 'รอบนี้ไม่มีใครกดเลย'],
-    stop_phone_youAreStillIn: ['You can still win!', 'คุณยังลุ้นอยู่!'],
+    stop_phone_youAreStillIn: ['You can still win!', 'คุณยังมีลุ้นอยู่!'],
     stop_phone_yourLightWentOut: ['Your light went out', 'ไฟของคุณดับแล้ว'],
     stop_phone_youStoppedAt: ['You stopped at {0}', 'คุณหยุดที่ {0}'],
     stop_all_theseWereClosest: ['These were the closest', 'คนที่หยุดใกล้ที่สุด'],

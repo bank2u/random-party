@@ -23,7 +23,7 @@
     minority_phone_tapASide: ['Tap a side', 'แตะเลือกฝั่ง'],
     minority_phone_youPicked: ['You picked', 'คุณเลือก'],
     minority_phone_boardPicked: ['The board picked for you', 'ระบบเลือกให้คุณ'],
-    minority_phone_youStayIn: ['You can still win!', 'คุณยังลุ้นอยู่!'],
+    minority_phone_youStayIn: ['You can still win!', 'คุณยังมีลุ้นอยู่!'],
     minority_phone_spareForYou: ['{0} more to give, drawn from your side', 'เหลืออีก {0} ชิ้น สุ่มให้ฝั่งคุณ'],
     minority_phone_countingSides: ['Which side is smaller?', 'ฝั่งไหนน้อยกว่า?'],
     minority_phone_yourLightIsOn: ['Your light is on!', 'ไฟคุณยังติดอยู่!'],
