@@ -7,7 +7,12 @@
     t = (...a) => T.t(...a),
     { esc } = root.Screen;
   const blank = () =>
-    ['minority', 'sell', 'minority', 'stop', 'guess'].map((game, i) => ({ game, slow: i > 2, prizes: [] }));
+    ['minority', 'sell', 'minority', 'stop', 'guess'].map((game, i, all) => ({
+      game,
+      slow: i > 2,
+      demo: all.indexOf(game) === i, // the first time a game is played
+      prizes: [],
+    }));
   let el,
     send,
     done,
@@ -23,9 +28,11 @@
     form.phones = !!$('[name=mode][value=phones]:checked');
     form.rounds = [...el.querySelectorAll('.round')].map((r) => ({
       game: r.querySelector('select').value,
-      slow: r.querySelector('input').checked,
+      slow: r.querySelector('[name=slow]').checked,
+      demo: r.querySelector('[name=demo]').checked,
       text: r.querySelector('textarea').value,
     }));
+    form.dummy = $('#dummy').value;
     if ($('#ask'))
       form.quiz = {
         ask: $('#ask').value.trim(),
@@ -49,7 +56,8 @@
       quiz = E.asks(form.rounds);
     el.innerHTML = `${open ? '' : `<p class="locked">${t('setLocked')}</p>`}<div class="excel"><div><h2>${t('fileTitle')}</h2><p>${t('fileHow')}</p></div><button type="button" class="btn" data-get>${t(none && !form.names.trim() ? 'fileGet' : 'fileGetNow')}</button>${open ? `<button type="button" class="btn main" data-put>${t('filePut')}</button><input type="file" accept=".xlsx" hidden>` : ''}<div class="read" role="status">${told()}</div></div><form><fieldset ${off}>
       <section><h2>${t('setGuests')}</h2><p class="many"></p><p class="twice" role="status"></p><textarea id="names" wrap="off" rows="16" aria-label="${t('setGuests')}" spellcheck="false">${esc(form.names)}</textarea></section>
-      <section><div class="modes" role="radiogroup" aria-label="${t('modeH')}"><h2>${t('modeH')}</h2>${['screen', 'phones'].map((k) => `<label><input type="radio" name="mode" value="${k}" ${(k === 'phones') === form.phones ? 'checked' : ''}><b>${t('mode_' + k)}</b><span>${t('mode_' + k + 'How')}</span></label>`).join('')}</div><h2>${t('setRounds')}</h2>${form.rounds.map((r, i) => `<div class="round"><div><b>${i + 1}</b><select aria-label="${t('round', i + 1, form.rounds.length)}">${E.GAMES.map((g) => `<option value="${g}" ${g === r.game ? 'selected' : ''}>${t(g + '_name')}</option>`).join('')}</select><label><input type="checkbox" ${r.slow ? 'checked' : ''}> ${t('setSlow')}</label><button type="button" class="btn" data-drop="${i}">${t('setDrop')}</button></div><p class="n"></p><textarea rows="5" aria-label="${t('prizes')} ${i + 1}" spellcheck="false">${esc(r.text)}</textarea></div>`).join('')}<button type="button" class="btn" data-more>${t('setAdd')}</button>
+      <section><div class="modes" role="radiogroup" aria-label="${t('modeH')}"><h2>${t('modeH')}</h2>${['screen', 'phones'].map((k) => `<label><input type="radio" name="mode" value="${k}" ${(k === 'phones') === form.phones ? 'checked' : ''}><b>${t('mode_' + k)}</b><span>${t('mode_' + k + 'How')}</span></label>`).join('')}</div><h2>${t('setRounds')}</h2>${form.rounds.map((r, i) => `<div class="round"><div><b>${i + 1}</b><select aria-label="${t('round', i + 1, form.rounds.length)}">${E.GAMES.map((g) => `<option value="${g}" ${g === r.game ? 'selected' : ''}>${t(g + '_name')}</option>`).join('')}</select><label><input type="checkbox" name="demo" ${r.demo ? 'checked' : ''}> ${t('demoFirst')}</label><label><input type="checkbox" name="slow" ${r.slow ? 'checked' : ''}> ${t('setSlow')}</label><button type="button" class="btn" data-drop="${i}">${t('setDrop')}</button></div><p class="n"></p><textarea rows="5" aria-label="${t('prizes')} ${i + 1}" spellcheck="false">${esc(r.text)}</textarea></div>`).join('')}<button type="button" class="btn" data-more>${t('setAdd')}</button>
+      <div class="ask"><h2>${t('dummyTitle')}</h2><p>${t('dummyHow')}</p><textarea id="dummy" rows="4" aria-label="${t('dummyTitle')}" spellcheck="false">${esc(form.dummy)}</textarea></div>
       ${quiz ? `<div class="ask"><h2>${t('quizTitle')}</h2><label>${t('quizAsk')}<input id="ask" maxlength="120" value="${esc(form.quiz.ask)}"></label><label>${t('quizAnswer')}<input id="answer" inputmode="numeric" maxlength="11" value="${esc(form.quiz.answer)}"></label><label>${t('quizUnit')}<input id="unit" maxlength="24" value="${esc(form.quiz.unit)}"></label></div>` : ''}</section></fieldset>
       ${open ? `<div class="save"><button class="btn main">${t('setSave')}</button><p class="said" role="status"></p></div>` : ''}</form>
       ${
@@ -86,7 +94,7 @@
       if (guests) form.names = guests.map(L.line).join('\n');
       if (prizes)
         form.rounds = prizes.map((list, i) => ({
-          ...(form.rounds[i] || { game: E.GAMES[0], slow: false }),
+          ...(form.rounds[i] || { game: E.GAMES[0], slow: false, demo: false }),
           text: list.join('\n'),
         }));
       const n = [guests ? guests.length : 0, prizes ? prizes.flat().length : 0, prizes ? prizes.length : 0];
@@ -100,7 +108,12 @@
   function render(m) {
     const none = !!m.empty,
       open = none || m.d.phase === 'lobby',
-      now = JSON.stringify([T.lang, none, open, none ? 0 : [m.d.phones, m.d.rounds, m.d.quiz, m.d.guests.map(L.line)]]);
+      now = JSON.stringify([
+        T.lang,
+        none,
+        open,
+        none ? 0 : [m.d.phones, m.d.rounds, m.d.dummy, m.d.quiz, m.d.guests.map(L.line)],
+      ]);
     if (now === key) return;
     if (waiting) {
       waiting = false;
@@ -113,12 +126,14 @@
     form = none
       ? {
           phones: false,
+          dummy: E.dummyLines(E.dummies(), T.two),
           names: '',
           rounds: blank().map((r) => ({ ...r, text: '' })),
           quiz: { ask: '', unit: '', answer: '' },
         }
       : {
           phones: m.d.phones,
+          dummy: E.dummyLines(m.d.dummy, T.two),
           names: m.d.guests.map(L.line).join('\n'),
           rounds: m.d.rounds.map((r) => ({ ...r, text: r.prizes.join('\n') })),
           quiz: { ...m.d.quiz, answer: m.d.quiz.ask ? m.d.quiz.answer : '' },
@@ -157,7 +172,7 @@
       if (!b || !('drop' in b.dataset || 'more' in b.dataset)) return;
       read();
       if ('drop' in b.dataset) form.rounds.splice(+b.dataset.drop, 1);
-      else form.rounds.push({ game: E.GAMES[0], slow: false, text: '' });
+      else form.rounds.push({ game: E.GAMES[0], slow: false, demo: false, text: '' });
       redraw();
     });
     el.addEventListener('submit', (e) => {
@@ -172,7 +187,7 @@
       }
       read();
       const guests = L.guests(form.names),
-        rounds = form.rounds.map((r) => ({ game: r.game, slow: r.slow, prizes: L.prizes(r.text) })),
+        rounds = form.rounds.map((r) => ({ game: r.game, slow: r.slow, demo: r.demo, prizes: L.prizes(r.text) })),
         asks = E.asks(rounds);
       if (
         !guests.length ||
@@ -198,6 +213,7 @@
           guests,
           rounds,
           phones: form.phones,
+          dummy: L.prizes(form.dummy),
           quiz: { ...form.quiz, answer: +form.quiz.answer || 0 },
         })
       ) {

@@ -26,9 +26,10 @@ const practise =
     await skip(p, 31500);
     assert.equal(await phase(p), 'closed');
     assert.equal(await p.locator('#coach .main').count(), 0, 'first the names');
-    await skip(p, 8000);
-    await main();
+    await skip(p, 9500);
     assert.equal(await phase(p), 'winners');
+    await skip(p, 3100);
+    await main(); // the presenter waits for it
     await p.click('[data-c=again]');
     await main();
     await skip(p, 45200);

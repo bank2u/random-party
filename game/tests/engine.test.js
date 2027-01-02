@@ -151,11 +151,11 @@ for (const game of E.GAMES)
     }
   });
 
-test('a practice is the whole game and changes nothing', () => {
+test('a demonstration is the whole round with dummy prizes, and changes nothing', () => {
   for (const game of E.GAMES)
     for (let seed = 1; seed <= 10; seed++) {
       const rng = seeded(seed),
-        s = party(40, [game, game], [4, 4]),
+        s = party(40, [game, game], [4, 4], { dummy: ['Nothing', ' ', 'Air'] }),
         rehearse = () => E.act(s, { type: 'next', demo: true }, rng);
       assert.equal(rehearse(), false, 'not in the lobby');
       next(s, rng);
@@ -169,11 +169,20 @@ test('a practice is the whole game and changes nothing', () => {
           if (s.phase === 'intro') return;
           for (const v of [E.view(s), E.show(E.view(s)), E.mine(s, 2).v]) assert.equal(v.demo, true);
           assert.ok(!JSON.stringify([E.view(s), E.mine(s, 2)]).includes('How many?'), 'the real question stays secret');
+          assert.deepEqual(E.view(s).prizes, ['Nothing', 'Air'], 'no real prize is named');
+          assert.equal(won(s).length, 0);
+          if (s.phase === 'settled')
+            assert.deepEqual(
+              E.view(s)
+                .winners.map((w) => w.prize)
+                .sort(),
+              ['Air', 'Nothing'],
+            );
         },
         () => s.phase === 'intro',
       );
       // two at least: Odd ones in can end with its first question
-      assert.ok(seen.size >= 2 && !seen.has('winners'), [...seen].join());
+      assert.ok(seen.size >= 4 && seen.has('winners') && seen.has('settled'), [...seen].join());
       assert.equal(s.r, 0);
       assert.equal(won(s).length, 0);
       assert.equal(E.view(s).demo, false);
@@ -186,11 +195,202 @@ test('a practice is the whole game and changes nothing', () => {
     }
 });
 
-test('no practice when there is a prize for everyone', () => {
+test('a planned demonstration comes first, then the same round for real, and winners of it still play', () => {
+  for (const game of E.GAMES) {
+    const rng = seeded(3),
+      s = party(20, [game, game, game], [4, 4, 4]),
+      plan = (round, demo) => E.act(s, { type: 'plan', round, demo }, rng),
+      order = [];
+    assert.ok(plan(0, true) && plan(2, true));
+    assert.equal(E.desk(s).demoNext, true);
+    play(s, rng, () => {
+      const k = `${s.r + 1}${s.g && s.g.demo ? 'demo' : ''}`;
+      if (order[order.length - 1] !== k && s.phase !== 'lobby') order.push(k);
+      if (s.g && s.g.demo) {
+        assert.equal(plan(s.r, false), false, 'not any more');
+        assert.equal(E.act(s, { type: 'dummy', prizes: ['x'] }, rng), false);
+        if (s.phase === 'settled') assert.equal(E.act(s, { type: 'redraw', id: s.g.winners[0].id }, rng), false);
+      }
+      if (s.phase === 'intro' && !s.g.demo) assert.equal(s.g.pool.length, 20 - 4 * s.r);
+    });
+    assert.deepEqual(order, ['1demo', '1', '2', '3demo', '3']);
+    assert.equal(won(s).length, 12);
+  }
+});
+
+test('a planned demonstration is left out when there is a prize for everyone', () => {
+  const s = party(4, ['sell'], [5]);
+  s.rounds[0].demo = true;
+  assert.equal(E.desk(s).demoNext, false);
+  next(s, Math.random);
+  assert.equal(E.view(s).demo, false);
+});
+
+test('no demonstration when there is a prize for everyone', () => {
   const s = party(4, ['sell'], [5]);
   next(s, Math.random);
   assert.equal(E.desk(s).practice, null);
   assert.equal(E.act(s, { type: 'next', demo: true }, Math.random), false);
+});
+
+/* ---- the show of the prizes ---- */
+/* a party of one game at the moment its winners are known. prizes: a number, or their names */
+const atWinners = (game, prizes, { seed = 5, people = 20, slow = false } = {}) => {
+  const rng = seeded(seed),
+    list = Array.isArray(prizes) ? prizes : null,
+    s = party(people, [game], [list ? list.length : prizes]);
+  if (list) s.rounds[0].prizes = list;
+  s.rounds[0].slow = slow;
+  play(s, rng, null, () => s.phase === 'winners');
+  assert.equal(s.phase, 'winners');
+  return [s, rng];
+};
+/* plays it to the end: [[part, how long]], and who won in what order. At every moment the pages know only what is open */
+const watch = (s, rng) => {
+  const seen = [],
+    order = [];
+  for (let i = 0; i < 900 && s.phase === 'winners'; i++) {
+    const v = E.view(s),
+      { winners, at, turn } = v,
+      ids = winners.map((w) => w.id),
+      rising = (list) => assert.deepEqual(list, list.slice().sort((a, b) => a - b), 'the order says nothing'); // prettier-ignore
+    rising(ids);
+    for (const w of winners) {
+      assert.ok(w.prize || w.mark === undefined);
+      assert.deepEqual(E.mine(s, w.id).w, { prize: w.prize });
+    }
+    assert.ok(!/shown|opensAt/.test(JSON.stringify([v, E.show(v), E.desk(s)])));
+    if (at === 'ask') {
+      assert.deepEqual(Object.keys(turn).sort(), ['k', 'many', 'of', 'prize'], 'the prize is told, not whose it is');
+      assert.ok(!winners.some((w) => w.prize === turn.prize));
+    }
+    if (at === 'open') {
+      rising(turn.ids);
+      assert.equal(turn.ids.length, turn.many);
+      for (const id of turn.ids) assert.equal(plain(winners.find((w) => w.id === id).prize), plain(turn.prize));
+    }
+    const name = at + (turn ? turn.k : '');
+    if (!seen.length || seen[seen.length - 1][0] !== name) {
+      seen.push([name, 0]);
+      if (at === 'open') order.push(...turn.ids);
+    }
+    seen[seen.length - 1][1]++;
+    const todo = E.step(s);
+    assert.equal(E.moving(s), !todo);
+    if (todo) next(s, rng);
+    else E.tick(s, 100, rng);
+  }
+  assert.equal(s.phase, 'settled');
+  return [seen, order];
+};
+const plain = (x) => x.trim().toLowerCase();
+const parts = (seen) => seen.map((x) => x[0]);
+
+for (const game of E.GAMES)
+  test(`${game}: the presenter waits for the host, then the prizes open one by one`, () => {
+    const [s, rng] = atWinners(game, 2);
+    assert.deepEqual([E.view(s).at, E.step(s)], ['who', null]);
+    E.tick(s, 3000, rng);
+    E.tick(s, 60000, rng);
+    assert.deepEqual([E.view(s).at, E.step(s)], ['host', 'present']);
+    const [seen] = watch(s, rng);
+    assert.deepEqual(parts(seen), ['host', 'ask1', 'open1', 'ask2', 'open2']);
+    assert.ok(
+      seen.slice(1).every((x) => x[1] >= 15),
+      'each can be read',
+    );
+    assert.equal(won(s).length, 2);
+    // the big prizes: the host starts each one
+    const [big, r2] = atWinners(game, 2, { slow: true });
+    E.tick(big, 3000, r2);
+    next(big, r2);
+    assert.equal(E.step(big), null);
+    for (const ms of [1000, 2000, 60000]) E.tick(big, ms, r2);
+    assert.deepEqual([E.view(big).at, big.g.shown, E.step(big)], ['open', 1, 'open']);
+    next(big, r2);
+    assert.equal(E.view(big).at, 'ask');
+    E.tick(big, 3000, r2);
+    assert.deepEqual([big.g.shown, E.step(big)], [2, 'settle']);
+    // who is next is not the one who stands next
+    const firsts = new Set();
+    for (let seed = 1; seed <= 12; seed++) {
+      const [s, rng] = atWinners(game, 5, { seed }),
+        ids = E.view(s).winners.map((w) => w.id),
+        [seen, order] = watch(s, rng);
+      firsts.add(ids.indexOf(order[0]));
+      assert.ok(seen.reduce((n, x) => n + x[1], 0) < 360, 'half a minute for five');
+    }
+    assert.ok(firsts.size > 2);
+  });
+
+test('the same prize more than once goes out in one turn', () => {
+  const game = E.GAMES[0],
+    run = (prizes, more) => {
+      const [s, rng] = atWinners(game, prizes, more),
+        same = E.view(s).same,
+        [seen, order] = watch(s, rng);
+      assert.equal(new Set(order).size, prizes.length);
+      assert.equal(new Set(won(s).map((p) => p.won.prize)).size, prizes.length, 'every piece has its owner');
+      return [parts(seen).slice(2), same, seen];
+    };
+  // everyone gets the same: nothing to ask
+  const [all, same, seen] = run(Array(5).fill('Voucher|บัตรกำนัล'));
+  assert.deepEqual([all, same], [['open1'], true]);
+  assert.ok(seen[2][1] >= 40, 'five names take longer to read');
+  // some are the same, however they are typed and wherever they stand in the list
+  const mixed = ['Voucher', 'Umbrella', 'voucher ', 'Lamp', 'VOUCHER'];
+  assert.deepEqual(run(mixed).slice(0, 2), [['ask1', 'open1', 'ask2', 'open2', 'ask3', 'open3'], false]);
+  const [s, rng] = atWinners(game, mixed);
+  E.tick(s, 3000, rng);
+  next(s, rng);
+  assert.deepEqual(E.view(s).turn, { k: 1, of: 3, many: 3, prize: 'Voucher' });
+  // one at a time by the host: one press for each kind
+  const [big, r2] = atWinners(game, ['A', 'A', 'B'], { slow: true });
+  E.tick(big, 3000, r2);
+  next(big, r2);
+  E.tick(big, 3000, r2);
+  assert.deepEqual([big.g.shown, E.step(big)], [2, 'open']);
+  // a single prize is asked for, as always
+  assert.deepEqual(run(['Voucher']).slice(0, 2), [['ask1', 'open1'], false]);
+  assert.deepEqual(E.kinds(mixed), [['Voucher', 3], ['Umbrella', 1], ['Lamp', 1]]); // prettier-ignore
+});
+
+test('a winner who is marked absent and not replaced keeps the name, and nobody left means no show', () => {
+  for (const game of E.GAMES) {
+    const [s, rng] = atWinners(game, 3),
+      { id } = E.view(s).winners[1];
+    assert.ok(E.act(s, { type: 'here', id, on: false }, rng));
+    assert.ok(E.view(s).names[id]);
+    const none = party(3, [game, game], [3, 2]);
+    play(
+      none,
+      rng,
+      () => assert.ok(!(none.r === 1 && none.phase === 'winners'), 'there is nobody to show'),
+      () => none.r === 1 && none.phase === 'settled',
+    );
+    assert.deepEqual([none.phase, none.g.winners.length], ['settled', 0]);
+  }
+});
+
+test('an absent winner can be replaced at any moment of the show', () => {
+  for (const game of E.GAMES)
+    for (const prizes of [3, ['A', 'A', 'B'], ['A', 'A', 'A']])
+      for (const at of ['who', 'host', 'ask', 'open']) {
+        if (at === 'ask' && prizes[2] === 'A') continue;
+        const [s, rng] = atWinners(game, prizes);
+        for (let i = 0; i < 900 && E.view(s).at !== at; i++) E.step(s) ? next(s, rng) : E.tick(s, 100, rng);
+        const v = E.view(s),
+          gone = v.turn && v.turn.ids ? v.turn.ids[0] : v.winners[0].id;
+        assert.ok(E.act(s, { type: 'redraw', id: gone }, rng));
+        const now = E.view(s);
+        assert.ok(!now.winners.some((w) => w.id === gone));
+        if (at === 'open') {
+          assert.ok(!now.turn.ids.includes(gone) && now.turn.ids.length === v.turn.many);
+          for (const id of now.turn.ids) assert.ok(now.winners.find((w) => w.id === id).prize);
+        }
+        for (let i = 0; i < 900 && s.phase !== 'settled'; i++) E.step(s) ? next(s, rng) : E.tick(s, 100, rng);
+        assert.equal(won(s).length, 3);
+      }
 });
 
 test('redraw replaces an absent winner', () => {
@@ -332,8 +532,8 @@ test('every word is used, and every word asked for exists', () => {
     for (const k of [...Object.keys(time), ...read(`games/${g}/rules.js`).matchAll(/phase = '(\w+)'/g)].flat())
       used.add(`${g}_say_${k}`).add(`${g}_tip_${k}`);
   }
-  for (const k of ['round', 'lock', 'winners', 'present', 'open', 'settle', 'end']) used.add('do_' + k);
-  for (const k of ['lobby', 'intro', 'winners', 'slow', 'who', 'host', 'one', 'settled', 'end'])
+  for (const k of ['round', 'lock', 'present', 'open', 'settle', 'end']) used.add('do_' + k);
+  for (const k of ['lobby', 'intro', 'slow', 'who', 'host', 'same', 'one', 'settled', 'end'])
     used.add('say_' + k).add('tip_' + k);
   for (const k of ['all', 'todo', 'lost', 'absent', 'here', 'wait']) used.add('filter_' + k);
   for (const k of ['on', 'off', 'none', 'wait']) used.add('signal_' + k);
@@ -475,4 +675,25 @@ test('the page for guests uses nothing that an older phone does not know', () =>
         found.push(`${f}:${i + 1} dvh without vh before it`);
     }
   assert.deepEqual(found, []);
+});
+
+test('no demonstration from an intro that has a prize for everyone in it, also when a guest was added since', () => {
+  const s = party(1, ['minority'], [1]);
+  next(s, Math.random);
+  E.act(s, { type: 'add', name: 'Late' }, Math.random);
+  assert.equal(E.desk(s).practice, null);
+});
+
+test('dummy prizes: what the host typed stays in both languages, and an empty list means ours', () => {
+  const s = party(5, ['sell'], [1]),
+    set = (...prizes) => E.act(s, { type: 'dummy', prizes }, Math.random);
+  set('Mug|แก้ว', ' | ', '');
+  assert.deepEqual(s.dummy, ['Mug|แก้ว']);
+  assert.equal(
+    E.dummyLines(s.dummy, (x) => x.split('|')[1]),
+    'Mug|แก้ว',
+  );
+  set('');
+  assert.equal(s.dummy.length, 3);
+  assert.ok(!E.dummyLines(s.dummy, (x) => x.split('|')[1]).includes('|'));
 });

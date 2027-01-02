@@ -29,7 +29,8 @@
     return clocks.get(owner);
   }
   const read = (c) => performance.now() - c.from;
-  function run(owner, node, msg, paused) {
+  /* then: what stands there once the clock hides */
+  function run(owner, node, msg, paused, then = HIDDEN) {
     const c = clock(owner);
     if (c.msg !== msg) {
       // the first message starts it, and later ones only mend it, so that the network cannot make it jump
@@ -39,21 +40,23 @@
     }
     c.paused = paused;
     c.node = node;
+    c.then = then;
     c.on = true;
     if (!c.loop) step(c);
   }
   /* 30 pictures a second, which looks the same as 60. Once the clock hides there is nothing to draw, so the phone rests */
   function step(c, now) {
     c.loop = false;
-    if (!c.on || !c.node || c.paused) return;
-    const ms = read(c),
+    if (!c.on || !c.node) return;
+    const ms = c.paused ? c.msg.ran : read(c),
       seen = ms < rules.seen;
     if (!seen || !now || now - c.drew > 25) {
-      const text = seen ? secs(Math.max(0, ms)) : HIDDEN;
+      const text = seen ? secs(Math.max(0, ms)) : c.then;
       if (c.node.textContent !== text) c.node.textContent = text;
+      if (c.then !== HIDDEN && c.node.classList.contains('ask') === seen) c.node.classList.toggle('ask', !seen); // words are smaller
       c.drew = now || 0;
     }
-    if (!seen) return;
+    if (!seen || c.paused) return;
     c.loop = true;
     requestAnimationFrame((at) => step(c, at));
   }
@@ -130,10 +133,12 @@
     },
     live(v, m, { $, put, stage, svg }) {
       const halt = $('.halt');
-      if (v.phase === 'run') run(stage, halt && $('.watch2'), m.v, v.paused);
+      if (v.phase === 'run') run(stage, halt && $('.watch2'), m.v, v.paused, t('stop_phone_pressToStop'));
       else rest(stage);
-      if (halt)
-        put('.halt strong', read(clock(stage)) < rules.seen ? t('stop_phone_tapToStop') : t('stop_phone_keepCounting'));
+      if (halt) {
+        const seen = v.phase !== 'run' || read(clock(stage)) < rules.seen;
+        put('.halt strong', seen ? t('stop_phone_tapToStop') : t('stop_phone_keepCounting'));
+      }
       if (v.phase !== 'times' || v.lean) return;
       put('.closing2', now(v));
       put('.still2', v.cutDone ? '' : t('leftFor', v.in, v.n));

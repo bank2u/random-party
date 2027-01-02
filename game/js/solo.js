@@ -137,18 +137,19 @@
     /* prizes that open one by one, the same moments as on the big screen: `oneByOne` in js/screen.js */
     function turn(hero) {
       const ids = (list) => first(list.map((w) => w.id)),
-        n = v.winners.length;
+        size = (text, most, h) => root.Screen.room(text, most, 320, h);
       if (v.at === 'who') {
         const [line, more] = root.Screen.theyWin(v);
         return `<div class="title2"><h1>${line}</h1><p class="lead">${more}</p></div>${heads(ids(v.winners), 'happy', true)}`;
       }
-      if (v.at === 'host') return presents('wait', t('prizesNext'), n > 1 ? t('whoGetsWhich') : '');
+      if (v.at === 'host') return presents('wait', ...root.Screen.prizesNext(v));
       if (hero || !v.turn) return ''; // the whole phone is about this guest
-      const prize = T.two(v.turn.prize),
-        size = (text, most, h) => root.Screen.room(text, most, 320, h);
+      const prize = T.two(v.turn.prize);
       if (v.at === 'ask')
-        return `<div class="plate2"><p>${root.Screen.nth(v)}</p><b style="--fs:${size(prize, 40, 110)}">${esc(prize)}</b></div>${heads(ids(v.winners.filter((w) => !w.prize)), 'nervous', true)}`;
-      const w = v.winners.find((x) => x.id === v.turn.id),
+        return `<div class="plate2 ${root.Screen.every(v) ? 'every' : ''}"><p>${root.Screen.nth(v)}</p><b style="--fs:${size(prize, 40, 110)}">${esc(prize)}</b></div>${heads(ids(v.winners.filter((w) => !w.prize)), 'nervous', true)}`;
+      if (v.turn.many > 1)
+        return `<div class="title2"><p class="lead">${t('congratsAll', v.turn.many)}</p><h1 style="--fs:${size(prize, 44, 110)}">${esc(prize)}</h1></div>${heads(first(v.turn.ids), 'happy', true)}`;
+      const w = v.winners.find((x) => x.id === v.turn.ids[0]),
         who = v.names[w.id] || '';
       return `<div class="poster2"><p>${t('congrats')}</p><h1 style="--fs:${size(who, 72, 100)}">${esc(who)}</h1><div>${root.Cast.svg(w.id, 'happy', true)}</div><section><b style="--fs:${size(prize, 36, 90)}">${esc(prize)}</b>${how(w) ? `<small>${esc(how(w))}</small>` : ''}</section></div>`;
     }
@@ -160,29 +161,18 @@
       if (v.lean) return '';
       if (p === 'lobby') return `<p class="lead"><strong class="n">${v.here}</strong> ${t('guestsHere')}</p>`;
       if (p === 'intro')
-        return `<div class="poster"><p>${t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${v.prizes.map((x) => `<li>${gift(x)}</li>`).join('')}</ul>`;
+        return `<div class="poster"><p>${v.demo ? t('practiceNote') : t('round', v.r + 1, v.rounds)}</p><h1 style="--fs:${fit(t(v.game + '_name'), 64, 345, 600)}">${t(v.game + '_name')}</h1><p class="lead">${t(v.game + '_how')}</p></div>${view().phone.demo(kit)}<ul class="gifts2" aria-label="${t('prizesTonight')}">${root.Screen.gifts(
+          v.prizes,
+        )
+          .map((x) => `<li>${esc(x)}</li>`)
+          .join('')}</ul>`;
       if (v.at) return turn(hero);
-      if (OVER.includes(p)) {
-        const open = v.winners.filter((w) => w.prize),
-          each = v.slow && p === 'winners',
-          now = each ? open[open.length - 1] : null,
-          rest = v.winners.filter((w) => !w.prize);
+      if (p === 'settled') {
         const list = v.winners
-          .filter((w) => w.prize && w !== now && !(hero && w.id === m.id))
-          .map((w) => {
-            return row(w.id, gift(w.prize), how(w));
-          })
+          .filter((w) => !(hero && w.id === m.id))
+          .map((w) => row(w.id, v.same ? '' : gift(w.prize), how(w)))
           .join('');
-        return (
-          (hero ? '' : `<h2>${t('winners')}</h2>`) +
-          (each && !(hero && now && now.id === m.id)
-            ? `<div class="spot" data-at="${open.length}">${now ? `${root.Cast.svg(now.id, 'happy', true)}<b>${name(now.id)}</b><strong>${gift(now.prize)}</strong>${how(now) ? `<small>${esc(how(now))}</small>` : ''}` : '<strong class="ask1">?</strong>'}</div>`
-            : '') +
-          (each && rest.length
-            ? `<p class="lead">${t('stillShut', rest.length)}</p>${swarm(rest.map((w) => w.id))}`
-            : '') +
-          (list ? `<ul class="luck">${list}</ul>` : '')
-        );
+        return `${hero ? '' : `<h2>${t('winners')}</h2>${v.same ? `<p class="lead">${gift(v.winners[0].prize)}</p>` : ''}`}${list ? `<ul class="luck">${list}</ul>` : ''}`;
       }
       return `${hero ? '' : presents('cheer', t('say_end'))}<h2>${t('allWinners')}</h2><ul class="luck">${v.taken
         .filter((w) => !(hero && w.id === m.id))
@@ -196,7 +186,7 @@
       const p = v.phase,
         own = soon() ? 'full' : playing() && playing().shape(v, m);
       if (own) return own;
-      if (v.at && !(v.turn && v.turn.id === m.id)) return 'watch'; // only the winner of this prize has the whole phone
+      if (v.at && !(v.turn && (v.turn.ids || []).includes(m.id))) return 'watch'; // only the winner of this prize has the whole phone
       return v.lean || p === 'lobby' || (OVER.includes(p) && m.w) || (p === 'end' && m.won) ? 'hero' : 'watch';
     }
 
@@ -227,16 +217,22 @@
       if (!m.p.here && !m.won) return ['idle', '', t('notHere')];
       if (OVER.includes(p) && m.w) {
         const prize = m.w.prize && gift(m.w.prize);
-        if (prize && shape === 'watch') return ['happy', 'gold', `${t('youWon')} ${prize}`, t('cheer')];
+        if (prize && shape === 'watch')
+          return ['happy', 'gold', `${t('youWon')} ${prize}`, t(m.v.demo ? 'demoNoPrize' : 'cheer')];
         return prize
           ? [
               'happy',
               'gold',
-              t('gotIt'),
+              t(m.v.demo ? 'youWinDemo' : 'gotIt'),
               '',
-              got(m.w.prize, p === 'settled' ? t('collect') : v.lean ? '' : t('holdUp')),
+              got(m.w.prize, m.v.demo ? t('demoNoPrize') : p === 'settled' ? t('collect') : v.lean ? '' : t('holdUp')),
             ]
-          : ['happy', 'gold', t('youWin'), v.lean ? t('prizeOpensOnScreen') : t('prizeOpensSoon')];
+          : [
+              'happy',
+              'gold',
+              t(m.v.demo ? 'youWinDemo' : 'youWin'),
+              v.lean ? t('prizeOpensOnScreen') : t('prizeOpensSoon'),
+            ];
       }
       if (m.won && shape === 'hero' && (p === 'end' || p === 'settled'))
         return ['happy', 'gold', t('gotIt'), '', got(m.won, t('collect'))];
@@ -335,6 +331,7 @@
         shape,
         !!v.lean,
         v.phase === 'lobby' && !v.lean && v.pool.join(),
+        !!m.v.demo,
         v.winners && !v.lean && JSON.stringify([v.winners, v.at]),
       ].join('|');
       let fresh = now !== key;
@@ -350,7 +347,7 @@
         stage.classList.remove('many');
         stage.scrollTop = 0;
         hide(stage, !stage.firstChild);
-        if (v.at === 'ask') {
+        if (v.at === 'ask' && !root.Screen.every(v)) {
           const list = [...stage.querySelectorAll('.heads li')];
           hop(
             list[0],
@@ -392,19 +389,8 @@
       if (el.dataset.tone !== tone) el.dataset.tone = tone;
       {
         const own = playing() && playing().ground && playing().ground(v),
-          // the winners stand on the colour of their game, also on the phone of a guest who is out: only the lower part is dark
-          over = OVER.includes(v.phase),
-          game = over && view().screen.ground(v),
-          g =
-            v.lean && (mood === 'out' || over)
-              ? 'ink'
-              : v.at
-                ? ground(v)
-                : over
-                  ? game === 'ink'
-                    ? 'sky'
-                    : game
-                  : own || ground(v);
+          over = OVER.includes(v.phase), // the winners, also on the phone of a guest who is out: only the lower part is dark
+          g = v.lean && (mood === 'out' || over) ? 'ink' : over ? ground(v) : own || ground(v);
         if (el.dataset.ground !== g) el.dataset.ground = g;
       }
       {

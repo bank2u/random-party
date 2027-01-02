@@ -29,7 +29,7 @@
         <div class="drive"><button id="pause" class="btn"><span></span><kbd>P</kbd></button><button id="more" class="btn"><span>${t('addSeconds')}</span><kbd>T</kbd></button><button id="practice" class="btn" hidden></button><button id="go" class="btn main"><span></span><kbd>Space</kbd></button></div></div>
       <div class="desk"><div class="tabs" role="tablist">${['guests', 'prizes', 'history'].map((k) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t(k)}</button>`).join('')}</div>
       <div class="pane" data-pane="guests"><div class="filter" role="group"></div><input id="find" type="search" placeholder="${t('find')}" aria-label="${t('find')}" value="${esc(find)}"><div class="chosen"></div><ul class="people"></ul><form id="add"><input id="newname" maxlength="40" placeholder="${t('newName')}" aria-label="${t('newName')}"><button class="btn">${t('addGuest')}</button></form></div>
-      <div class="pane" data-pane="prizes"><form class="quiz"></form><ul class="gifts"></ul></div><div class="pane" data-pane="history"><ul class="log"></ul></div></div></div><dialog id="ready" aria-labelledby="readyH"><h2 id="readyH">${t('readyTitle')}</h2><div></div><small>${t('readyLocked')}</small><button class="btn" value="no" autofocus>${t('notNow')}</button><button class="btn main" value="yes">${t('do_round', 1)}</button></dialog>`;
+      <div class="pane" data-pane="prizes"><form class="quiz"></form><form class="quiz dummy"></form><ul class="gifts"></ul></div><div class="pane" data-pane="history"><ul class="log"></ul></div></div></div><dialog id="ready" aria-labelledby="readyH"><h2 id="readyH">${t('readyTitle')}</h2><div></div><small>${t('readyLocked')}</small><button class="btn" value="no" autofocus>${t('notNow')}</button><button class="btn main" value="yes">${t('do_round', 1)}</button></dialog>`;
     peek = opts.preview ? root.Solo.make($('.phone1'), null, false) : null;
     show();
   }
@@ -61,7 +61,7 @@
     }
     const here = s.guests.filter((p) => p.here),
       wait = here.filter((p) => ['wait', 'off'].includes(signal(p)));
-    once('ready', [here.length, s.guests.length, wait.map((p) => p.name)], () => {
+    once('ready', [s.demoNext, here.length, s.guests.length, wait.map((p) => p.name)], () => {
       $('#ready div').innerHTML = `<p><b>${esc(t('readyHere', here.length, s.guests.length))}</b></p><p>${
         wait.length
           ? `<b>${esc(t('readyPhones', wait.length))}</b><span>${wait
@@ -71,24 +71,27 @@
           : esc(t('readyAll'))
       }</p>`;
       $('#ready .main').disabled = !here.length;
+      $('#ready .main').textContent = t(s.demoNext ? 'do_demo' : 'do_round', 1);
     });
   }
 
   function doing() {
     const todo = s.todo;
     if (!todo) return s.phase === 'end' ? t('do_done') : t('do_wait');
-    if (todo === 'round') return t('do_round', s.r + 2);
+    if (todo === 'round') return t(s.demoNext ? 'do_demo' : 'do_round', s.r + 2);
+    if (todo === 'real') return t('do_real', s.r + 1);
     const game = playing(s.view);
     return t((game && game.button && game.button(todo, s.view)) || T.of(s.view.game, 'do_' + todo));
   }
   /* with no big screen the host is the voice of the show: what to say now, and what is happening on the phones */
   function cue(v) {
     const p = v.phase;
+    if (v.demo && p === 'settled') return [t('say_demoOver'), t('demoNoPrize')];
     if (!s.phones && s.r >= 0 && p !== 'end') return [t(v.game + '_name'), t(v.game + '_how')]; // the big screen does the talking
     const game = playing(v);
     const [k, ...a] = (game && game.say && game.say(v)) || [
-      p === 'winners' && (v.slow || v.one)
-        ? { who: 'say_who', host: 'say_host' }[v.at] || (v.slow ? 'say_slow' : 'say_one')
+      p === 'winners'
+        ? { who: 'say_who', host: 'say_host' }[v.at] || (v.same ? 'say_same' : v.slow ? 'say_slow' : 'say_one')
         : T.of(v.game, 'say_' + p),
       ...(p === 'intro' ? [t(v.game + '_how')] : []),
     ];
@@ -149,7 +152,7 @@
     pa.disabled = s.phase === 'lobby' || s.phase === 'end';
     // takes the place of the extra seconds. When a practice has run its course, the main button ends it
     const pr = todo === 'real' ? null : s.practice,
-      pw = pr ? t(pr === 'end' ? 'do_real' : 'practiceGo') : '';
+      pw = pr ? t(pr === 'end' ? 'demoSkip' : 'practiceGo') : '';
     if ($('#practice').textContent !== pw) $('#practice').textContent = pw;
     $('#practice').hidden = !pr;
     $('#practice').disabled = s.paused;
@@ -160,7 +163,7 @@
     const where =
         s.phase === 'end' || s.r < 0
           ? ''
-          : `${t('round', s.r + 1, s.rounds.length)}  ${s.phones ? t(v.game + '_name') : ''}${v.demo ? ` · ${t('practiceNote')}` : ''}`,
+          : `${v.demo ? t('practiceNote') + ' · ' : ''}${t('round', s.r + 1, s.rounds.length)}  ${s.phones ? t(v.game + '_name') : ''}`,
       // the words after the next press, when they do not depend on what the guests do, so the host can read ahead
       after = playing(v) && playing(v).then[s.phase],
       then = s.phones && after ? cue({ ...v, phase: after })[0] : '';
@@ -177,13 +180,19 @@
         ? `<b>${esc(t('lostNow', lost.length, lost.slice(0, 6).join(', ') + (lost.length > 6 ? ` +${lost.length - 6}` : '')))}</b> ${esc(t('lostNow_rule'))}${s.phase === 'intro' ? '' : ` ${esc(t(g.endsAt ? 'lostNow_more' : 'lostNow_wait'))}`}`
         : '';
     });
-    once('rounds', [s.r, s.phase === 'end', s.rounds], () => {
+    once('rounds', [s.r, s.phase === 'end', !!v.demo, s.rounds], () => {
+      const on = document.activeElement,
+        had =
+          $('.rounds').contains(on) &&
+          (on.dataset.plan ? `[data-plan="${on.dataset.plan}"]` : `[data-round="${on.dataset.round}"]`);
       $('.rounds').innerHTML = s.rounds
         .map(
           (r, i) =>
-            `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${E.GAMES.map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k + '_name')}</option>`).join('')}</select>` : `<span>${t(r.game + '_name')}</span>`}<small>${t('prizeCount', r.prizes.length)}</small>${i === s.r && s.phase !== 'end' ? `<p>${r.prizes.map((x) => esc(T.two(x))).join(', ')}</p>` : ''}</li>`,
+            `<li class="${i < s.r || s.phase === 'end' ? 'past' : i === s.r ? 'now' : ''}"><b>${i + 1}</b>${i > s.r ? `<select data-round="${i}" aria-label="${t('round', i + 1, s.rounds.length)}">${E.GAMES.map((k) => `<option value="${k}" ${k === r.game ? 'selected' : ''}>${t(k + '_name')}</option>`).join('')}</select>` : `<span>${t(r.game + '_name')}</span>`}<small>${t('prizeCount', r.prizes.length)}</small>${i > s.r ? `<label><input type="checkbox" data-plan="${i}" ${r.demo ? 'checked' : ''}> ${t('demoFirst')}</label>` : i === s.r && v.demo ? `<em>${t('practice')}</em>` : ''}${i === s.r && s.phase !== 'end' ? `<p>${root.Screen.gifts(r.prizes).map(esc).join(', ')}</p>` : ''}</li>`,
         )
         .join('');
+      const again = had && $('.rounds').querySelector(had);
+      if (again) again.focus({ preventScroll: true }); // or the next Space would press the main button
     });
     const alive = v.alive || [],
       acted = playing(v) ? playing(v).acted(v, g) : null;
@@ -226,10 +235,7 @@
                 : '') +
               (part && part[1] === alive.length && v.left != null
                 ? ''
-                : cell(
-                    'count_in',
-                    `${alive.length}${v.demo ? '' : `<small class="own"> ${t('forPrizes', v.n)}</small>`}`,
-                  ));
+                : cell('count_in', `${alive.length}<small class="own"> ${t('forPrizes', v.n)}</small>`));
       },
     );
     tick();
@@ -276,7 +282,7 @@
     if (p) {
       const b = (a, label, x) =>
           `<button class="btn" data-do="${a}" ${x || ''} ${s.paused && !['here', 'qr', 'board'].includes(a) ? 'disabled' : ''}>${label}</button>`,
-        won = v.winners && v.winners.some((w) => w.id === me) && !(p.won && p.got),
+        won = v.winners && !v.demo && v.winners.some((w) => w.id === me) && !(p.won && p.got),
         play = playing(v) ? playing(v).playFor(me, v, g, { button: b, esc }) : '';
       const html =
         `<b>${esc(p.name)}</b><span>${[about(p), p.here ? t('signal_' + signal(p)) : ''].filter(Boolean).map(esc).join(' · ')}</span>` +
@@ -296,6 +302,11 @@
       $('.quiz').hidden = !E.asks(s.rounds);
       $('.quiz').innerHTML =
         `<h3>${t('quizTitle')}</h3>${f('quizAsk', 'ask', T.two(q.ask), 'maxlength="120"')}${f('quizAnswer', 'answer', q.answer, 'inputmode="numeric" maxlength="11"')}${f('quizUnit', 'unit', T.two(q.unit), 'maxlength="24"')}<p>${t('quizNote')}</p>`;
+    });
+    once('dummy', [s.dummy, !!v.demo], () => {
+      if (own) return;
+      $('.dummy').innerHTML =
+        `<h3>${t('dummyTitle')}</h3><textarea name="dummy" rows="3" aria-label="${t('dummyTitle')}" spellcheck="false" ${v.demo ? 'disabled' : ''}>${esc(E.dummyLines(s.dummy, T.two))}</textarea><p>${t('dummyHow')}</p>`;
     });
     const gifts = s.rounds.map((r, i) =>
       r.prizes.map((x, k) => {
@@ -409,6 +420,12 @@
     });
     el.addEventListener('change', (e) => {
       const x = e.target;
+      if (x.name === 'dummy') {
+        sig.dummy = ''; // shows what was kept of it
+        act({ type: 'dummy', prizes: x.value.split('\n') });
+        render(s, me);
+        return;
+      }
       if (x.closest('.quiz')) {
         const f = $('.quiz');
         own = true;
@@ -426,6 +443,7 @@
         return;
       }
       if (x.id === 'phones') act({ type: 'mode', phones: x.checked });
+      if (x.dataset.plan) act({ type: 'plan', round: +x.dataset.plan, demo: x.checked });
       if (x.dataset.round) act({ type: 'game', round: +x.dataset.round, game: x.value });
       if (x.dataset.got) act({ type: 'got', id: +x.dataset.got, on: x.checked });
     });

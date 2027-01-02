@@ -98,6 +98,9 @@
 .rounds li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:0 8px;min-height:44px;padding:2px 10px;border-radius:10px}
 .rounds .now{background:#fff;padding-block:8px}
 .rounds .past{color:var(--mute)}
+.rounds label{grid-column:2/-1;display:flex;align-items:center;gap:8px;min-height:36px;font-size:15px}
+.rounds em{grid-column:2/-1;font-style:normal;font-weight:600}
+.dummy textarea{grid-column:1/-1;width:100%;font:inherit}
 .rounds small{font-size:14px;color:var(--mute);white-space:nowrap}
 .rounds li>span{font-weight:600}
 .rounds .past>span{font-weight:500}

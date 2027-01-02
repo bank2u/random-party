@@ -36,5 +36,5 @@ A goat, in `js/presenter.js`. It is not a guest: nobody is ever dealt a goat. Th
 - Two short, slim arms with black hooves, in proportion to the body, as the owner asked. One holds the microphone, and both stay clear of the ears. No tail: it got in the way of that arm.
 - **Always the same colours**, with a red bow tie, a yellow microphone and an edge of white paper, so that it stands out from the guests on every ground.
 - Three poses: `talk`, `wait` (before a result) and `cheer`.
-- **When it comes**: waiting for guests, before the prizes, the end. **Never in the same picture as a winner**: the owner found it too close to them, and it took the eyes away. Not in the rules and not while lights go out either. The scene before the prizes belongs to games that open them one by one (`opens`), so far only Stop the clock. Never while a guest has something to press. Tests check both.
+- **When it comes**: waiting for guests, before the prizes, the end. **Never in the same picture as a winner**: the owner found it too close to them, and it took the eyes away. Not in the rules and not while lights go out either. Never while a guest has something to press. Tests check both.
 - With a big screen it is only there, so that guests look up. Without one it is on the phones. While they wait for the first round a phone shows the guest's own character alone.

@@ -12,7 +12,7 @@ import '../games/stop/rules.js';
 const E = globalThis.Engine,
   MOVES = Object.values(globalThis.Games.rules).flatMap((g) => Object.keys(g.moves)),
   PHONE = MOVES,
-  HOST = ['next', 'pause', 'more', 'mode', 'game', 'add', 'here', 'got', 'quiz', 'redraw', ...MOVES];
+  HOST = ['next', 'pause', 'more', 'mode', 'game', 'plan', 'dummy', 'add', 'here', 'got', 'quiz', 'redraw', ...MOVES];
 const CHECKIN = ['here', 'add']; // the check-in page can do no more than this
 const AWAY = 5000, // a phone that drops may come back within this time
   BACK = 3000, // what comes this soon on a new line was pressed on the one that died
@@ -92,6 +92,7 @@ export class Party extends DurableObject {
       rounds: d.setup.rounds,
       quiz: d.setup.quiz,
       phones: d.setup.phones,
+      dummy: d.setup.dummy,
     });
     const codes = {},
       pool = (old || []).slice();
@@ -335,6 +336,8 @@ export class Party extends DurableObject {
     }
     if (a.type === 'mode') d.setup.phones = d.s.phones;
     if (a.type === 'quiz') d.setup.quiz = d.s.quiz;
+    if (a.type === 'dummy') d.setup.dummy = d.s.dummy;
+    if (a.type === 'plan') d.setup.rounds[a.round].demo = d.s.rounds[a.round].demo;
     if (a.type === 'game') d.setup.rounds[a.round].game = a.game;
     if (a.type === 'add') {
       this.fillCodes();
@@ -357,6 +360,7 @@ export class Party extends DurableObject {
         .map((r) => ({
           game: E.GAMES.includes(r.game) ? r.game : E.GAMES[0],
           slow: !!r.slow,
+          demo: !!r.demo,
           prizes: (Array.isArray(r.prizes) ? r.prizes : [])
             .map((x) => line(x, 60))
             .filter(Boolean)
@@ -374,6 +378,7 @@ export class Party extends DurableObject {
           guests,
           rounds,
           phones: !!a.phones,
+          dummy: E.dummies(a.dummy),
           quiz: {
             ask: line(q.ask, 120),
             unit: line(q.unit, 24),

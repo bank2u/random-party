@@ -26,11 +26,10 @@ No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t`
 | `time` | yes | `{ phase: ms }` |
 | `round()` | | Your fields at the start of a round |
 | `quiz: true` | | The game asks the host's own question, `s.quiz` |
-| `step(s)` | yes | What the host's button does next: a name in `go`, or `'winners'` when done. Nothing means wait. It is asked in `intro` too |
+| `step(s)` | yes | What the host's button does next: a name in `go`, or `'winners'` when done. Nothing means wait. It is asked in `intro` too. On `'winners'` the prizes begin by themselves, so say it only when your last scene has been up long enough to read |
 | `go: { name(s, rng) }` | yes | Those steps. Each sets `s.phase`. The button's words are `<game>_do_<name>` |
 | `tick(s, rng)` | yes | Moves time: lock when `s.t >= s.g.endsAt`, or go on when an animation ends |
 | `moves: { type(s, a, rng) }` | yes | What a guest may do. Return false to refuse. Already checked: still in. It may come while the host holds the game, from a phone that had no signal. `a.late` is true when it was pressed on a line that died. Check the phase and the value yourself: it comes from a phone |
-| `opens: true` | | After your last phase comes a small show, drawn by the shared code: everyone who won, then the presenter, who waits for the host's press, then for each prize its name with a light that goes round those who are left, and a picture of its winner. Then the round settles. In a round of big prizes the host starts each one. `step` still returns `'winners'` when your scene is over. Your last scene may show who is in, but not who gets what |
 | `mark(s, id)` | | A number that says how this winner won, such as how far off. It shows when the prize opens, in the words of `mark(n)` in `view.js` |
 | `view(s, v)` | yes | Add what everyone may see now to `v`. Never anything that is settled but not shown |
 | `show(v)` | yes | Names of the fields of `v` that the stage on a phone needs |
@@ -39,11 +38,13 @@ No DOM: the server runs it too. Randomness only from `rng`, time only from `s.t`
 | `mine(s, id, v, own)` | yes | Fields for one guest's phone. May add to `own`, which arrives as `m.v`. Your fields of `s.g` may be missing |
 | `desk(s)` | yes | Names of the fields of `s.g` the host may see: moves, and results only once each phone knows its own |
 
-Every game can be practised without prizes, and you get that for free. Look at `s.g.demo` only if a practice would spoil the real round: `guess` asks another question then, and `minority` saves its first one.
+Every game can be shown once without real prizes, and you get that for free. Look at `s.g.demo` only if a demonstration would spoil the real round: `guess` asks another question then, and `minority` saves its first one.
 
 Shared fields of `v` with a meaning: `left` (ms on the clock), `done` (ids that have answered), `board` (`[{ id, n }]`, who would win now; an `id` of null is drawn as "?", on both displays), `named` (how many names of the board are up: each new one makes a sound, and the last one throws paper), `q` (change it to draw the page again within a phase).
 
-Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (how many of `n` names are up, `since` ms after the result: the last place comes first), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`), `byBoard(s, id)` (no phone, so the board plays), `lost(s, id)` (the signal is lost right now), `giveUp(s, ids)`.
+Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (how many of `n` names are up, `since` ms after the result: the last place comes first), `allNamed(n, since)` (they are all up and have been read), `shuffle(list, rng)`, `spread(rng, a, b)`, `plain(x)` (a typed whole number, or null), `note(s, key, ...args)` (history. `key` is the whole word key: `log_...` or `<name>_log_...`), `byBoard(s, id)` (no phone, so the board plays), `lost(s, id)` (the signal is lost right now), `giveUp(s, ids)`.
+
+**The prizes need nothing from you.** After your last phase comes a small show, drawn by the shared code: everyone who won, then the presenter, who waits for the host's press, then for each kind of prize its name with a light that goes round those who are left, and a picture of its winner, or of all its winners when there are several of the same. Then the round settles. In a round of big prizes the host starts each one. Your last scene may show who is in, but not who gets what.
 
 ## words.js: what is said
 
@@ -53,7 +54,7 @@ Helpers in `Engine`: `need(s)` (how many prizes this round), `named(n, since)` (
 
 | `<where>` | Where people meet it | `<what>` |
 |---|---|---|
-| `do` | The host's main button | A step in `go`: `sell_do_bell`. Found by itself. `do_lock` and `do_winners` are shared |
+| `do` | The host's main button | A step in `go`: `sell_do_bell`. Found by itself. `do_lock` is shared |
 | `say` | The host reads it aloud | A phase: `sell_say_trade`. Found by itself |
 | `tip` | A hint for the host only | The same phase: `sell_tip_trade`. Found by itself |
 | `log` | The history | What happened |

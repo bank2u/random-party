@@ -269,3 +269,20 @@ test('server: a robot can do nothing once one guest is real', async (t) => {
   assert.ok(w.p.d);
   assert.equal(w.s().guests.length, 7);
 });
+
+test('server: the order of demonstrations and their prizes stay when the draw starts over, and the door cannot change them', async (t) => {
+  const w = await open(t),
+    door = await w.line({ hello: 'checkin', key: 'key', me: 'door' });
+  await door.say({ a: { type: 'plan', round: 0, demo: true } });
+  await door.say({ a: { type: 'dummy', prizes: ['Mine'] } });
+  assert.equal(w.s().rounds[0].demo, false);
+  await w.host.say({ a: { type: 'plan', round: 1, demo: true } });
+  await w.host.say({ a: { type: 'plan', round: 9, demo: true } });
+  await w.host.say({ a: { type: 'dummy', prizes: [' Air ', '', 7] } });
+  await w.host.say({ a: { type: 'again', word: 'RESET' } });
+  assert.deepEqual(
+    w.s().rounds.map((r) => r.demo),
+    [false, true],
+  );
+  assert.deepEqual(w.s().dummy, ['Air', '7']);
+});

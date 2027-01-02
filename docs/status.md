@@ -6,8 +6,8 @@ Keep this page short. Remove what is done.
 
 - **Cloudflare is connected** and deploys `main` by itself. The owner adds two secrets there, `HOST_KEY` for the host and `CHECKIN_KEY` for the door, under Runtime variables and secrets, Production.
 - **Then rehearse on it**, before the real guest list goes in: `game/docs/rehearsal.md`. The owner adds the secrets `PARTY_URL` and `HOST_KEY` to the repository on GitHub, and presses Run on the robots page there.
-- **The presenter, a goat, is new** (`game/CAST.md`). It speaks in the shared scenes of every game. The scene before the prizes is only in Stop the clock until the owner has tried it.
-- **Stop the clock has a new ending to try**, "who is still in", and after it a new way to give the prizes, one picture for each moment (`docs/decisions.md`). If the owner likes the rhythm, the other three games get it too.
+- **The presenter, a goat, is new** (`game/CAST.md`). It speaks in the shared scenes of every game.
+- **The prizes of every game go out in the new way**, one picture for each moment, and the same prize in one turn (`docs/decisions.md`). To try: does the light go round long enough in each game? "Who is still in" stays in Stop the clock only.
 
 ## Not tested
 
@@ -16,5 +16,8 @@ Keep this page short. Remove what is done.
 
 ## Ideas, not agreed
 
+- Lucky draw, **a page for the prize table**: who won what, and a tick when it is handed over. Now only the host's desk has that list.
+- Lucky draw, **something to do for guests who have won**: they can only watch the later rounds.
+- Lucky draw, **a plan for a venue without internet**.
 - Lucky draw, **find your other half**: each phone shows half of a word, the two halves look for each other in the room, and the fastest pairs win.
 - Gift board, guests follow along live on their phones: one Cloudflare Durable Object per party with WebSockets and its built-in SQLite. Phones only watch, receive only revealed pairs, and see short names. The board keeps working if the network fails. It needs a change to the content security policy, and the owner's approval to put names on a server.
