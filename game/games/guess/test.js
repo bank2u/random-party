@@ -31,6 +31,9 @@ test('guess: the closest wins, the earlier one on a tie, and the question locks 
     [null, 5],
   );
   E.tick(s, 1000, rng);
+  assert.equal(E.view(s).named, 1, 'number 1 takes longer');
+  E.tick(s, 2000, rng);
+  assert.equal(E.view(s).named, 2);
   assert.equal(s.phase, 'answer', 'time to read');
   E.tick(s, 2500, rng);
   assert.equal(s.phase, 'winners');

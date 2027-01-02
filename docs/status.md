@@ -7,7 +7,7 @@ Keep this page short. Remove what is done.
 - **Cloudflare is connected** and deploys `main` by itself. The owner adds two secrets there, `HOST_KEY` for the host and `CHECKIN_KEY` for the door, under Runtime variables and secrets, Production.
 - **Then rehearse on it**, before the real guest list goes in: `game/docs/rehearsal.md`. The owner adds the secrets `PARTY_URL` and `HOST_KEY` to the repository on GitHub, and presses Run on the robots page there.
 - **The presenter, a goat, is new** (`game/CAST.md`). It speaks in the shared scenes of every game.
-- **The prizes of every game go out in the new way**, one picture for each moment, and the same prize in one turn (`docs/decisions.md`). To try: does the light go round long enough in each game? "Who is still in" stays in Stop the clock only.
+- **The prizes of every game go out in the new way**, one picture for each moment, and the same prize in one turn (`docs/decisions.md`). To try: does the light go round long enough in each game, and are 3 seconds right for the last light? "Who is still in" stays in Stop the clock only.
 
 ## Not tested
 

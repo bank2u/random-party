@@ -60,6 +60,9 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,53fr) minmax(0,47fr
 .who.out .body{animation:none}
 .who.gone{opacity:.42}
 .who.dark{opacity:.16}
+.who.flick{animation:flick .9s ease-in-out var(--off) infinite alternate}   /* the last light: it may be anybody */
+@keyframes flick{from{opacity:1}to{opacity:.35}}
+.still{position:absolute;inset:250px 0 auto;text-align:center;font-size:40px;line-height:1.4}
 .who.hide{opacity:0;visibility:hidden;transition:transform .8s cubic-bezier(.3,1.25,.5,1),opacity .5s,visibility 0s .5s}
 .who.hide .body{animation:none}   /* nobody sees it, so it rests */
 .who.quick{transition:transform .3s ease-out,opacity .3s}

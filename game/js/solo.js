@@ -344,7 +344,7 @@
         built = step + shape;
         stage.innerHTML = scene();
         typed.forEach((x, i) => (stage.querySelectorAll('input')[i].value = x));
-        stage.classList.remove('many');
+        stage.classList.remove('many', 'tense');
         stage.scrollTop = 0;
         hide(stage, !stage.firstChild);
         if (v.at === 'ask' && !root.Screen.every(v)) {

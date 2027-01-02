@@ -14,6 +14,12 @@
   const spare = (v) =>
     v.spare > 0 && v.stay != null ? t('minority_all_spareFor', v.spare, T.side(v, 1 - v.stay)) : '';
 
+  /* how many lights are on, and at the end that one more must go */
+  const now = (v) => {
+    const n = v.in || v.alive.length;
+    return v.cutDone ? '' : t(...(v.tense ? ['lastLight', n - v.n] : ['leftFor', n, v.n]));
+  };
+
   /* ---- the big screen ---- */
   const screen = {
     ground: (v) => (v.phase === 'intro' ? 'red' : 'ink'),
@@ -38,14 +44,15 @@
         for (const [id, p] of Object.entries(grid(v.final, { x: 90, y: 300, w: 1740, h: 740 }, 1.75)))
           all[id] = v.out.includes(+id)
             ? { ...p, mood: 'out', cls: 'dark' }
-            : { ...p, mood: v.cutDone ? 'happy' : 'nervous' };
+            : { ...p, mood: v.cutDone ? 'happy' : 'nervous', cls: v.tense ? 'flick' : '' };
       } else
         for (const [id, p] of Object.entries(crowd(v.alive)))
           all[id] = { ...p, mood: v.done.includes(+id) ? 'happy' : 'idle' };
       return all;
     },
     build(v, { head, esc, fit }) {
-      if (v.phase === 'cut') return head(v, t('minority_all_lightsOut')) + '<div class="hall"></div>';
+      if (v.phase === 'cut')
+        return head(v, t('minority_all_lightsOut')) + '<div class="hall"></div><p class="still"></p>';
       if (v.phase === 'reveal') {
         const n = [0, 1].map(
           (s) =>
@@ -63,10 +70,12 @@
       );
     },
     live(v, { text }) {
+      if (v.phase === 'cut') text('.still', now(v));
       if (v.phase === 'pick') text('.tally', t('minority_all_pickedCount', v.done.length, v.alive.length));
     },
     sound(v, was, { sound, burst, entered }) {
       if ((v.out || []).length > (was.out || []).length) sound.off();
+      if (v.tense && !was.tense) sound.lock();
       if (v.phase === 'cut' && v.cutDone && !was.cutDone) {
         sound.good();
         burst(960, 900, 120, 1500, 2.4);
@@ -163,9 +172,10 @@
           else tell(); // opened in the middle
         }
       }
+      stage.classList.toggle('tense', !!v.tense);
       if (p === 'cut') {
         put('.dim', t(v.cutDone ? 'winners' : 'minority_all_lightsOut'));
-        put('.lit', t('leftFor', v.in, v.n));
+        put('.lit', now(v));
       }
       if (p === 'cut')
         for (const x of stage.querySelectorAll('.heads li')) {
@@ -214,6 +224,7 @@
   const host = {
     button: (todo, v) => (todo === 'pick' && v.phase === 'reveal' ? 'minority_do_pickAgain' : null),
     say(v) {
+      if (v.tense) return ['lastLight', v.alive.length - v.n];
       if (v.phase === 'pick') return ['minority_say_pick', T.side(v, 0), T.side(v, 1)];
       if (v.phase === 'reveal')
         return v.stay == null

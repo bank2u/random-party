@@ -4,14 +4,15 @@
    more goes out, all together; the last few go one by one, until only as many stand as there are prizes. */
 (function (root) {
   'use strict';
-  const { byBoard, giveUp, lost, need, note, shuffle, spread } = root.Engine;
+  const { byBoard, giveUp, lights, lost, need, note, shuffle, spread } = root.Engine;
   const TIME = { ready: 3000, over: 5000, lost: 4000 }; // how long the clock runs past the target: for whoever has not pressed, and for a lost phone
   const LEAST = 8000,
     MOST = 13000,
     SEEN = 3000, // the target is between these, and the clock can be seen for this long
     MOST_TURNS = 8,
-    FEW = 3, // this many more than the prizes are left for the end
-    SHOW = { hold: 3000, line: 3000, read: 1400, one: 1400, rest: 1200 }; // read: how long a line is up before the lights go out
+    FEW = 4, // about this many more than the prizes are left for the end, and never fewer than LEFT: one light alone is no end
+    LEFT = 3,
+    SHOW = { hold: 3000, line: 3000, read: 1400, rest: 1700 }; // read: how long a line is up before the lights go out
 
   const ran = (s) => s.t - s.g.runAt;
   const miss = (g, id) => g.stops[id] - g.target; // below 0 is too early
@@ -70,7 +71,7 @@
     let at = SHOW.hold,
       left = off.length;
     for (let i = 1; i <= lines; i++) {
-      const cut = lineFor(off, Math.round(off.length * Math.pow(few / off.length, i / lines)), n, left);
+      const cut = lineFor(off, Math.round(off.length * Math.pow(few / off.length, i / lines)), n + LEFT, left);
       if (!cut) continue;
       list.push({ at, dark: at + SHOW.read, stand: left, ...cut });
       at += SHOW.line;
@@ -79,9 +80,17 @@
     // one by one, or a few at a time when many are equally close and no line could part them
     const stand = left,
       turns = Math.min(left - n, MOST_TURNS);
-    for (let i = 1; i <= turns; i++, at += SHOW.one)
-      list.push({ at, dark: at + SHOW.one / 2, stand, keep: n + Math.floor(((stand - n) * (turns - i)) / turns) });
-    return { list, done: at, over: at + SHOW.rest };
+    lights(turns).forEach((x, i) =>
+      list.push({
+        at: at + x.at,
+        dark: at + x.dark,
+        stand,
+        keep: n + Math.floor(((stand - n) * (turns - 1 - i)) / turns),
+        last: i === turns - 1,
+      }),
+    );
+    const done = list.length ? list[list.length - 1].dark : at;
+    return { list, done, over: done + SHOW.rest };
   }
 
   root.Games.add('stop', {
@@ -149,13 +158,14 @@
         q: now.filter((y) => y.line).length + (x && !x.line ? 1 : 0), // the page is drawn again when they stand closer together
         limit: x ? x.line || null : null, // whoever missed by more goes out
         few: !!x && !x.line,
+        tense: !!x && !!x.last && ms < x.dark, // the last light: who is it?
         final: sorted(x ? g.line.slice(0, x.stand) : g.line),
         out: sorted(x ? g.line.slice(stay, x.stand) : g.line.slice(stay)),
         alive: sorted(g.line.slice(0, stay)),
         cutDone: ms >= done,
       });
     },
-    show: () => ['target', 'nobody', 'limit', 'few', 'final', 'out', 'cutDone'],
+    show: () => ['target', 'nobody', 'limit', 'few', 'tense', 'final', 'out', 'cutDone'],
     own: ['target', 'cutDone'],
     mine(s, id, v, own) {
       const g = s.g,

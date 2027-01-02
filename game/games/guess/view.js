@@ -27,6 +27,8 @@
     },
     live(v, { $, text }) {
       if (v.phase === 'guess') text('.tally', t('guess_all_answeredCount', v.done.length, v.alive.length));
+      if (v.phase === 'answer')
+        text('.board h3', v.named === v.board.length - 1 ? root.Screen.naming(v) : t('guess_all_closestList'));
       if (v.count != null) {
         text('.rolling strong', T.num(v.count));
         $('.rolling strong').style.fontSize = Math.min(330, 2100 / T.num(v.count).length) + 'px';
@@ -59,7 +61,10 @@
     live(v, m, { $, put, shape, own }) {
       if (v.count != null) put('.sum', T.num(v.count));
       if (v.board)
-        put('.whose', t(v.phase === 'answer' && v.named < v.board.length ? 'namesComing' : 'guess_all_closestList'));
+        put(
+          '.whose',
+          v.phase === 'answer' && v.named < v.board.length ? root.Screen.naming(v) : t('guess_all_closestList'),
+        );
       if (v.phase !== 'guess') return;
       put(
         '.tally2',

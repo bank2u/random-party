@@ -341,6 +341,8 @@
       () => el.classList.contains('paused'),
     );
   }
+  /* what to read beside the list of the best while the names come up: number 1 is the last */
+  const naming = (v) => t(v.named === v.board.length - 1 ? 'lastName' : 'namesComing');
   const board = (title) => `<div class="board"><h3>${title}</h3><ol></ol></div>`;
 
   function build(v) {
@@ -507,6 +509,7 @@
   root.Screen = {
     room,
     theyWin,
+    naming,
     prizesNext,
     nth,
     every,

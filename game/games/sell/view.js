@@ -72,6 +72,8 @@
         text('header h1', t('sell_screen_price', T.baht(now(v))));
         $('header h1').style.fontSize = '112px';
       }
+      if (v.phase === 'closed')
+        text('.board h3', v.named === v.board.length - 1 ? root.Screen.naming(v) : t('sell_screen_bestSales'));
       if ($('.candles')) paint($('.candles'), v, BIG);
     },
     sound(v, was, { sound, burst, entered }) {
@@ -136,7 +138,7 @@
         p === 'trade'
           ? t('sell_phone_topPrices', v.n, v.sold)
           : v.named < v.board.length
-            ? t('namesComing')
+            ? root.Screen.naming(v)
             : t('sell_phone_theseSoldHighest'),
       );
       draw($('.bids'), Array.from({ length: v.n }, (_, i) => tile(v.board[i], i, m.id, v)).join(''));

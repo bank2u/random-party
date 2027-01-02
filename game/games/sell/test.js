@@ -167,6 +167,8 @@ test('sell: fewer who sold than prizes', () => {
   assert.equal(E.view(s).board.length, 2);
   assert.equal(E.step(s), null);
   E.tick(s, 3000, rng);
+  assert.equal(E.view(s).named, 1, 'number 1 takes longer');
+  E.tick(s, 1800, rng);
   assert.ok(E.view(s).board.every((x) => x.id));
   assert.equal(E.mine(s, 2).told, true);
   E.tick(s, 1900, rng);

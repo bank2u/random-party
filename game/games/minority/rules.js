@@ -3,9 +3,9 @@
    Phases: pick, reveal (and round again), cut. */
 (function (root) {
   'use strict';
-  const { byBoard, giveUp, lost, shuffle, need, note } = root.Engine;
-  const TIME = { pick: 20000, cut: 650 }; // cut: from one light to the next
-  const READ = { reveal: 6500, cut: 1500 }; // how long the last scene stands before the prizes
+  const { byBoard, giveUp, lost, shuffle, lights, need, note } = root.Engine;
+  const TIME = { pick: 20000, hold: 1500 }; // hold: a look at the last ones before the first light goes out
+  const READ = { reveal: 6500, cut: 1700 }; // how long the last scene stands before the prizes
   const QUESTIONS = 12; // as many as words.js holds. The first one always opens the night
 
   function pick(s, rng) {
@@ -70,6 +70,8 @@
   }
 
   const cutTotal = (s) => Math.max(0, s.g.last - need(s));
+  const since = (s) => s.t - s.g.cutAt - TIME.hold;
+  const cutEnd = (s) => lights(cutTotal(s))[cutTotal(s) - 1].dark;
 
   root.Games.add('minority', {
     time: TIME,
@@ -84,7 +86,7 @@
         case 'reveal':
           return !g.line ? 'pick' : cutTotal(s) ? 'cut' : s.t - g.toldAt >= READ.reveal ? 'winners' : null;
         case 'cut':
-          return s.t - g.cutAt >= cutTotal(s) * TIME.cut + READ.cut ? 'winners' : null;
+          return since(s) >= cutEnd(s) + READ.cut ? 'winners' : null;
       }
     },
     go: {
@@ -97,7 +99,7 @@
     tick(s, rng) {
       const g = s.g;
       if (s.phase === 'pick' && s.t >= g.endsAt) reveal(s, rng);
-      else if (s.phase === 'cut') g.cut = Math.min(cutTotal(s), Math.floor((s.t - g.cutAt) / TIME.cut));
+      else if (s.phase === 'cut') g.cut = lights(cutTotal(s)).filter((x) => since(s) >= x.dark).length;
     },
     moves: {
       pick(s, a) {
@@ -124,11 +126,12 @@
           out,
           alive: v.alive.filter((id) => !out.includes(id)),
           cutDone: g.cut >= cutTotal(s),
+          tense: g.cut === cutTotal(s) - 1 && since(s) >= lights(cutTotal(s))[g.cut].at, // the last light: who is it?
         });
       }
     },
     show: (v) =>
-      ['stay', 'tie', 'none', 'spare', 'cutDone', 'final', 'out'].concat(
+      ['stay', 'tie', 'none', 'spare', 'cutDone', 'tense', 'final', 'out'].concat(
         v.phase === 'reveal' ? ['pool', 'picks', 'alive'] : [],
       ),
     own: ['stay', 'spare', 'cutDone'],
