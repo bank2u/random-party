@@ -20,8 +20,7 @@ const watch = async ({ open, press, choose, skip, phase, assert, shot }) => {
   await p.click('#menu');
   await p.keyboard.press('Escape');
   await skip(p, 4000);
-  await p.waitForTimeout(300);
-  assert.equal(await clock(), 'กดเพื่อหยุดเวลา');
+  await p.waitForFunction(() => document.querySelector('#pad .watch2').textContent === 'กดเพื่อหยุดเวลา');
   await shot(p, 'try-mobile-stop-hidden');
   // the page is drawn again while the host holds the game
   await p.evaluate(() => Trial.act({ type: 'pause' }));

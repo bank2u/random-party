@@ -168,7 +168,7 @@ function answered(b, n, t) {
 /* ---- a guest ---- */
 function robot(code, lame) {
   const b = page(
-    { hello: 'phone', code, parts: 1 },
+    { hello: 'phone', code, parts: 2 },
     (x, first) => {
       if (!x.m) return;
       const { m, turn } = x,
@@ -271,7 +271,7 @@ const order = (a) => over || host.send({ ...a, robot: true }),
 const made = () => desk.d.guests.every(Engine.madeUp);
 
 async function party() {
-  host = page({ hello: 'host', key }, (m) => {
+  host = page({ hello: 'host', key, parts: 2 }, (m) => {
     if (!m.d && !m.empty) return;
     const was = desk;
     desk = m;
@@ -321,7 +321,7 @@ async function party() {
   say(`ลงทะเบียนหุ่นยนต์ ${N - real} คนแล้ว${real ? ` เหลือ ${real} คนสุดท้ายไว้ให้มือถือจริง` : ''}`);
 
   if (mode !== 'host') {
-    screen = page({ hello: 'screen', key }, (m) => {
+    screen = page({ hello: 'screen', key, parts: 2 }, (m) => {
       const v = m.v,
         t = now(),
         moving = v && !v.paused && v.left > 1500 && !QUIET.includes(v.phase);

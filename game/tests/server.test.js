@@ -13,6 +13,8 @@ async function open(t, game = 'minority') {
   const w = { p, lines, events, s: () => p.d.s };
   /* Cloudflare stops a quiet server and starts it again at the next word. Only the lines and what was written stay */
   w.sleep = async () => {
+    clearInterval(p.clock);
+    clearTimeout(p.later);
     w.p = p = await begin();
   };
   w.line = async (hello) => {
@@ -291,7 +293,7 @@ test('server: a phone is told what changed, an older page everything, and both k
   const w = await open(t, 'sell'),
     { whole } = globalThis.Line,
     old = await w.phone(1),
-    now = await w.line({ hello: 'phone', code: w.p.d.codes[1], me: 'new', parts: 1 }),
+    now = await w.line({ hello: 'phone', code: w.p.d.codes[1], me: 'new', parts: 2 }),
     plain = ({ turn, m, v }) => JSON.parse(JSON.stringify({ turn, m: { ...m, v: { ...m.v, left: 0 } }, v })); // its clock runs by itself
   await w.next();
   await w.next();
@@ -338,7 +340,7 @@ test('server: the desk hears of a press that comes while the game is held', asyn
 
 test('server: a message that could not be sent is made up for by the next one', async (t) => {
   const w = await open(t),
-    x = await w.line({ hello: 'phone', code: w.p.d.codes[1], me: 'new', parts: 1 }),
+    x = await w.line({ hello: 'phone', code: w.p.d.codes[1], me: 'new', parts: 2 }),
     { send } = x;
   await w.next();
   await w.next();
@@ -352,4 +354,86 @@ test('server: a message that could not be sent is made up for by the next one', 
   const m = x.got[x.got.length - 1];
   assert.ok(!m.part);
   assert.equal(m.m.v.paused, true);
+});
+
+test('server: the desk, the big screen and the door are told what changed, and know what an older page knows', async (t) => {
+  const w = await open(t, 'sell'),
+    { whole } = globalThis.Line,
+    pages = {};
+  for (const hello of ['host', 'screen', 'checkin'])
+    pages[hello] = [
+      await w.line({ hello, key: 'key', me: hello + 'New', parts: 2 }),
+      await w.line({ hello, key: 'key', me: hello + 'Old' }),
+    ];
+  const same = (why) => {
+    for (const [k, [now, old]] of Object.entries(pages)) {
+      assert.ok(!old.got.some((m) => m.part), k);
+      assert.deepEqual(now.got.reduce(whole, null), old.got[old.got.length - 1], `${k}, ${why}`);
+    }
+  };
+  await w.phone(1);
+  await w.pass(300);
+  same('a phone joined');
+  await w.next();
+  await w.next();
+  await w.pass(12000);
+  assert.equal(w.s().phase, 'trade');
+  same('a game runs');
+  for (const k of ['host', 'screen']) {
+    const [now, old] = pages[k].map((x) => x.got.slice(-20).reduce((n, m) => n + JSON.stringify(m).length, 0));
+    assert.ok(now * 5 < old, `${k}: ${now} of ${old}`);
+  }
+  await w.host.say({ a: { type: 'pause' } });
+  await w.pass(500);
+  same('held');
+  // a word that did not go out is made up for
+  const [desk] = pages.host,
+    { send } = desk;
+  desk.send = () => {
+    throw new Error('gone');
+  };
+  await w.host.say({ a: { type: 'more' } });
+  desk.send = send;
+  await w.host.say({ a: { type: 'pause' } });
+  await w.pass(500);
+  assert.ok(!desk.got[desk.got.length - 1].empty);
+  same('after a failed word');
+  await w.sleep();
+  await w.pass(6000);
+  same('the server started again');
+});
+
+test('server: how many have pressed is told twice a second, and is right when the time stands still', async (t) => {
+  const w = await open(t),
+    a = await w.phone(1),
+    others = await Promise.all([2, 3, 4, 5].map((id) => w.phone(id)));
+  await w.next();
+  await w.next();
+  await w.pass(1000);
+  const n = a.got.length,
+    acted = () => a.got.filter((m) => m.v && !m.ok).pop().v.acted;
+  for (const x of others) {
+    await x.say({ a: { type: 'pick', choice: 1, turn: w.p.d.turn }, n: 1 });
+    await w.pass(200);
+  }
+  assert.ok(a.got.length - n <= 3, `${a.got.length - n} words in 0.8 s`);
+  await w.pass(600);
+  assert.equal(acted(), 4);
+  await a.say({ a: { type: 'pick', choice: 0, turn: w.p.d.turn }, n: 1 });
+  await w.host.say({ a: { type: 'pause' } });
+  await w.pass(300);
+  assert.equal(acted(), 5);
+});
+
+test('server: a phone is told only the name that is new', async (t) => {
+  const w = await open(t),
+    x = await w.line({ hello: 'phone', code: w.p.d.codes[1], me: 'new', parts: 2 }),
+    n = x.got.length;
+  await w.host.say({ a: { type: 'add', name: 'Zoe', staff: '' } });
+  await w.pass(300);
+  const id = w.s().guests.find((p) => p.name === 'Zoe').id;
+  await w.host.say({ a: { type: 'here', id, on: true } });
+  await w.pass(300);
+  assert.ok(!x.got.slice(n).some((m) => m.names));
+  assert.equal(x.got.reduce(globalThis.Line.whole, null).names[id], 'Zoe');
 });
