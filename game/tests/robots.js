@@ -7,7 +7,7 @@
    host    you are the host. Robots are the guests, except `real` of them, which are for real phones.
    play    you are a guest. A robot is the host and waits until `real` phones are in. It leaves time to read.
 
-   guests=70, real=3, games=minority,sell,guess,stop, screen=yes (no: every phone shows the game), bad=5 (how many in a
+   guests=80, real=3, games=minority,sell,guess,stop, screen=yes (no: every phone shows the game), bad=5 (how many in a
    hundred have a line that dies now and then), minutes=40 (the most it takes), wait=10 (minutes for the real phones)
 
    A robot is js/line.js, as on a real phone, with a finger from games/<name>/play.js. It has no page: how smooth the pages are
@@ -31,7 +31,7 @@ const MODES = ['alone', 'host', 'play'],
 
 /* ---- what to do ---- */
 const [address, mode, ...more] = process.argv.slice(2),
-  opt = { guests: 70, real: 3, games: ALL.join(), screen: 'yes', bad: 5, minutes: 40, wait: 10 };
+  opt = { guests: 80, real: 3, games: ALL.join(), screen: 'yes', bad: 5, minutes: 40, wait: 10 };
 const stop = (why) => {
   console.error(why);
   process.exit(1);
@@ -130,9 +130,9 @@ function page(hello, news, more = {}) {
         ] || 'เซิร์ฟเวอร์ไม่ให้เข้า: ' + why;
       leave();
     },
-    news(m) {
-      const first = !b.last;
-      b.last = m;
+    news(said) {
+      const first = !b.last,
+        m = (b.last = Line.whole(b.last, said));
       news(m, first, b);
     },
   });
@@ -168,7 +168,7 @@ function answered(b, n, t) {
 /* ---- a guest ---- */
 function robot(code, lame) {
   const b = page(
-    { hello: 'phone', code },
+    { hello: 'phone', code, parts: 1 },
     (x, first) => {
       if (!x.m) return;
       const { m, turn } = x,

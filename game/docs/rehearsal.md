@@ -1,18 +1,18 @@
 # Rehearsal on the real server
 
-Robots fill the room, so that one person can see how a party of 70 feels on the server that will be used. A script plays and holds the clock. An agent or a person starts it, reads the report and looks for causes: agents would be slow and play differently every time.
+Robots fill the room, so that one person can see how a party of 80 feels on the server that will be used. A script plays and holds the clock. An agent or a person starts it, reads the report and looks for causes: agents would be slow and play differently every time.
 
 ## Three ways
 
 | Mode | The host | The guests | Shows |
 |---|---|---|---|
-| `alone` | a robot | 70 robots | Whether the server holds in the worst moments: all join at once, 52 press at once, the whole room loses its signal just as it presses. Ends by itself and leaves the server empty |
+| `alone` | a robot | 80 robots | Whether the server holds in the worst moments: all join at once, 60 press at once, the whole room loses its signal just as it presses. Ends by itself and leaves the server empty |
 | `host` | you, at `/host` | robots, and a few real phones | The desk under a full room, and your own pace |
 | `play` | a robot that leaves time to read | robots, and a few real phones | What a guest sees, while 67 others play |
 
 Do them in this order. `alone` first: when that report is not clean, people would only see the same thing with less detail.
 
-What no robot shows: the venue's wifi with 70 phones on it, how smooth an old phone is, LINE's own browser, and whether the words are clear. For those, bring real phones to the venue.
+What no robot shows: the venue's wifi with 80 phones on it, how smooth an old phone is, LINE's own browser, and whether the words are clear. For those, bring real phones to the venue.
 
 ## Start one
 

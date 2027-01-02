@@ -1,5 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert');
+const { seeded } = require('./load.js');
 require('../js/line.js');
 
 /* A made-up world: a clock, and a server behind a line that can be slow, dead without a word, or cut.
@@ -303,4 +304,47 @@ test('line: the tenth time that it dies is noticed as fast as the first', () => 
     const ms = w.back();
     assert.ok(ms < 5000, `${ms} ms, time ${i + 1}`);
   }
+});
+
+test('line: a message in pieces is the whole message, whatever changes', () => {
+  const { cut, changes, whole } = globalThis.Line,
+    rand = seeded(3),
+    some = (list) => list[Math.floor(rand() * list.length)],
+    value = () =>
+      some([
+        0,
+        1,
+        12,
+        null,
+        true,
+        '',
+        'ก"\\,]',
+        [],
+        [1],
+        [1, 2],
+        [1, 25],
+        [12],
+        ['a,b'],
+        [[1], [2]],
+        { a: [1] },
+        undefined,
+      ]),
+    thing = () => Object.fromEntries(['a', 'b', 'c', 'list', '7'].map((k) => [k, value()])),
+    plain = (x) => JSON.parse(JSON.stringify(x)),
+    send = (a, b) => {
+      const text = changes(cut(a), cut(b));
+      return text ? JSON.parse(text) : undefined;
+    };
+  let now = plain({ turn: 1, m: { ...thing(), v: thing() }, v: thing() });
+  for (let i = 0; i < 3000; i++) {
+    const next = plain({ turn: 1, m: { ...thing(), v: thing() }, v: thing() });
+    if (i % 3) next.v.list = [...(Array.isArray(now.v.list) ? now.v.list : []), i]; // a list that grows, as a chart does
+    const { v: own, ...m } = now.m,
+      { v: own2, ...m2 } = next.m,
+      known = whole(now, { part: 1, turn: 1, m: send(m, m2), own: send(own, own2), v: send(now.v, next.v) });
+    assert.deepEqual(plain(known), next);
+    now = next;
+  }
+  const long = Array.from({ length: 100 }, (_, i) => i);
+  assert.equal(changes(cut({ x: long }), cut({ x: [...long, 7] })), '{"add":{"x":[7]}}', 'only the end of a list');
 });

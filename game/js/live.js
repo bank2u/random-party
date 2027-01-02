@@ -46,7 +46,7 @@
   }
   const line = root.Line.make({
     socket: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
-    hello: () => cred && { hello: page, code: cred, key: cred },
+    hello: () => cred && { hello: page, code: cred, key: cred, parts: 1 },
     /* A phone may press without a signal until the time is up, and the server refuses what was meant for another scene.
        What moves the show is worth nothing later: the host would not expect it any more */
     keep: (a) => (page === 'phone' ? 60000 : ['next', 'pause', 'more'].includes(a.type) ? 10000 : 120000),
@@ -60,7 +60,7 @@
     news(m) {
       hidden('gate', true);
       if (page === 'phone') hidden('sure', true);
-      last = m;
+      last = root.Line.whole(last, m);
       at = performance.now();
       show();
     },

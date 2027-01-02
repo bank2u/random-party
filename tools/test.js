@@ -4,7 +4,7 @@
    node tools/test.js board      only the gift board
    node tools/test.js sell       one lucky draw game: its rules, and every scene of it in a browser
    node tools/test.js trial      the lucky draw around the games
-   node tools/test.js online     70 phones on the real server code, on this machine, with a big screen and then with
+   node tools/test.js online     80 phones on the real server code, on this machine, with a big screen and then with
                                  phones only. Add a game, screen or phones to play only that: online sell phones
    node tools/test.js line       the line to the server, also a phone on a bad one. It is part of `online` too
    node tools/test.js robots     the robots of docs/rehearsal.md, alone on a server on this machine. Add games to play only

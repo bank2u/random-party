@@ -1,9 +1,10 @@
-/* A whole party on the real server code: 70 phones, the host and the big screen, in real time. Each game takes under a minute;
+/* A whole party on the real server code: 80 phones, the host and the big screen, in real time. Each game takes under a minute;
    name some to split the work between two servers. What a phone does in one game is in games/<name>/play.js.
    Start the server first (see README), then: node game/tests/online.js http://127.0.0.1:8799 test-key [folder for pictures, or -] [games, such as minority,sell] [phones, for a party with no big screen] */
 const { chromium } = require('playwright'),
   assert = require('node:assert'),
   path = require('node:path');
+require('../js/line.js');
 const [url, key, folder, some, mode] = process.argv.slice(2),
   alone = mode === 'phones',
   hand = '#solo',
@@ -13,7 +14,7 @@ const [url, key, folder, some, mode] = process.argv.slice(2),
   games = some ? some.split(',') : ALL,
   COUNT = games.map((g, i) => (i && i === games.length - 1 ? 4 : 7)),
   total = COUNT.reduce((a, b) => a + b, 0),
-  N = 70,
+  N = 80,
   wsUrl = url.replace(/^http/, 'ws') + '/ws',
   nap = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!/^http:\/\/127\.0\.0\.1:/.test(url))
@@ -47,12 +48,13 @@ function bot(code, seen) {
   const b = { code, m: null, bytes: 0, count: 0 };
   let was = '';
   b.open = () => {
-    b.ws = join({ hello: 'phone', code }, (x, w) => {
-      if (!x.m) return;
+    b.ws = join({ hello: 'phone', code, parts: 1 }, (news, w) => {
+      if (news.ok || news.no) return;
+      b.bytes += JSON.stringify(news).length;
+      const x = (b.last = globalThis.Line.whole(b.last, news)),
+        text = JSON.stringify(x);
       b.m = x.m;
       b.count++;
-      const text = JSON.stringify(x);
-      b.bytes += text.length;
       seen(b, x.m, text);
       const v = x.m.v,
         at = v.phase + v.r + v.q,

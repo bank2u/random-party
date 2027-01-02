@@ -1,4 +1,4 @@
-/* server/worker.js itself, with made-up lines and a made-up clock. 70 phones on Cloudflare's own program: tests/online.js */
+/* server/worker.js itself, with made-up lines and a made-up clock. 80 phones on Cloudflare's own program: tests/online.js */
 const test = require('node:test'),
   assert = require('node:assert'),
   { cloud, end, breath } = require('./server.js');
@@ -285,4 +285,69 @@ test('server: the order of demonstrations and their prizes stay when the draw st
     [false, true],
   );
   assert.deepEqual(w.s().dummy, ['Air', '7']);
+});
+
+test('server: a phone is told what changed, an older page everything, and both know the same', async (t) => {
+  const w = await open(t, 'sell'),
+    { whole } = globalThis.Line,
+    old = await w.phone(1),
+    now = await w.line({ hello: 'phone', code: w.p.d.codes[1], me: 'new', parts: 1 }),
+    plain = ({ turn, m, v }) => JSON.parse(JSON.stringify({ turn, m, v }));
+  await w.next();
+  await w.next();
+  await w.pass(12000);
+  assert.equal(w.s().phase, 'trade');
+  assert.ok(!old.got.some((m) => m.part));
+  assert.ok(now.got.filter((m) => m.part).length > 20);
+  const last = now.got.reduce((was, m) => whole(was, m), null);
+  assert.deepEqual(plain(last), plain(old.got[old.got.length - 1]));
+  assert.ok(last.v.chart.length > 20);
+  // the server starts again and remembers nobody: the next word is a whole one
+  const n = now.got.length;
+  await w.sleep();
+  await w.pass(6000);
+  assert.ok(now.got.length > n && !now.got[n].part);
+});
+
+test('server: when everybody joins in one moment the desk is told once or twice, and ends up right', async (t) => {
+  const w = await open(t);
+  await w.pass(1000);
+  const n = w.host.got.length;
+  await Promise.all([1, 2, 3, 4, 5, 6].map((id) => w.phone(id)));
+  await w.pass(300);
+  assert.ok(w.host.got.length - n <= 2, String(w.host.got.length - n));
+  assert.ok(w.host.got[w.host.got.length - 1].d.guests.every((p) => p.phone === 'on'));
+});
+
+test('server: the desk hears of a press that comes while the game is held', async (t) => {
+  const w = await open(t),
+    a = await w.phone(1),
+    b = await w.phone(2);
+  await w.next();
+  await w.next();
+  await w.host.say({ a: { type: 'pause' } });
+  await w.pass(1000);
+  await a.say({ a: { type: 'pick', choice: 1, turn: w.p.d.turn }, n: 1 });
+  await w.pass(300);
+  const last = (x) => x.got.filter((m) => !m.ok).pop();
+  assert.deepEqual(last(w.host).d.g.picks, { 1: 1 });
+  assert.equal(last(b).v.acted, 1);
+});
+
+test('server: a message that could not be sent is made up for by the next one', async (t) => {
+  const w = await open(t),
+    x = await w.line({ hello: 'phone', code: w.p.d.codes[1], me: 'new', parts: 1 }),
+    { send } = x;
+  await w.next();
+  await w.next();
+  await w.pass(1000);
+  x.send = () => {
+    throw new Error('closed');
+  };
+  await w.host.say({ a: { type: 'pause' } });
+  x.send = send;
+  await w.host.say({ a: { type: 'more' } });
+  const m = x.got[x.got.length - 1];
+  assert.ok(!m.part);
+  assert.equal(m.m.v.paused, true);
 });

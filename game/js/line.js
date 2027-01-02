@@ -215,5 +215,45 @@
       },
     };
   }
-  root.Line = { make };
+  /* What a phone is told again and again differs in a word or two, and the line in the room is shared by everyone. So after a
+     first whole message, { turn, m, v }, only what changed is sent: { part, turn, m, own, v }, where `own` is m.v. In each of
+     the three: set (new values), add (what a list got at its end), no (what is not there any more).
+     One side cuts a message into texts and compares them, the other puts the changes into the last one. */
+  const cut = (o) => {
+    const out = {};
+    for (const k in o) if (o[k] !== undefined) out[k] = JSON.stringify(o[k]);
+    return out;
+  };
+  function changes(was, now) {
+    const set = [],
+      add = [],
+      no = [];
+    for (const k in now) {
+      const a = was[k],
+        b = now[k];
+      if (a === b) continue;
+      if (a && a[0] === '[' && a.length > 2 && b.startsWith(a.slice(0, -1) + ','))
+        add.push(`${JSON.stringify(k)}:[${b.slice(a.length)}`);
+      else set.push(`${JSON.stringify(k)}:${b}`);
+    }
+    for (const k in was) if (!(k in now)) no.push(k);
+    const out = [];
+    if (set.length) out.push(`"set":{${set}}`);
+    if (add.length) out.push(`"add":{${add}}`);
+    if (no.length) out.push(`"no":${JSON.stringify(no)}`);
+    return out.length ? `{${out}}` : '';
+  }
+  function patch(was, by) {
+    if (!by) return was;
+    const now = { ...was, ...by.set };
+    for (const k in by.add) now[k] = was[k].concat(by.add[k]);
+    for (const k of by.no || []) delete now[k];
+    return now;
+  }
+  /* the last whole message and a new one: what the page knows now */
+  const whole = (was, m) =>
+    m.part
+      ? { turn: m.turn, m: { ...patch(was.m, m.m), v: patch(was.m.v, m.own) }, v: patch(was.v, m.v), names: m.names }
+      : m;
+  root.Line = { make, cut, changes, whole };
 })(globalThis);

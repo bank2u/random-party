@@ -15,6 +15,7 @@
     find = '',
     only = 'all',
     sig = {},
+    lines = {}, // the list of guests as it stands on the page
     me = null,
     s = null,
     at = 0,
@@ -23,6 +24,7 @@
 
   function shell() {
     sig = {};
+    lines = {};
     el.innerHTML = `<div class="board3">
       <div class="left"><ol class="rounds"></ol><dl class="stats"></dl><div class="modes3"><label class="switch"><input type="checkbox" id="phones"> ${t('noScreen')}</label></div></div>
       <div class="middle"><div class="cue" aria-live="polite"></div><p class="lost" role="status" hidden></p><div class="peek" hidden><div class="phone1"></div></div><dl class="nums"></dl>
@@ -264,16 +266,19 @@
     once('people', rows, () => {
       const ul = $('.people'),
         at = ul.scrollTop,
-        had = ul.contains(document.activeElement) ? document.activeElement.dataset.id : null;
-      ul.innerHTML =
-        rows
-          .map(
-            ([id, name, phone, on, k, word, mine, more]) =>
-              `<li><button data-id="${id}" class="${k}" aria-pressed="${mine}"><b>${esc(name)}${more ? `<small>${esc(more)}</small>` : ''}</b><i class="${on ? phone : 'none'}" title="${t('signal_' + phone)}"></i><span>${esc(word)}</span></button></li>`,
-          )
-          .join('') || `<li class="none">${t('nobody')}</li>`;
-      ul.scrollTop = at;
-      if (had) {
+        had = ul.contains(document.activeElement) ? document.activeElement.dataset.id : null,
+        who = rows.map((x) => x[0]).join(),
+        now = rows.map(
+          ([id, name, phone, on, k, word, mine, more]) =>
+            `<li><button data-id="${id}" class="${k}" aria-pressed="${mine}"><b>${esc(name)}${more ? `<small>${esc(more)}</small>` : ''}</b><i class="${on ? phone : 'none'}" title="${t('signal_' + phone)}"></i><span>${esc(word)}</span></button></li>`,
+        );
+      // the same guests as before: only the rows that say something else. While people press that is a few of eighty
+      if (rows.length && lines.who === who && ul.children.length === now.length)
+        now.forEach((x, i) => x !== lines.now[i] && (ul.children[i].outerHTML = x));
+      else ul.innerHTML = now.join('') || `<li class="none">${t('nobody')}</li>`;
+      lines = { who, now };
+      if (ul.scrollTop !== at) ul.scrollTop = at;
+      if (had && (!document.activeElement || document.activeElement.dataset.id !== had)) {
         const b = ul.querySelector(`[data-id="${had}"]`);
         if (b) b.focus({ preventScroll: true });
       }

@@ -78,9 +78,11 @@ Venue wifi drops people without a word: the browser still says the line is open.
 - **A press counts with what was on the phone when it was made**: the price in Sell at the top, the time in Stop the clock. It counts too when it arrives while the host holds the game, because the host holds it for that phone.
 - **A press shows at once.** `phone.hope` says what it will change. The server's answer then takes its place, or takes it back.
 - **The server lets go of every page that is silent for 75 seconds.** It looks when a page joins, when the host goes on, and every 10 seconds while a game runs. Whatever stands in for a page in a test must therefore send `ping` too.
+- **A phone is told what changed, not everything again.** A scene and a line begin with a whole message. After that come pieces, made by `changes` and put together by `whole`, both in `js/line.js`. No game has to know: a field of the view that stays the same costs nothing, and of a list that grows only its end is sent. A page that does not say `parts: 1` in its hello, such as one from before an update, gets whole messages. In Sell, with no big screen, this took 80 phones from 15 MB a round to 2 MB.
+- **Who came or went is told 0.2 seconds later**, once for everybody (`soon` in `server/worker.js`), because after a break of the wifi the whole room joins in one moment.
 - **Waiting times belong in `js/line.js` only**, at its top. Do not add a second reconnect somewhere else.
 
-`node tools/test.js line` runs `tests/line.test.js` (the rules, made-up clock), `tests/server.test.js` (the server's side), `tests/chaos.test.js` (whole evenings where lines die, phones sleep and the server starts again) and `tests/weak.js` (a real page on a line that is slow or dies). Measured with 70 phones, the server is busy about 0.5% of the time and a message is about 1 KB, so there is nothing to win by making those smaller.
+`node tools/test.js line` runs `tests/line.test.js` (the rules, made-up clock), `tests/server.test.js` (the server's side), `tests/chaos.test.js` (whole evenings where lines die, phones sleep and the server starts again) and `tests/weak.js` (a real page on a line that is slow or dies). Measured with 80 phones, the server is busy about 1% of the time, so there is nothing to win there.
 
 ## Smooth on every phone
 
