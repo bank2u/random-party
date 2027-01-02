@@ -81,7 +81,7 @@ Do not guess, and do not start with a longer wait. That guess was wrong here bef
 2. Change one thing at a time, and make the failure come back on purpose. If you cannot, say so.
 3. Fix that cause, then run the same experiment again. A test that passes the second time by itself proves nothing.
 
-`tools/test.js` takes away the usual reasons: it runs on a copy, so you may edit files meanwhile; the system gives each server its own ports; and it stops everything it started. Run tests through it.
+`tools/test.js` takes away the usual reasons: it runs on a copy, so you may edit files meanwhile; each server has its own ports, outside the range that the system hands out; and it stops everything it started. Run tests through it.
 
 When you write a test, wait for what should happen (`until`, `waitForFunction`) and not for a number of milliseconds. A fixed pause is only for showing that nothing happens, for a picture, or for playing time.
 

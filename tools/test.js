@@ -82,22 +82,23 @@ const rules = (names) =>
 const board = () => run('gift board', 'node', ['tests/browser.js']);
 const browser = (part) => run(part, 'node', ['game/tests/browser.js', '-', part]);
 
-/* two ports that nobody uses, held together until both are known, so that no two servers can get the same one */
+/* Two ports that nobody uses. Not ones that the system picks: it also gives those to every other program that asks for any port,
+   and between our look and the start of the server one of them was given away. From 32768 on they are the system's */
 const taken = new Set();
 async function ports() {
   const net = require('net'),
-    held = [];
-  while (held.length < 2) {
-    const s = net.createServer();
-    await new Promise((r) => s.listen(0, '127.0.0.1', r));
-    if (taken.has(s.address().port)) s.close();
-    else {
-      taken.add(s.address().port);
-      held.push(s);
-    }
+    list = [];
+  while (list.length < 2) {
+    const port = 20000 + Math.floor(Math.random() * 12000);
+    if (taken.has(port)) continue;
+    taken.add(port);
+    const free = await new Promise((r) => {
+      const s = net.createServer();
+      s.once('error', () => r(false));
+      s.listen(port, '127.0.0.1', () => s.close(() => r(true)));
+    });
+    if (free) list.push(port);
   }
-  const list = held.map((s) => s.address().port);
-  await Promise.all(held.map((s) => new Promise((r) => s.close(r))));
   return list;
 }
 
