@@ -216,7 +216,7 @@
     };
   }
   /* What a phone is told again and again differs in a word or two, and the line in the room is shared by everyone. So after a
-     first whole message, { turn, m, v }, only what changed is sent: { part, turn, m, own, v }, where `own` is m.v. In each of
+     first whole message, { turn, m, v }, only what changed is sent: { part, m, own, v }, where `own` is m.v. In each of
      the three: set (new values), add (what a list got at its end), no (what is not there any more).
      One side cuts a message into texts and compares them, the other puts the changes into the last one. */
   const cut = (o) => {
@@ -253,7 +253,9 @@
   /* the last whole message and a new one: what the page knows now */
   const whole = (was, m) =>
     m.part
-      ? { turn: m.turn, m: { ...patch(was.m, m.m), v: patch(was.m.v, m.own) }, v: patch(was.v, m.v), names: m.names }
+      ? { turn: was.turn, m: { ...patch(was.m, m.m), v: patch(was.m.v, m.own) }, v: patch(was.v, m.v), names: m.names }
       : m;
-  root.Line = { make, cut, changes, whole };
+  /* Did this message set the clock? One in pieces says nothing about it while the clock of the page is right */
+  const timed = (m) => !m.part || !!(m.own && m.own.set && 'left' in m.own.set);
+  root.Line = { make, cut, changes, whole, timed };
 })(globalThis);

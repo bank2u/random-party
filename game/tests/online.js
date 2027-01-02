@@ -64,7 +64,7 @@ function bot(code, seen) {
       const move = v.game && PLAY[v.game].online(v, x.m);
       if (move) {
         const [a, b2] = move.after;
-        setTimeout(() => say(move.a(b.m), 0), a + Math.random() * (b2 - a));
+        setTimeout(() => say(move.a(b.m, b.last.v), 0), a + Math.random() * (b2 - a));
       }
     });
   };

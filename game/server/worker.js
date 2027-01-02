@@ -18,6 +18,7 @@ const E = globalThis.Engine,
 const CHECKIN = ['here', 'add']; // the check-in page can do no more than this
 const AWAY = 5000, // a phone that drops may come back within this time
   SOON = 200,
+  CLOCK = 150,
   BACK = 3000, // what comes this soon on a new line was pressed on the one that died
   SILENT = 75000; // a phone asks every few seconds, or every minute while its page is hidden. After this it is gone
 const ASKS = 100; // staff numbers looked up in a minute, by everybody together: guests need far fewer, a list of all names far more
@@ -460,17 +461,31 @@ export class Party extends DurableObject {
         if (this.sent.get(ws) === same) continue; // the phone counts down by itself
         const was = this.parts.get(ws),
           news = stage && this.named.get(ws) !== names ? `,"names":${names}` : ''; // no big screen: the stage goes along, and the names only when they change
-        if (parts) this.parts.set(ws, { turn: d.turn, m: cut({ ...m, v: undefined }), own: cut(m.v), v: pieces });
+        const now = {
+          turn: d.turn,
+          m: cut({ ...m, v: undefined }),
+          own: cut(m.v),
+          v: pieces,
+          at: Date.now(),
+          left: m.v.left,
+          paused: m.v.paused,
+        };
+        if (parts) this.parts.set(ws, now);
         // every scene begins with a whole message, and so does every line
         if (was && was.turn === d.turn && !was.v === !pieces) {
-          const now = this.parts.get(ws);
+          // its clock runs by itself: the time that is left goes along when the two differ, and now and then
+          const gone = now.at - was.at;
+          if (!was.paused && !now.paused && gone < 5000 && Math.abs(was.left - gone - now.left) < CLOCK) {
+            now.own.left = was.own.left;
+            Object.assign(now, { left: was.left, at: was.at });
+          } else if ('left' in now.own) was.own.left = '';
           if (pieces && !since.has(was.v)) since.set(was.v, changes(was.v, pieces));
           const some = [
             ['m', changes(was.m, now.m)],
             ['own', changes(was.own, now.own)],
             ['v', since.get(was.v)],
           ].filter((x) => x[1]);
-          out = `{"part":1,"turn":${d.turn}${some.map(([k, x]) => `,"${k}":${x}`).join('')}${news}}`;
+          out = `{"part":1${some.map(([k, x]) => `,"${k}":${x}`).join('')}${news}}`;
         } else out = `{"turn":${d.turn},"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${news}}`;
         if (stage) this.named.set(ws, names);
       } else if (role === 'screen') out = same = JSON.stringify(d ? { v, turn: d.turn } : { empty: true });

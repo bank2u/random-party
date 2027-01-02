@@ -103,8 +103,8 @@ The big screen shows the seconds in its corner. Put the class `noclock` on somet
 | `you(v, m, kit)` | The lower part: `[mood, tone, headline, small print, button HTML]`. Moods: `idle`, `happy`, `nervous`, `out`. Tones: `gold` in or winning, `dark` just out, `coral`, or `''`. `kit.lost` is the shared line for someone who is out, and `...kit.gaveUp` the headline and small print for someone who gave up |
 | `todo(v, m)` | True while this guest has not answered: the last 3 seconds tick |
 | `cheer(v)` | True when a gold phone should also throw paper |
-| `does: { name(button, m) }` | The action of `<button data-a="name">`, without the id |
-| `hope(a, m)` | What this action will change in `m`, such as `{ pick: a.choice }`. The phone shows it at once, before the server has answered. Never a result, only what the guest did. For a press that cannot be taken back, a button with `class="sent" disabled` |
+| `does: { name(button, m, v) }` | The action of `<button data-a="name">`, without the id |
+| `hope(a, m, v)` | What this action will change in `m`, such as `{ pick: a.choice }`. The phone shows it at once, before the server has answered. Never a result, only what the guest did. For a press that cannot be taken back, a button with `class="sent" disabled` |
 | `wire(el, { act, again })` | Listeners for anything more than a button |
 
 **host**
@@ -138,5 +138,5 @@ Loaded after the shared styles. Put a class of your own on what you draw. Colour
 | `look: { phase: ms }` | The same, for the test that every scene fits a phone: stop in the middle of a scene that ends by itself |
 | `still: { phase: ms }` | Real time to wait for an animation |
 | `hand: { phase: { press(phone), did(g), late } }` | Presses the real buttons, and checks that guest 1's move arrived. `late` presses after the wait. An empty one only says that the phase must be seen |
-| `online(v, m)` | A simulated phone: `{ after: [least, most], a: (now) => action }` |
+| `online(v, m)` | A simulated phone: `{ after: [least, most], a: (m, v) => action }`, asked again when it presses. `v` only when there is no big screen |
 | `extra: [kit => ...]` | More browser tests of your own |

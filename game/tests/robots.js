@@ -202,7 +202,7 @@ function finger(b, turn, move) {
     wait = rush ? together(move) + Math.random() * 300 : from + Math.random() * (to - from);
   setTimeout(() => {
     if (b.out || b.last.turn !== turn) return;
-    b.pressed = b.send({ ...move.a(b.last.m), turn }, { rush });
+    b.pressed = b.send({ ...move.a(b.last.m, b.last.v), turn }, { rush });
   }, wait);
 }
 /* Whoever pressed long before the time was up did not give up the round, whatever the server said about the press. After a

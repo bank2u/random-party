@@ -67,7 +67,7 @@ Good for one game, one bug or one set of words. Keep work that touches everythin
 node tools/test.js
 ```
 
-Runs everything except the server, in about half a minute, and prints details only for what failed. For one part: `node tools/test.js rules`, `board`, `trial`, a game such as `sell`, `line` for a phone on a bad signal, `online` for 70 phones on the real server code (`online sell phones` for one game in one mode), or `robots` for the rehearsal robots. GitHub runs the same on every push to a branch, so push as soon as the work is done.
+Runs everything except the server, in about half a minute, and prints details only for what failed. For one part: `node tools/test.js rules`, `board`, `trial`, a game such as `sell`, `line` for a phone on a bad signal, `online` for 80 phones on the real server code (`online sell phones` for one game in one mode), or `robots` for the rehearsal robots. GitHub runs the same on every push to a branch, so push as soon as the work is done.
 
 After a visual change, also look at the pictures: `node game/tests/browser.js <folder> <game>` or `node tests/browser.js shots`.
 

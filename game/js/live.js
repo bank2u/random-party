@@ -61,7 +61,7 @@
       hidden('gate', true);
       if (page === 'phone') hidden('sure', true);
       last = root.Line.whole(last, m);
-      at = performance.now();
+      if (root.Line.timed(m)) at = performance.now();
       show();
     },
   });

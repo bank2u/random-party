@@ -292,13 +292,15 @@ test('server: a phone is told what changed, an older page everything, and both k
     { whole } = globalThis.Line,
     old = await w.phone(1),
     now = await w.line({ hello: 'phone', code: w.p.d.codes[1], me: 'new', parts: 1 }),
-    plain = ({ turn, m, v }) => JSON.parse(JSON.stringify({ turn, m, v }));
+    plain = ({ turn, m, v }) => JSON.parse(JSON.stringify({ turn, m: { ...m, v: { ...m.v, left: 0 } }, v })); // its clock runs by itself
   await w.next();
   await w.next();
   await w.pass(12000);
   assert.equal(w.s().phase, 'trade');
   assert.ok(!old.got.some((m) => m.part));
-  assert.ok(now.got.filter((m) => m.part).length > 20);
+  const pieces = now.got.filter((m) => m.part);
+  assert.ok(pieces.length > 20);
+  assert.ok(pieces.filter((m) => globalThis.Line.timed(m)).length <= 5, 'the time only now and then');
   const last = now.got.reduce((was, m) => whole(was, m), null);
   assert.deepEqual(plain(last), plain(old.got[old.got.length - 1]));
   assert.ok(last.v.chart.length > 20);

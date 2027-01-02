@@ -40,6 +40,10 @@ const practise =
 module.exports = {
   wait: { trade: 9000 },
   hand: { trade, closed: {} },
-  online: (v) => v.phase === 'trade' && { after: [4000, 44000], a: (now) => ({ type: 'sell', beat: now.v.beat }) },
+  online: (v) =>
+    v.phase === 'trade' && {
+      after: [4000, 44000],
+      a: (m, v) => ({ type: 'sell', beat: v ? v.chart.length - 1 : m.v.beat }),
+    },
   extra: [practise(1440, 900, 'laptop'), practise(390, 844, 'mobile')],
 };

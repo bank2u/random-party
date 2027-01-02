@@ -48,6 +48,11 @@ async function evening(t, seed) {
             JSON.stringify({ m: E.mine(p.d.s, p.idOf(code), v), v: p.d.s.phones ? E.show(v) : undefined }),
           );
         count.seen++;
+        if (real.m.v.left != null && !real.m.v.paused)
+          assert.ok(
+            Math.abs(Math.max(0, m.v.left - (Date.now() - ws.set)) - real.m.v.left) < 400,
+            `seed ${seed}: the clock of a phone is wrong: ${m.v.left} ${Date.now() - ws.set} ${real.m.v.left}`,
+          );
         assert.equal(turn, p.d.turn);
         assert.equal(all(m, stage), all(real.m, real.v), `seed ${seed}: a phone knows something else`);
       }
@@ -113,7 +118,10 @@ async function evening(t, seed) {
             send: (x) => {
               const said = JSON.parse(x);
               if (said.part) count.parts++;
-              if (!said.ok) server.knows = globalThis.Line.whole(server.knows, said);
+              if (!said.ok) {
+                server.knows = globalThis.Line.whole(server.knows, said);
+                if (globalThis.Line.timed(said)) server.set = now();
+              }
               back(() => mine.onmessage && mine.onmessage({ data: x }));
             },
             close(code) {
