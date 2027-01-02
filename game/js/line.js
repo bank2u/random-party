@@ -13,7 +13,8 @@
     MORE = [2500, 6000, 12000], // how long a new line may take before we try another: the first try, the later ones, and the most on a slow network
     MOST = 4, // so many open ones that say nothing at once, then the oldest is given up
     NEVER = 4000, // a page that never had a line says so after this
-    AGAIN = [250, 3000], // the pause after a line that was refused. Doubles, and differs a little, so that 70 phones do not come at once
+    AGAIN = [250, 3000, 15000], // the pause after a line that was refused. Doubles up to the second. Differs a little, so that 80 phones do not come at once
+    WEARY = 60, // so many refusals in a row, about three minutes: then the third, because 80 phones asking all evening would use up what a day allows
     ASLEEP = 4000, // no tick for so long: the phone was asleep, and its line is not to be trusted
     SAY = 1200, // a line that is back sooner is not worth a word
     LONG = 10000; // and after this the guest had better look at the wifi
@@ -82,7 +83,8 @@
     function lost() {
       if (tries.length) return;
       if (!ws && !down) down = now();
-      due = now() + Math.min(AGAIN[1], AGAIN[0] * 2 ** fails) * (0.5 + rand());
+      due =
+        now() + Math.min(fails < WEARY ? AGAIN[1] : AGAIN[2], AGAIN[0] * 2 ** Math.min(fails, WEARY)) * (0.5 + rand());
       fails++;
     }
     function hear(w, text) {
@@ -169,7 +171,7 @@
       if (!ws) {
         if (tries.length ? t - dialled > enough() : t >= due) dial();
       } else {
-        if (fails && t - dialled > 5000) fails = 0; // this one holds
+        if (fails && !asked && t - dialled > 5000) fails = 0; // this one holds
         if ((asked && t - asked > patience) || owed.some((x) => x.sent && t - x.sent > patience)) {
           if (tries.length ? t - dialled > enough() : t >= due) dial();
         } else if (t - Math.max(heard, pinged) > (io.busy() ? PLAY : REST) || t - pinged > HERE) ping(t);
@@ -204,6 +206,13 @@
           dial();
         }
         tick();
+      },
+      /* somebody taps the page. While it waits between two tries the next one comes now. A line that is being opened is left
+         alone: on a slow network a guest who keeps tapping would close each one before it opens */
+      touch() {
+        if (!down || tries.length || !io.hello() || now() - dialled < 1000) return;
+        fails = dials = 0;
+        dial();
       },
       /* false when nobody is signed in. Without a line it waits for one. `done`: the server has it, or it is too late */
       send(a, done) {
@@ -250,12 +259,47 @@
     for (const k of by.no || []) delete now[k];
     return now;
   }
+  /* The same for whatever is large and told to one page: the desk, the big screen, the door, and the names on a phone. It looks
+     into lists and objects as deep as they go. What differs between two plain values: [the new one], or { key: what differs
+     there }, where 0 is a key that is gone. Nothing (undefined) when they are equal. */
+  const inside = (x) => x !== null && typeof x === 'object';
+  function differ(a, b) {
+    if (a === b) return undefined;
+    if (!inside(a) || !inside(b) || Array.isArray(a) !== Array.isArray(b) || (Array.isArray(a) && b.length < a.length))
+      return [b];
+    const out = {};
+    let any = false;
+    for (const k of Object.keys(b)) {
+      const d = k in a ? differ(a[k], b[k]) : [b[k]];
+      if (d === undefined) continue;
+      out[k] = d;
+      any = true;
+    }
+    for (const k of Object.keys(a))
+      if (!(k in b)) {
+        out[k] = 0;
+        any = true;
+      }
+    return any ? out : undefined;
+  }
+  /* what did not change stays the same object, and what the page holds already is never written into */
+  function join(was, d) {
+    if (Array.isArray(d)) return d[0];
+    const now = Array.isArray(was) ? was.slice() : { ...was };
+    for (const k of Object.keys(d)) {
+      if (d[k] === 0) delete now[k];
+      else now[k] = join(now[k], d[k]);
+    }
+    return now;
+  }
   /* the last whole message and a new one: what the page knows now */
-  const whole = (was, m) =>
-    m.part
-      ? { turn: was.turn, m: { ...patch(was.m, m.m), v: patch(was.m.v, m.own) }, v: patch(was.v, m.v), names: m.names }
-      : m;
+  function whole(was, m) {
+    if (m.by) return join(was, m.by);
+    const names = m.called ? join(was.names, m.called) : m.names || (was && was.names);
+    if (!m.part) return names ? { ...m, names } : m;
+    return { turn: was.turn, m: { ...patch(was.m, m.m), v: patch(was.m.v, m.own) }, v: patch(was.v, m.v), names };
+  }
   /* Did this message set the clock? One in pieces says nothing about it while the clock of the page is right */
   const timed = (m) => !m.part || !!(m.own && m.own.set && 'left' in m.own.set);
-  root.Line = { make, cut, changes, whole, timed };
+  root.Line = { make, cut, changes, differ, whole, timed };
 })(globalThis);

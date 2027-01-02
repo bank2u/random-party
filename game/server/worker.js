@@ -10,7 +10,7 @@ import '../games/sell/rules.js';
 import '../games/guess/rules.js';
 import '../games/stop/rules.js';
 /* end games */
-const { cut, changes } = globalThis.Line;
+const { cut, changes, differ } = globalThis.Line;
 const E = globalThis.Engine,
   MOVES = Object.values(globalThis.Games.rules).flatMap((g) => Object.keys(g.moves)),
   PHONE = MOVES,
@@ -65,7 +65,8 @@ export class Party extends DurableObject {
     this.d = null;
     this.sent = new Map();
     this.named = new Map();
-    this.parts = new Map(); // what each phone was told last, in pieces
+    this.parts = new Map(); // what each page was told last: a phone in pieces, the others as plain values
+    this.acted = {}; // how many have pressed, as it was told last
     this.later = null;
     this.byCode = { of: null, map: new Map() };
     this.clock = null;
@@ -269,7 +270,7 @@ export class Party extends DurableObject {
       const code = clean(m.code),
         id = this.idOf(code);
       if (!id) return no('code');
-      ws.serializeAttachment({ role: 'phone', code, me, since, parts: m.parts === 1 });
+      ws.serializeAttachment({ role: 'phone', code, me, since, parts: m.parts === 2 });
       E.act(this.d.s, { type: 'phone', id, on: 'on' }, rng);
       this.save();
     } else if (['host', 'screen', 'checkin'].includes(m.hello)) {
@@ -279,7 +280,7 @@ export class Party extends DurableObject {
       const ok =
         (await same(m.key, HOST_KEY)) || (m.hello === 'checkin' && !!CHECKIN_KEY && (await same(m.key, CHECKIN_KEY)));
       if (!ok) return no('key');
-      ws.serializeAttachment({ role: m.hello, me, since });
+      ws.serializeAttachment({ role: m.hello, me, since, parts: m.parts === 2 });
     } else return no('code');
     // the same page on a new line: its old one is dead, even if nobody told us
     for (const w of this.ctx.getWebSockets()) {
@@ -443,11 +444,26 @@ export class Party extends DurableObject {
     const d = this.d,
       v = d && E.view(d.s),
       show = d && d.s.phones ? E.show(v) : null,
-      stage = show && JSON.stringify(show),
+      now = Date.now();
+    // while time runs, how many have pressed is told to the whole room twice a second and not at every beat
+    if (show && show.acted != null) {
+      const { turn, half, n } = this.acted,
+        at = Math.floor(now / 500);
+      if (this.clock && turn === d.turn && half === at) show.acted = n;
+      else this.acted = { turn: d.turn, half: at, n: show.acted };
+    }
+    const stage = show && JSON.stringify(show),
       pieces = show && cut(show),
       since = new Map(), // what changed on the stage, for all who were told the same
-      names = stage && JSON.stringify(v.names);
-    let desk, door;
+      names = stage && JSON.stringify(v.names),
+      texts = {}, // for the desk, the big screen and the door: the same for all of a kind
+      plain = {},
+      news = (was, now) => {
+        if (!since.has(was)) since.set(was, JSON.stringify(differ(was, now)) || ''); // '' when only the order differs
+        return since.get(was);
+      };
+    /* the same as plain values, a copy: the state itself goes on changing */
+    const copy = (k, text) => (plain[k] = plain[k] || JSON.parse(text));
     if (all && !only) this.told = d && d.turn;
     for (const ws of only ? [only] : this.ctx.getWebSockets()) {
       const { role, code, parts } = this.who(ws);
@@ -460,44 +476,64 @@ export class Party extends DurableObject {
         same = JSON.stringify({ ...m, v: { ...m.v, left: 0, ran: 0 } }) + d.turn + stage + names;
         if (this.sent.get(ws) === same) continue; // the phone counts down by itself
         const was = this.parts.get(ws),
-          news = stage && this.named.get(ws) !== names ? `,"names":${names}` : ''; // no big screen: the stage goes along, and the names only when they change
-        const now = {
+          knew = this.named.get(ws);
+        // no big screen: the stage goes along, and of the names what changed
+        let called = '';
+        if (stage && (!knew || knew.text !== names))
+          called = parts && knew ? news(knew.all, copy('names', names)) : names;
+        if (called) called = `,"${parts && knew ? 'called' : 'names'}":${called}`;
+        const next = {
           turn: d.turn,
           m: cut({ ...m, v: undefined }),
           own: cut(m.v),
           v: pieces,
-          at: Date.now(),
+          at: now,
           left: m.v.left,
           paused: m.v.paused,
         };
-        if (parts) this.parts.set(ws, now);
+        if (parts) this.parts.set(ws, next);
         // every scene begins with a whole message, and so does every line
         if (was && was.turn === d.turn && !was.v === !pieces) {
           // its clock runs by itself: the time that is left goes along when the two differ, and now and then
-          const gone = now.at - was.at;
-          if (!was.paused && !now.paused && gone < 5000 && Math.abs(was.left - gone - now.left) < CLOCK) {
-            now.own.left = was.own.left;
-            Object.assign(now, { left: was.left, at: was.at });
-          } else if ('left' in now.own) was.own.left = '';
+          const gone = next.at - was.at;
+          if (next.left == null || was.left == null) {
+            /* no clock: said once, like everything else */
+          } else if (!was.paused && !next.paused && gone < 5000 && Math.abs(was.left - gone - next.left) < CLOCK) {
+            next.own.left = was.own.left;
+            Object.assign(next, { left: was.left, at: was.at });
+          } else was.own.left = '';
           if (pieces && !since.has(was.v)) since.set(was.v, changes(was.v, pieces));
           const some = [
-            ['m', changes(was.m, now.m)],
-            ['own', changes(was.own, now.own)],
+            ['m', changes(was.m, next.m)],
+            ['own', changes(was.own, next.own)],
             ['v', since.get(was.v)],
           ].filter((x) => x[1]);
-          out = `{"part":1${some.map(([k, x]) => `,"${k}":${x}`).join('')}${news}}`;
-        } else out = `{"turn":${d.turn},"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${news}}`;
-        if (stage) this.named.set(ws, names);
-      } else if (role === 'screen') out = same = JSON.stringify(d ? { v, turn: d.turn } : { empty: true });
-      else if (!all) continue;
-      else if (role === 'checkin') out = same = door = door || JSON.stringify(d ? this.door() : { empty: true });
-      else
-        out =
-          same =
-          desk =
-            desk || JSON.stringify(d ? { d: E.desk(d.s), codes: d.codes, turn: d.turn } : { empty: true });
+          out = `{"part":1${some.map(([k, x]) => `,"${k}":${x}`).join('')}${called}}`;
+        } else out = `{"turn":${d.turn},"m":${JSON.stringify(m)}${stage ? `,"v":${stage}` : ''}${called}}`;
+        if (stage)
+          this.named.set(ws, knew && knew.text === names ? knew : { text: names, all: parts && copy('names', names) });
+      } else {
+        if (role !== 'screen' && !all) continue;
+        same = texts[role] =
+          texts[role] ||
+          JSON.stringify(
+            !d
+              ? { empty: true }
+              : role === 'screen'
+                ? { v, turn: d.turn }
+                : role === 'checkin'
+                  ? this.door()
+                  : { d: E.desk(d.s), codes: d.codes, turn: d.turn },
+          );
+        if (this.sent.get(ws) === same) continue;
+        const was = this.parts.get(ws);
+        if (parts) this.parts.set(ws, copy(role, same));
+        const by = was && news(was, copy(role, same));
+        out = was ? by && `{"part":1,"by":${by}}` : same;
+      }
       if (this.sent.get(ws) === same) continue;
       this.sent.set(ws, same);
+      if (!out) continue;
       try {
         ws.send(out);
       } catch (e) {

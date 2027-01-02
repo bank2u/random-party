@@ -16,7 +16,7 @@ async function evening(t, seed) {
   const rand = seeded(seed),
     lines = [],
     begin = await cloud(lines, () => writes++),
-    count = { arrived: 0, late: 0, deaths: 0, restarts: 0, seen: 0, parts: 0 },
+    count = { arrived: 0, late: 0, deaths: 0, restarts: 0, seen: 0, parts: 0, host: 0, screen: 0, checkin: 0 },
     came = new Set(), // the presses that reached the server
     did = [], // the ones that changed something, once for each time
     presses = []; // and those that were made
@@ -34,16 +34,46 @@ async function evening(t, seed) {
     };
     /* whatever was sent in pieces, each phone knows exactly what a whole message would have told it. Its clock runs by itself */
     const { push } = p,
-      still = (m, v) => JSON.stringify([{ ...m, v: { ...m.v, left: 0, ran: 0 } }, v]);
+      still = (m, v) => JSON.stringify([{ ...m, v: { ...m.v, left: 0, ran: 0 } }, v && { ...v, acted: 0 }]), // how many pressed is told a little later
+      sorted = (x) =>
+        x && typeof x === 'object' && !Array.isArray(x)
+          ? Object.fromEntries(
+              Object.entries(x)
+                .sort()
+                .map(([k, y]) => [k, sorted(y)]),
+            )
+          : Array.isArray(x)
+            ? x.map(sorted)
+            : x;
     p.push = (all, only) => {
       push.call(p, all, only);
       const v = p.d && E.view(p.d.s);
       for (const ws of only ? [only] : lines) {
         const { role, code } = ws.a || {};
-        if (role !== 'phone' || ws.readyState !== 1 || !p.idOf(code)) continue;
+        if (ws.readyState !== 1) continue;
+        if ((role === 'host' || role === 'screen' || role === 'checkin') && p.d && (all || role === 'screen')) {
+          const real = {
+            host: () => ({ d: E.desk(p.d.s), codes: p.d.codes, turn: p.d.turn }),
+            screen: () => ({ v, turn: p.d.turn }),
+            checkin: () => p.door(),
+          }[role]();
+          assert.equal(
+            JSON.stringify(sorted(ws.knows)),
+            JSON.stringify(sorted(JSON.parse(JSON.stringify(real)))),
+            `seed ${seed}: the ${role} knows something else`,
+          );
+          count[role]++;
+        }
+        if (role !== 'phone' || !p.idOf(code)) continue;
+        if (p.d.s.phones)
+          assert.deepEqual(
+            ws.knows.names,
+            JSON.parse(JSON.stringify(v.names)),
+            `seed ${seed}: a phone knows other names`,
+          );
         const { turn, m, v: stage } = ws.knows,
           key = (x) => (x ? Object.fromEntries(Object.entries(x).sort()) : x),
-          all = (m, v) => still({ ...key(m), v: key(m.v) }, key(v)),
+          text = (m, v) => still({ ...key(m), v: key(m.v) }, key(v)),
           real = JSON.parse(
             JSON.stringify({ m: E.mine(p.d.s, p.idOf(code), v), v: p.d.s.phones ? E.show(v) : undefined }),
           );
@@ -54,7 +84,7 @@ async function evening(t, seed) {
             `seed ${seed}: the clock of a phone is wrong: ${m.v.left} ${Date.now() - ws.set} ${real.m.v.left}`,
           );
         assert.equal(turn, p.d.turn);
-        assert.equal(all(m, stage), all(real.m, real.v), `seed ${seed}: a phone knows something else`);
+        assert.equal(text(m, stage), text(real.m, real.v), `seed ${seed}: a phone knows something else`);
       }
     };
   };
@@ -175,7 +205,9 @@ async function evening(t, seed) {
     return c;
   };
 
-  const host = page({ hello: 'host', key: 'key' }, () => {});
+  const host = page({ hello: 'host', key: 'key', parts: 2 }, () => {});
+  page({ hello: 'screen', key: 'key', parts: 2 }, () => {});
+  page({ hello: 'checkin', key: 'key', parts: 2 }, () => {});
   const wait = async (ms, each) => {
     for (; ms > 0; ms -= STEP) {
       t.mock.timers.tick(STEP);
@@ -209,7 +241,7 @@ async function evening(t, seed) {
   /* a guest presses once in each scene, some time after it came up */
   const guest = (id) => {
     let scene = '';
-    return page({ hello: 'phone', code: p.d.codes[id], parts: 1 }, (c, m) => {
+    return page({ hello: 'phone', code: p.d.codes[id], parts: 2 }, (c, m) => {
       const { v } = m.m,
         at = [m.turn, v.phase].join();
       if (at === scene) return;

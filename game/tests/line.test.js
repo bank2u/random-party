@@ -296,6 +296,48 @@ test('line: when the old line is silent and new ones are refused, there is a pau
   assert.ok(w.back() < 6500);
 });
 
+test('line: a server that refuses all evening is asked less and less, and at once when somebody touches the phone', () => {
+  const w = world();
+  w.kill();
+  w.cut = true;
+  w.pass(5 * 60000);
+  const n = w.lines.length;
+  w.pass(30 * 60000);
+  const tries = w.lines.length - n;
+  assert.ok(tries > 90 && tries < 160, `${tries} tries in half an hour`);
+  w.cut = false;
+  w.line.touch();
+  assert.ok(w.back() < 1500);
+  // and the next time it begins with short pauses again
+  w.pass(10000);
+  w.kill();
+  assert.ok(w.back() < 6500);
+});
+
+test('line: tapping the phone does not stop a slow line from opening', () => {
+  const w = world();
+  w.kill();
+  w.lag = 450; // a line needs 1.3 s to open, as on a slow network
+  w.lines[0].onclose({ code: 1006 });
+  w.cut = true;
+  w.pass(60000);
+  w.cut = false;
+  const from = w.t;
+  w.news = 0;
+  while (!w.news && w.t - from < 60000) {
+    w.line.touch();
+    w.pass(400);
+  }
+  assert.ok(w.t - from < 15000, `${w.t - from} ms`);
+  // and on a line that is well it does nothing
+  const n = w.lines.length;
+  for (let i = 0; i < 20; i++) {
+    w.line.touch();
+    w.pass(300);
+  }
+  assert.equal(w.lines.length, n);
+});
+
 test('line: the tenth time that it dies is noticed as fast as the first', () => {
   const w = world({ busy: false });
   for (let i = 0; i < 10; i++) {
@@ -345,6 +387,29 @@ test('line: a message in pieces is the whole message, whatever changes', () => {
     assert.deepEqual(plain(known), next);
     now = next;
   }
+  // the other way, which looks inside: for the desk, the big screen, the door and the names
+  const { differ } = globalThis.Line,
+    deep = (n) =>
+      n && rand() < 0.6
+        ? some([
+            () => Array.from({ length: Math.floor(rand() * 4) }, () => deep(n - 1)),
+            () => Object.fromEntries(['a', 'b', '7', 'n'].filter(() => rand() < 0.7).map((k) => [k, deep(n - 1)])),
+          ])()
+        : value();
+  let was = plain({ x: deep(3) });
+  for (let i = 0; i < 6000; i++) {
+    const next = plain({ ...(i % 5 ? was : {}), x: deep(3), ['k' + (i % 4)]: deep(2) }),
+      d = differ(was, next),
+      before = JSON.stringify(was);
+    const known = d === undefined ? was : whole(was, { part: 1, by: JSON.parse(JSON.stringify(d)) });
+    assert.deepEqual(known, next);
+    assert.equal(JSON.stringify(was), before, 'what the page holds is not written into');
+    was = next;
+  }
   const long = Array.from({ length: 100 }, (_, i) => i);
   assert.equal(changes(cut({ x: long }), cut({ x: [...long, 7] })), '{"add":{"x":[7]}}', 'only the end of a list');
+  assert.equal(
+    JSON.stringify(differ({ x: long, y: { a: 1, b: 2 } }, { x: [...long, 7], y: { a: 1 } })),
+    '{"x":{"100":[7]},"y":{"b":0}}',
+  );
 });

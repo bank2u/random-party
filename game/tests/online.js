@@ -48,7 +48,7 @@ function bot(code, seen) {
   const b = { code, m: null, bytes: 0, count: 0 };
   let was = '';
   b.open = () => {
-    b.ws = join({ hello: 'phone', code, parts: 1 }, (news, w) => {
+    b.ws = join({ hello: 'phone', code, parts: 2 }, (news, w) => {
       if (news.ok || news.no) return;
       b.bytes += JSON.stringify(news).length;
       const x = (b.last = globalThis.Line.whole(b.last, news)),

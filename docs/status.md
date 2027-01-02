@@ -8,7 +8,7 @@ Keep this page short. Remove what is done.
 - **Then rehearse on it**, before the real guest list goes in: `game/docs/rehearsal.md`. The owner adds the secrets `PARTY_URL` and `HOST_KEY` to the repository on GitHub, and presses Run on the robots page there.
 - **The presenter, a goat, is new** (`game/CAST.md`). It speaks in the shared scenes of every game.
 - **The prizes of every game go out in the new way**, one picture for each moment, and the same prize in one turn (`docs/decisions.md`). To try: does the light go round long enough in each game, and are 3 seconds right for the last light? "Who is still in" stays in Stop the clock only.
-- **Tuned for 80 phones**: smaller messages, and the whole room joining at once (`docs/decisions.md`). Measured on a computer only. The robots now play as 80, so the rehearsal shows it on Cloudflare.
+- **Tuned for 80 phones**: smaller messages for every page, and the whole room joining at once (`docs/decisions.md`). Measured on a computer only. The robots now play as 80, so the rehearsal shows it on Cloudflare. After the first one look at the requests of the Durable Object in Cloudflare: about 1,300 for an evening means that `ping` is free, about 47,000 that it is not.
 
 ## Not tested
 
